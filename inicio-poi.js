@@ -10,7 +10,7 @@ function inicioSuma(filas, extraer) {
   return valores.some(function (v) { return v === null; }) ? null : valores.reduce(function (a, b) { return a + b; }, 0);
 }
 function inicioIndicadores(d, rol, cc, anio, mes) {
-  var opp = rol === 'OPP', global = opp && !cc;
+  var opp = ['OPP','ADMIN'].includes(rol), global = opp && !cc;
   var panel = Array.isArray(d.panel) ? d.panel : null;
   var filas = panel && panel.filter(function (r) { return global || r.cc === cc; });
   var aos = Array.isArray(d.aos) ? d.aos : null;
@@ -47,7 +47,7 @@ function inicioIndicadores(d, rol, cc, anio, mes) {
   ];
 }
 function pintarIndicadoresInicio() {
-  var cards = inicioIndicadores(S.data, S.sesion.rol, S.sesion.rol === 'OPP' ? S.cc : S.sesion.cc, S.inicioAnio, S.inicioMes);
+  var cards = inicioIndicadores(S.data, S.sesion.rol, ['OPP','ADMIN'].includes(S.sesion.rol) ? S.cc : S.sesion.cc, S.inicioAnio, S.inicioMes);
   $('inicio-indicadores').innerHTML = cards.map(function (c) {
     var disponible = c[1] !== null;
     return '<div class="poi-inicio-kpi' + (c[3] ? ' principal' : '') + '"><span>' + esc(c[0]) +
@@ -71,7 +71,7 @@ function pintarInicioPoi() {
     S.inicioAnio = anio;
     S.inicioMes = Number(hoy.year) === anio ? Number(hoy.month) - 1 : 0;
   }
-  var esPanel = S.sesion.rol === 'OPP' && !S.cc;
+  var esPanel = ['OPP','ADMIN'].includes(S.sesion.rol) && !S.cc;
   var filasPanel = Array.isArray(d.panel) ? d.panel : [];
   var unidades = new Set(filasPanel.map(function (r) { return r.cc; }).filter(Boolean));
   var detalleAmbito = esPanel ? 'Panel general' : S.cc || S.sesion.cc || 'Centro de costo de la sesión';

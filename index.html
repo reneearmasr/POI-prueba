@@ -654,12 +654,22 @@ table.pm-t{font-size:12.5px}
     <div class="h-top"><div><h2 id="usrTit">Gestión de usuarios y roles</h2><p class="sub" id="uSub"></p></div><button class="btn sec sm" id="bUsrX" type="button">Cerrar</button></div>
     <input class="inp" id="uQ" placeholder="Buscar usuario, nombre o centro de costo">
     <div class="tw" style="margin-top:10px"><table class="pnl"><thead><tr><th class="l">Usuario</th><th class="l">Nombre</th><th>Centro de costo</th><th>Rol</th><th>Estado</th><th>Creado</th><th></th></tr></thead><tbody id="uList"></tbody></table></div>
+<form id="formRolPoi" class="panel hidden" style="margin-top:12px">
+  <h3 id="rolTituloPoi"></h3>
+  <label for="rolCuentaPoi">Rol</label> <select id="rolCuentaPoi" required></select>
+  <p id="rolAyudaPoi" class="hint"></p>
+  <fieldset id="rolAmbitoPoi"><legend>Centros autorizados</legend><div id="rolCentrosPoi" style="max-height:140px;overflow:auto"></div></fieldset>
+  <p><label><input type="checkbox" id="rolActivoPoi"> Cuenta activa</label></p>
+  <button id="rolGuardarPoi" class="btn" type="submit">Guardar permisos</button>
+  <button id="rolCancelarPoi" class="btn sec" type="button">Cancelar</button>
+  <span id="rolMsgPoi" class="msg" role="status"></span>
+</form>
   </div>
 </div>
 <div class="loading hidden" id="load">Cargando…</div>
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
-<script src="inicio-poi.js?v=2"></script>
+<script src="inicio-poi.js?v=3"></script>
 <script src="poimat.js?v=3"></script>
 <script>
 var CFG = window.POI_CONFIG || {};
@@ -684,17 +694,24 @@ function cabeceras() {
   return h;
 }
 // Estos controles protegen la navegación, no reemplazan la autorización en la API.
-function esAdminPoi() { return !!(S.token && S.sesion && S.sesion.rol === 'OPP'); }
-var POI_ADMIN_API = new Set(['usuarios','restablecerClave','exportar','cargarAPM','cargarCMN',
+function esAdminPoi() { return !!(S.token && S.sesion && ['OPP', 'ADMIN'].includes(S.sesion.rol)); }
+function esUnidadPoi() { return !!(S.sesion && ['AREA','UNIDAD'].includes(S.sesion.rol)); }
+function puedeElegirPoi() { return esAdminPoi() || !!(S.data && S.data.roles_v2 && (S.data.centros || []).length > 1); }
+function perfilConsultaPoi() { return !!(S.data && S.data.roles_v2 && !esAdminPoi() && !esUnidadPoi()); }
+var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo']);
+var POI_ADMIN_API = new Set(['usuarios','guardarRol','restablecerClave','exportar','cargarAPM','cargarCMN',
   'nuevoPeriodo','cerrarVersion','resolverNMP','resolverAlta']);
 function api(accion, extra) {
   var token = S.token, usr = S.sesion, esLogin = accion === 'login';
   var deny = function (msg) { return Promise.resolve({ok:false,error:msg}); };
   if (!esLogin && (!token || (!usr && accion !== 'datos'))) return deny('Inicia sesión para continuar.');
   if (POI_ADMIN_API.has(accion) && !esAdminPoi()) return deny('Opción reservada al administrador.');
+  if (perfilConsultaPoi() && !POI_LECTURA_API.has(accion)) return deny('Tu perfil es de solo consulta.');
   var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
   if (esLogin || !usr) { b.cc = ''; b.periodo = ''; }
-  else if (!esAdminPoi()) {
+  else if (S.data && S.data.roles_v2) {
+    if ((!b.cc && !esAdminPoi()) || (b.cc && !(S.data.centros || []).includes(b.cc))) return deny('Selecciona un centro autorizado.');
+  } else if (!esAdminPoi()) {
     if (!usr.cc) return deny('La cuenta no tiene un centro de costo asignado.');
     if (Object.prototype.hasOwnProperty.call(extra || {}, 'cc') && extra.cc !== usr.cc)
       return deny('La cuenta solo puede trabajar en su centro de costo.');
@@ -743,7 +760,7 @@ $('fLogin').addEventListener('submit',function (ev) {
 });
 $('bOut').onclick = function () { salir(false); };
 function elegirCentroPoi(cc) {
-  if (!esAdminPoi() || !S.data) return;
+  if (!puedeElegirPoi() || !S.data || (!cc && !esAdminPoi())) return;
   if (cc && (!Array.isArray(S.data.centros) || S.data.centros.indexOf(cc) < 0)) return;
   S.cc = cc; cargar();
 }
@@ -762,7 +779,7 @@ function abrirHist() {
 }
 function cerrarHist() { document.querySelector('nav button[data-t="prog"]').click(); }
 function cargarHist(mas) {
-  var opp = S.sesion && S.sesion.rol === 'OPP';
+  var opp = esAdminPoi();
   $('hSub').textContent = 'Quién cambió qué y cuándo en el POI ' + YS[0] + '–' + YS[2] + (opp ? (S.cc ? ', centro de costo ' + S.cc : ', todas las áreas') : ', ' + S.cc) + '. Cada dato muestra su valor anterior y el nuevo. Se registra solo; nadie puede editarlo.';
   $('hMsg').className = 'msg'; $('hMsg').textContent = 'Cargando…';
   if (!mas) { S.hl = []; S.hOpen = {}; }
@@ -886,7 +903,7 @@ function estCmn(f, cargado) {
   return ['warn', 'Difiere', r2(c - tot)];
 }
 function pintarCmn() {
-  var opp = S.sesion && S.sesion.rol === 'OPP';
+  var opp = esAdminPoi();
   $('cmnBox').innerHTML = '<p class="empty">Cargando el Cuadro de Necesidades…</p>';
   api('cmn').then(function (j) {
     if (!j.ok) { $('cmnBox').innerHTML = '<p class="empty">' + esc(j.error || 'No se pudo cargar.') + '</p>'; return; }
@@ -1128,10 +1145,10 @@ function descargarB4() {
 // ---------- Registro por centro de costo (rol Supervisor de la guía, anexo A-4) ----------
 var REG = { 'EN REGISTRO': ['info', 'En registro'], 'ENVIADO': ['warn', 'Enviado a OPP'], 'OBSERVADO': ['bad', 'Observado'], 'VALIDADO': ['ok', 'Validado'], 'CERRADO': ['neu', 'Cerrado'] };
 function chipReg(e) { var x = REG[e] || REG['EN REGISTRO']; return '<span class="chip ' + x[0] + '">' + x[1] + '</span>'; }
-function regEditable() { var e = (S.data.registro || {}).estado || 'EN REGISTRO'; return S.sesion.rol === 'OPP' || e === 'EN REGISTRO' || e === 'OBSERVADO'; }
+function regEditable() { var e = (S.data.registro || {}).estado || 'EN REGISTRO'; return esAdminPoi() || (esUnidadPoi() && (e === 'EN REGISTRO' || e === 'OBSERVADO')); }
 function registroHtml() {
   var g = S.data.registro; if (!g) return '';
-  var opp = S.sesion.rol === 'OPP', e = g.estado, inc = (S.data.aos || []).filter(function (a) { return !estadoAo(a).ok; }).length;
+  var opp = esAdminPoi(), e = g.estado, inc = (S.data.aos || []).filter(function (a) { return !estadoAo(a).ok; }).length;
   var txt = {
     'EN REGISTRO': opp ? 'El área está registrando su programación.' : 'Cuando termines, envía tu programación a OPP para su validación. Después de enviarla ya no podrás modificarla, salvo que OPP la observe o la habilite.',
     'ENVIADO': opp ? 'El área envió su programación. Revísala y valídala u obsérvala.' : 'Enviaste tu programación a OPP. Está en revisión; mientras tanto no se puede modificar.',
@@ -1139,8 +1156,9 @@ function registroHtml() {
     'VALIDADO': opp ? 'Registro validado.' : 'OPP validó tu programación. Para cambiar algo, pide a OPP que habilite el registro.',
     'CERRADO': (opp ? 'Registro cerrado. ' : 'El registro está cerrado. ') + (g.observacion ? '(' + g.observacion + ')' : '')
   }[e] || '';
+  if (perfilConsultaPoi()) txt = (g.observacion ? 'Observación: ' + g.observacion : 'Perfil de solo consulta.');
   var bt = [];
-  if (!opp && (e === 'EN REGISTRO' || e === 'OBSERVADO')) bt.push('<button class="btn" type="button" data-rg="enviar">Enviar a OPP para validación</button>');
+  if (esUnidadPoi() && (e === 'EN REGISTRO' || e === 'OBSERVADO')) bt.push('<button class="btn" type="button" data-rg="enviar">Enviar a OPP para validación</button>');
   if (opp) {
     if (e === 'ENVIADO') bt.push('<button class="btn" type="button" data-rg="validar">Validar</button>');
     if (e === 'ENVIADO' || e === 'VALIDADO') bt.push('<button class="btn sec" type="button" data-rg="observar">Observar</button>');
@@ -1165,7 +1183,7 @@ function enlazarRegistro() {
       }).catch(function () { b.disabled = false; });
     };
   });
-  if (!regEditable()) document.querySelectorAll('#aoList .bSave, #aoList .addT, #aoList .addT3, #aoList .r-addt, #aoList .r-addst, #aoList .bMetaN').forEach(function (b) { b.disabled = true; b.title = 'Registro ' + REG[S.data.registro.estado][1].toLowerCase() + ': no se puede modificar'; });
+  if (!regEditable()) document.querySelectorAll('#aoList .bSave, #aoList .addT, #aoList .addT3, #aoList .r-addt, #aoList .r-addst, #aoList .bMetaN').forEach(function (b) { b.disabled = true; b.title = 'Registro ' + (REG[(S.data.registro || {}).estado] || ['neu','Solo consulta'])[1].toLowerCase() + ': no se puede modificar'; });
 }
 
 // ---------- Revisión de calidad y prelación (panel OPP) ----------
@@ -1656,10 +1674,10 @@ function importarBulk() {
   sig();
 }
 function soloLectura() {
-  var ro = S.periodo && S.periodo.estado === 'CERRADO', bn = $('roBan');
+  var consulta = perfilConsultaPoi(), cerrado = S.periodo && S.periodo.estado === 'CERRADO', ro = consulta || cerrado, bn = $('roBan');
   if (!bn) { bn = document.createElement('div'); bn.id = 'roBan'; bn.className = 'panel'; bn.style.cssText = 'background:var(--warnbg);border-color:var(--warn);color:var(--warn);font-weight:500'; $('app').querySelector('main').insertBefore(bn, $('app').querySelector('main').firstChild); }
   bn.classList.toggle('hidden', !ro);
-  bn.textContent = ro ? 'Periodo ' + YS[0] + '–' + YS[2] + ' cerrado: solo consulta. Para programar, elige el periodo vigente arriba.' : '';
+  bn.textContent = consulta ? 'Perfil de solo consulta. La información corresponde al centro seleccionado.' : ro ? 'Periodo ' + YS[0] + '–' + YS[2] + ' cerrado: solo consulta. Para programar, elige el periodo vigente arriba.' : '';
   if (ro) document.querySelectorAll('.bSave, .bMetaN, #bSendNmp, #bAddRow, #fImp, #bVer, #bPer, #fCmn, #bCmnUp, .bAoi, #bCertGo').forEach(function (b) { b.disabled = true; });
 }
 var TABS = [['inicio', 'tInicio'], ['sm2', 'tSm2'], ['prog', 'tProg'], ['nmp', 'tNmp'], ['cmn', 'tCmn'], ['pei', 'tPei'], ['plan', 'tPlan'], ['seg', 'tSeg'], ['sgm', 'tSgm'], ['rep', 'tRep']];
@@ -1691,7 +1709,7 @@ function cargar() {
   loading(true);
   api('datos').then(function (j) {
     if (turno !== cargaPoiId || token !== S.token) return;
-    if (!j.ok || !j.sesion || !j.sesion.rol || (j.sesion.rol !== 'OPP' && !String(j.sesion.cc || '').trim())) {
+    if (!j.ok || !j.sesion || !j.sesion.rol || (!['OPP','ADMIN'].includes(j.sesion.rol) && !String(j.sesion.cc || '').trim())) {
       // Sin una identidad con rol y ámbito válidos no se presenta contenido.
       if (S.sesion) { salir(true); return; }
       loading(false); S.token = null; S.sesion = null; S.data = null; S.cc = '';
@@ -1702,24 +1720,24 @@ function cargar() {
     }
     loading(false);
     S.data = j; S.sesion = j.sesion;
-    if (!esAdminPoi()) S.cc = j.sesion.cc;
+    if (j.roles_v2 || !esAdminPoi()) S.cc = j.sesion.cc;
     S.seq = S.seq || 0;
     (S.data.tareas = S.data.tareas || []).forEach(function (t) { t.k = 's' + (++S.seq); }); (S.data.recursos = S.data.recursos || []).forEach(function (r) { r.k = 's' + (++S.seq); });
     normSinTecho(S.data.recursos);
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-    $('hArea').textContent = j.sesion.rol === 'OPP' ? 'OPP · ' + (j.sesion.cc || 'Panel general') : j.sesion.cc + ' · ' + j.sesion.nombre;
+    $('hArea').textContent = esAdminPoi() ? j.sesion.rol + ' · ' + (j.sesion.cc || 'Panel general') : j.sesion.rol + ' · ' + j.sesion.cc + ' · ' + j.sesion.nombre;
     if (j.anios) YS = j.anios;
     S.periodo = j.periodo || { anio_ini: +YS[0], estado: 'ACTIVO' }; S.per = S.periodo.anio_ini;
     $('hTit').textContent = 'POI ' + YS[0] + '–' + YS[2] + ' · ATU';
     var sp = $('selPer'), pers = j.periodos || [];
     sp.classList.toggle('hidden', pers.length < 2);
     sp.innerHTML = pers.map(function (p) { return '<option value="' + p.anio_ini + '"' + (p.anio_ini === S.per ? ' selected' : '') + '>' + esc(p.anio_ini + '–' + (p.anio_ini + 2)) + (p.estado === 'CERRADO' ? ' (cerrado)' : '') + '</option>'; }).join('');
-    var sel = $('selCc'), admin = esAdminPoi();
-    sel.classList.toggle('hidden', !admin);
-    sel.disabled = !admin;
-    sel.innerHTML = admin ? '<option value="">Panel general</option>' +
+    var sel = $('selCc'), admin = esAdminPoi(), elegir = puedeElegirPoi();
+    sel.classList.toggle('hidden', !elegir);
+    sel.disabled = !elegir;
+    sel.innerHTML = elegir ? (admin ? '<option value="">Panel general</option>' : '') +
       (j.centros || []).map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') : '';
-    if (admin) sel.value = S.cc;
+    if (elegir) sel.value = S.cc;
     ['bExp','bPanel','bUsr'].forEach(function (k) { $(k).classList.toggle('hidden', !admin); });
     pintarInicioPoi(); pintarProg(); pintarNmp(); pintarBandeja(); pintarCert(); pintarAltas(); soloLectura();
     if (!$('tHist').classList.contains('hidden')) cargarHist(false);
@@ -2167,11 +2185,11 @@ function pintarProg() {
   // Con un centro de costo elegido, «Importar formatos PA» y «Registro del centro de costo» van al final, después de las AOI
   $('tProg').insertBefore($('bulkBox'), S.cc ? $('regBox') : $('aoList'));
   $('regBox').innerHTML = '';
-  $('bulkBox').classList.toggle('hidden', S.sesion.rol !== 'OPP');
-  if (S.sesion.rol === 'OPP') pintarBulk();
-  if (S.sesion.rol === 'OPP' && !S.cc) { pintarPanel(); return; }
+  $('bulkBox').classList.toggle('hidden', !esAdminPoi());
+  if (esAdminPoi()) pintarBulk();
+  if (esAdminPoi() && !S.cc) { pintarPanel(); return; }
   pintarKpis();
-  if (!d.aos.length) { $('aoList').innerHTML = '<p class="empty">' + (S.sesion.rol === 'OPP' ? 'Elige un centro de costo arriba.' : 'No hay actividades registradas para tu centro de costo.') + '</p>'; return; }
+  if (!d.aos.length) { $('aoList').innerHTML = '<p class="empty">' + (esAdminPoi() ? 'Elige un centro de costo arriba.' : 'No hay actividades registradas para tu centro de costo.') + '</p>'; return; }
   // Metas agrupadas por AOI (ficha PA 1); las que aún no tienen AOI van al final
   var aois = d.aoi || [], sinAoi = d.aos.filter(function (a) { return !a.aoi || !aois.some(function (x) { return x.codigo === a.aoi; }); });
   $('aoList').innerHTML =
@@ -3736,7 +3754,7 @@ function nuevaLinea(base) { var l = { k: 'c' + (++S.seq), id_rec: '' }; CERT_CAM
 
 function pintarCert() {
   var box = $('certBox'); if (!box || !S.data) return;
-  var opp = S.sesion.rol === 'OPP';
+  var opp = esAdminPoi();
   if (opp && !S.cc) {
     var l = S.data.cert_bandeja || [], pend = l.filter(function (c) { return c.estado === 'ENVIADO'; }), prev = l.filter(function (c) { return c.estado === 'POR DERIVAR'; }), otras = l.filter(function (c) { return c.estado !== 'ENVIADO' && c.estado !== 'POR DERIVAR'; });
     box.innerHTML = '<div class="panel"><h2>Bandeja OPP · certificaciones por revisar</h2><p class="sub">Solicitudes que OA u OGRH ya derivaron a OPP. La UP las atiende en un máximo de 2 días hábiles desde que las recibe por SGD. Cada línea está vinculada a un recurso del PA 3 (sec_func.tarea.recurso) y no supera su saldo por certificar. Para registrar una solicitud elige un centro de costo.</p>' +
@@ -4082,7 +4100,7 @@ var ALT_EST = { REGISTRADO: ['ok', 'Registrada'], ENVIADO: ['warn', 'Pendiente O
 function chipAlt(e) { var x = ALT_EST[e] || ['info', e]; return '<span class="chip ' + x[0] + '">' + x[1] + '</span>'; }
 function puedeAlta() {
   var e = (S.data.registro || {}).estado;
-  return S.sesion.rol !== 'OPP' && !(S.periodo && S.periodo.estado === 'CERRADO') && (e === 'ENVIADO' || e === 'VALIDADO');
+  return esUnidadPoi() && !(S.periodo && S.periodo.estado === 'CERRADO') && (e === 'ENVIADO' || e === 'VALIDADO');
 }
 function altasDe(id) { return (S.data.altas || []).filter(function (x) { return x.id_ao === id; }); }
 function altaY(f, y) { return ((f.y || {})[y] || []).map(function (v) { return Number(v) || 0; }).concat(ceros()).slice(0, 12); }
@@ -4103,7 +4121,7 @@ function pintarAltasAo(a) {
   var z = box.querySelector('.altz'), puede = puedeAlta();
   if (!L.length && !puede) { z.innerHTML = ''; return; }
   z.innerHTML = '<h4>Altas de tareas y recursos</h4>' +
-    (puede ? '<p class="hint">Tu registro está ' + esc(REG[S.data.registro.estado][1].toLowerCase()) + ': puedes agregar recursos nuevos sin aprobación de OPP. Entran de inmediato al PA 3 con las mismas validaciones (un recurso no puede superar el techo de su partida). Las tareas padre conservan su meta; para cambiar metas o montos que ya existen usa una NMP.</p>' +
+    (puede ? '<p class="hint">Tu registro está ' + esc((REG[(S.data.registro || {}).estado] || ['neu','Solo consulta'])[1].toLowerCase()) + ': puedes agregar recursos nuevos sin aprobación de OPP. Entran de inmediato al PA 3 con las mismas validaciones (un recurso no puede superar el techo de su partida). Las tareas padre conservan su meta; para cambiar metas o montos que ya existen usa una NMP.</p>' +
       '<div class="acts"><button class="btn sec sm altR" type="button">Agregar recurso (PA 3)</button></div>' : '') +
     '<div class="alt-f hidden"></div>' +
     (L.length ? '<div class="lst">' + L.map(function (x) {
@@ -4159,7 +4177,7 @@ function formAlta(a, tipo, prev) {
 // Bandeja: OPP revisa todas; el área ve las suyas
 function pintarAltas() {
   var box = $('altBox'); if (!box || !S.data) return;
-  var opp = S.sesion.rol === 'OPP', l = S.data.altas || [], pend = l.filter(function (x) { return x.estado === 'ENVIADO'; }), otras = l.filter(function (x) { return x.estado !== 'ENVIADO'; });
+  var opp = esAdminPoi(), l = S.data.altas || [], pend = l.filter(function (x) { return x.estado === 'ENVIADO'; }), otras = l.filter(function (x) { return x.estado !== 'ENVIADO'; });
   var item = function (x, acc) {
     return '<div class="it"><div class="top"><b>' + esc(x.numero) + '</b><span class="chip info">' + esc(x.cc) + '</span><span class="chip neu">' + (x.tipo === 'TAREA' ? 'Tarea PA 2' : 'Recurso PA 3') + '</span>' + chipAlt(x.estado) +
       '<span class="hint">' + esc(x.fecha) + ' · ' + esc(x.solicitante) + '</span><span class="sp" style="flex:1"></span>' +
@@ -4190,7 +4208,7 @@ function pintarAltas() {
 
 // ---------- OPP: bandeja de NMP ----------
 function pintarBandeja() {
-  var opp = S.sesion && S.sesion.rol === 'OPP';
+  var opp = esAdminPoi();
   $('pBandeja').classList.toggle('hidden', !opp);
   if (!opp) return;
   var l = S.data.bandeja || [];
@@ -4327,7 +4345,7 @@ var REP = [
   ['Presentaciones', []],
   ['Otros reportes', []]];
 function pintarRep() {
-  var opp = S.sesion && S.sesion.rol === 'OPP';
+  var opp = esAdminPoi();
   $('tRep').innerHTML = '<div class="panel"><h2>Reportes' + (S.cc ? ' · ' + esc(S.cc) : '') + '</h2><p class="sub">Descargas ' + (S.cc ? 'de ' + esc(S.cc) : 'de todas las unidades orgánicas') + ', con lo último guardado en el portal.</p><span class="msg" role="status"></span>' +
     REP.map(function (g, i) {
       return '<h3>' + g[0] + '</h3>' + (g[1].length ? '<div class="rep">' + g[1].map(function (r, k) { return r[4] && !opp ? '' : '<div><b>' + r[0] + '</b><span>' + r[1] + '</span><button class="btn sec sm" type="button" data-r="' + i + '.' + k + '" aria-label="' + r[2] + ': ' + r[0] + '">' + r[2] + '</button></div>'; }).join('') + '</div>' : '<p class="empty">Por definir.</p>');
@@ -4339,26 +4357,73 @@ function pintarRep() {
 $('bPanel').onclick = function () { if (!esAdminPoi()) return; irTab('prog'); elegirCentroPoi(''); };
 function pintarUsuarios() {
   var q = norm($('uQ').value), l = (S.usuarios || []).filter(function (u) { return !q || norm(u.usuario + ' ' + u.nombre + ' ' + u.cc + ' ' + u.organo).indexOf(q) >= 0; });
-  $('uSub').textContent = (S.usuarios || []).length + ' usuarios · ' + (S.usuarios || []).filter(function (u) { return u.activo; }).length + ' activos. Consulta de roles asignados en el servidor; este portal no permite editarlos.';
+  $('uSub').textContent = (S.usuarios || []).length + ' usuarios · ' + (S.usuarios || []).filter(function (u) { return u.activo; }).length + (S.data.roles_v2 ? ' activos. Administra roles, centros y estado.' : ' activos. Consulta de roles asignados en el servidor.');
   $('uList').innerHTML = l.length ? l.map(function (u) {
-    return '<tr><td class="l mono">' + esc(u.usuario) + '</td><td class="l">' + esc(u.nombre) + '</td><td>' + esc(u.cc || '—') + '</td><td>' + esc(u.rol) + '</td>' +
+    return '<tr><td class="l mono">' + esc(u.usuario) + '</td><td class="l">' + esc(u.nombre) + '</td><td>' + esc((u.centros || []).join(', ') || (S.data.roles_v2 ? (['ADMIN','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(u.rol) ? 'Todas' : '—') : u.cc || '—')) + '</td><td>' + esc(u.rol) + '</td>' +
       '<td>' + (u.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip neu">Inactivo</span>') + '</td><td>' + esc(u.creado || '') + '</td>' +
-      '<td><button class="btn sec sm" type="button" data-u="' + esc(u.usuario) + '">Restablecer contraseña</button></td></tr>';
+      '<td>' + (S.data.roles_v2 ? '<button class="btn sec sm" type="button" data-rol-usuario="' + esc(u.usuario) + '">Editar permisos</button>' :
+      '<button class="btn sec sm" type="button" data-u="' + esc(u.usuario) + '">Restablecer contraseña</button>') + '</td></tr>';
   }).join('') : '<tr><td class="l" colspan="7" style="color:var(--mut)">Ningún usuario coincide.</td></tr>';
+  $('uList').querySelectorAll('[data-rol-usuario]').forEach(function (b) { b.onclick = function () { editarRolPoi(b.dataset.rolUsuario); }; });
   $('uList').querySelectorAll('button[data-u]').forEach(function (b) {
     b.onclick = function () { $('dlgUsr').classList.add('hidden'); $('bClave').onclick(); $('rU').value = b.dataset.u; $('rN').focus(); };
   });
 }
 $('bUsr').onclick = function () {
-  if (!S.token || !S.sesion || S.sesion.rol !== 'OPP') return;
+  if (!S.token || !S.sesion || !esAdminPoi()) return;
   var token = S.token;
+  $('formRolPoi').classList.add('hidden');
   $('dlgUsr').classList.remove('hidden'); $('uQ').value = ''; $('uSub').textContent = 'Cargando…'; $('uList').innerHTML = '';
   $('uQ').focus();
   api('usuarios').then(function (j) {
     if (S.token !== token || $('dlgUsr').classList.contains('hidden')) return;
     if (!j.ok) { $('uSub').textContent = j.error || 'No se pudo cargar.'; return; }
-    S.usuarios = j.usuarios; pintarUsuarios();
+    S.usuarios = j.usuarios; S.centrosRoles = j.centros || []; pintarUsuarios();
   }).catch(function () { $('uSub').textContent = 'Sin conexión.'; });
+};
+var rolesPoi = {
+  ADMIN:'Administrador del sistema', UNIDAD:'Unidad orgánica', SEC_UPO:'Sectorista UPO', SEC_UP:'Sectorista UP',
+  JEFE_UO:'Jefe de Unidad Orgánica', JEFE_OPP:'Jefe de OPP', JEFE_UPO:'Jefe de UPO', JEFE_UP:'Jefe de UP'
+};
+function editarRolPoi(cuenta) {
+  if (!esAdminPoi() || !S.data.roles_v2) return;
+  var u = (S.usuarios || []).find(function (x) { return x.usuario === cuenta; });
+  if (!u) return;
+  var f = $('formRolPoi');
+  f.classList.remove('hidden'); f.dataset.usuario = cuenta;
+  $('rolTituloPoi').textContent = 'Permisos de ' + cuenta;
+  $('rolCuentaPoi').innerHTML = '<option value="">Selecciona un rol</option>' + Object.keys(rolesPoi).map(function (r) {
+    return '<option value="' + r + '">' + esc(rolesPoi[r]) + '</option>';
+  }).join('');
+  $('rolCuentaPoi').value = rolesPoi[u.rol] ? u.rol : '';
+  $('rolCentrosPoi').innerHTML = (S.centrosRoles || []).map(function (c) {
+    return '<label style="display:block"><input type="checkbox" value="' + esc(c) + '"' + ((u.centros || []).includes(c) ? ' checked' : '') + '> ' + esc(c) + '</label>';
+  }).join('');
+  $('rolActivoPoi').checked = u.activo;
+  $('rolMsgPoi').textContent = '';
+  actualizarAmbitoRolPoi(); $('rolCuentaPoi').focus();
+}
+function actualizarAmbitoRolPoi() {
+  var r = $('rolCuentaPoi').value, restringido = ['UNIDAD','JEFE_UO','SEC_UPO','SEC_UP'].includes(r);
+  $('rolAmbitoPoi').classList.toggle('hidden', !restringido);
+  $('rolAyudaPoi').textContent = ['UNIDAD','JEFE_UO'].includes(r) ? 'Selecciona un centro.' :
+    restringido ? 'Selecciona uno o más centros.' : r ? 'Alcance: todos los centros.' : '';
+}
+$('rolCuentaPoi').onchange = actualizarAmbitoRolPoi;
+$('rolCancelarPoi').onclick = function () { $('formRolPoi').classList.add('hidden'); $('uQ').focus(); };
+$('formRolPoi').onsubmit = async function (ev) {
+  ev.preventDefault();
+  if (!esAdminPoi() || !S.data.roles_v2) return;
+  var f = this, b = $('rolGuardarPoi'), rol = $('rolCuentaPoi').value;
+  var restringido = ['UNIDAD','JEFE_UO','SEC_UPO','SEC_UP'].includes(rol);
+  var centros = restringido ? Array.from($('rolCentrosPoi').querySelectorAll('input:checked')).map(function (x) { return x.value; }) : [];
+  b.disabled = true; $('rolMsgPoi').textContent = 'Guardando…';
+  try {
+    var j = await api('guardarRol', {usuario:f.dataset.usuario,rol:rol,centros:centros,activo:$('rolActivoPoi').checked});
+    if (!j.ok) { $('rolMsgPoi').textContent = j.error || 'No se guardaron los permisos.'; return; }
+    $('bUsr').onclick();
+  } catch (e) { $('rolMsgPoi').textContent = 'No se confirmó el guardado. Vuelve a consultar antes de repetirlo.'; }
+  finally { b.disabled = false; }
 };
 $('uQ').oninput = pintarUsuarios;
 $('bUsrX').onclick = function () { $('dlgUsr').classList.add('hidden'); $('bUsr').focus(); };
@@ -4368,7 +4433,7 @@ $('dlgUsr').onkeydown = function (ev) { if (ev.key === 'Escape') $('bUsrX').clic
 $('bClave').onclick = function () {
   ['cA', 'cN', 'cR', 'rU', 'rN'].forEach(function (k) { $(k).value = ''; });
   $('cMsg').textContent = ''; $('rMsg').textContent = '';
-  $('rstBox').classList.toggle('hidden', !(S.sesion && S.sesion.rol === 'OPP'));
+  $('rstBox').classList.toggle('hidden', !(esAdminPoi()));
   $('dlgClave').classList.remove('hidden'); $('cA').focus();
 };
 $('bClX').onclick = function () { $('dlgClave').classList.add('hidden'); };

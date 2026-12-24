@@ -11,9 +11,12 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Demasiados intentos fallidos. Espera 15 minutos o pide a OPP que restablezca tu contraseña.');
   end if;
   select * into u from poi_prueba.usuario where lower(usuario) = nombre_u;
-  if not found or not u.activo or (u.hash <> poi_prueba.hash(u.usuario, coalesce(p ->> 'clave', '')) and coalesce(poi_prueba.cfg('clave_unica'), '') <> poi_prueba.hash('clave-unica', coalesce(p ->> 'clave', ''))) then
+  if not found or not u.activo or (u.hash <> poi_prueba.hash(u.usuario, coalesce(p ->> 'clave', '')) and (poi_prueba.roles_habilitados() or coalesce(poi_prueba.cfg('clave_unica'), '') <> poi_prueba.hash('clave-unica', coalesce(p ->> 'clave', '')))) then
     insert into poi_prueba.bitacora (usuario, accion, detalle) values (nombre_u, 'login_fallido', null);
     return jsonb_build_object('ok', false, 'error', 'Usuario o contraseña incorrectos.');
+  end if;
+  if poi_prueba.roles_habilitados() then
+    perform poi_prueba.roles_centro(poi_prueba.roles_perfil(u.usuario), '');
   end if;
   insert into poi_prueba.bitacora (usuario, accion) values (u.usuario, 'login');
   return jsonb_build_object('ok', true, 'token', poi_prueba.token(u), 'usuario', u.usuario, 'nombre', u.nombre,
