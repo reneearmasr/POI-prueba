@@ -526,7 +526,7 @@ table.pnl tbody tr:not([class]):hover td{background:var(--acc2)}
 table.pm-t{font-size:12.5px}
 </style>
 <link rel="stylesheet" href="inicio-poi.css?v=2">
-<link rel="stylesheet" href="poimat.css">
+<link rel="stylesheet" href="poimat.css?v=3">
 </head>
 <body><div style="background:#B42318;color:#fff;text-align:center;font:600 13px sans-serif;padding:6px">COPIA DE PRUEBA · lo que hagas aquí no cambia el POI real<span id="pCambiar" style="display:none"> · Cambiar de área: <select id="pSel" aria-label="Cambiar de área" style="font:inherit;color:#111;max-width:100%"><option value="">Elige un área…</option><option value="prueba.admin">OPP (administrador: aprueba)</option><option value="prueba.daas">DAAS</option><option value="prueba.dfs">DFS</option><option value="prueba.dgc">DGC</option><option value="prueba.di">DI</option><option value="prueba.dir">DIR</option><option value="prueba.do">DO</option><option value="prueba.dsp">DSP</option><option value="prueba.ec">EC</option><option value="prueba.gg">GG</option><option value="prueba.oa">OA</option><option value="prueba.oaj">OAJ</option><option value="prueba.oci">OCI</option><option value="prueba.ogrh">OGRH</option><option value="prueba.oilc">OILC</option><option value="prueba.opgr">OPGR</option><option value="prueba.opp">OPP (como área usuaria)</option><option value="prueba.pe">PE</option><option value="prueba.pp">PP</option><option value="prueba.sapli">SAPLI</option><option value="prueba.sep">SEP</option><option value="prueba.sf">SF</option><option value="prueba.sigt">SIGT</option><option value="prueba.sitf">SITF</option><option value="prueba.sitt">SITT</option><option value="prueba.sp">SP</option><option value="prueba.sr">SR</option><option value="prueba.ss">SS</option><option value="prueba.sstec">SSTEC</option><option value="prueba.sstf">SSTF</option><option value="prueba.sstr">SSTR</option><option value="prueba.ua">UA</option><option value="prueba.uacgd">UACGD</option><option value="prueba.uc">UC</option><option value="prueba.ufcii">UFCII</option><option value="prueba.ufsc">UFSC</option><option value="prueba.up">UP</option><option value="prueba.upo">UPO</option><option value="prueba.ut">UT</option><option value="prueba.uti">UTI</option><option value="prueba.oppotros">OPP (Otros)</option></select> <span id="pMsg"></span></span></div>
 <section id="login">
@@ -660,7 +660,7 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="inicio-poi.js?v=2"></script>
-<script src="poimat.js"></script>
+<script src="poimat.js?v=3"></script>
 <script>
 var CFG = window.POI_CONFIG || {};
 var API = String(CFG.url || '').replace(/\/+$/, '') + '/rest/v1/rpc/poi_api_prueba';
@@ -2198,7 +2198,7 @@ function enlazarAoi(x) {
     }).catch(function () { b.disabled = false; msg.className = 'msg bad'; msg.textContent = 'Sin conexión: no se guardó.'; });
   };
 }
-function hintPa2() { return 'Solo lectura. Se suman únicamente los hijos que contribuyen y tienen una unidad compatible. Las diferencias con el PA2 se muestran sin modificar la meta de origen.'; }
+function hintPa2() { return 'Las filas vigentes son de solo lectura. La columna Contribuye se refiere a la suma física y exige unidades compatibles. Las etiquetas Plan de Gestión y PEI muestran vínculos registrados por acción.'; }
 function hintPa3() { return 'Misma estructura del formato PA 3: la meta (sec_func), cada tarea en celeste con la suma de sus recursos y debajo sus recursos con su código (sec_func.tarea.n). En el código del recurso eliges su tarea; en Clasificador, la partida del techo (el FF se completa solo). La suma de recursos de cada partida no puede superar su techo del año.'; }
 function bloquePa2() { return '<div class="mat-pa2"></div>'; }
 // Pantalla completa del PA 3 (botón y Esc)

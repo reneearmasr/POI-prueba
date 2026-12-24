@@ -34,9 +34,18 @@ conexión original de la copia de prueba.
 ## PA2 en consulta y Reprogramación SM2
 
 - **Programación → PA2:** la matriz muestra actividad, secuencia, tarea y
-  acción. No permite editar metas, contribución ni estructura desde la
-  matriz. La carga autorizada de formatos PA sigue siendo un proceso
-  separado.
+  acción. Las filas vigentes no se editan; la columna Método no se muestra,
+  pero se conserva la regla de cálculo. Las etiquetas Plan de Gestión y PEI
+  se leen de los vínculos vigentes devueltos para la acción (no se infiere
+  contribución a un indicador por compartir la AEI de la actividad).
+- **Altas PA2:** unidades con registro enviado/validado y periodo abierto
+  pueden iniciar secuencia → tarea → acción, tarea → acción desde una
+  secuencia, o acción desde su tarea. Se usan `crearMeta` (secuencia temporal
+  sin techo) y `enviarAlta` (tarea/acción), con las validaciones del servicio.
+  El flujo no es transaccional: si un paso falla, se muestran los ya
+  confirmados y se exige actualizar antes de reintentar. No se registra una
+  acción si la tarea aún no figura en los datos vigentes. No sobrescribe
+  metas previas ni registra recursos; el PA3 y la importación quedan aparte.
 - **Cálculo:** se usa `contribuye` si está presente; los registros del portal
   anterior usan `repr` (representativa) como su bandera equivalente. Sin
   marca positiva la tarea o acción no aporta. En el nivel AOI se usa el
