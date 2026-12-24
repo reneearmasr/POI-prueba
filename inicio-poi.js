@@ -24,7 +24,7 @@ function pintarInicioPoi() {
     ['01','20–25 de cada mes','SM2','Reprogramación física',
       'La unidad orgánica propone ajustes y Planeamiento revisa, observa o valida la solicitud.',
       'Programación física actualizada','La solicitud no modifica por sí sola la programación vigente.',
-      'Ver modificaciones (Anexo 02)','nmp'],
+      'Abrir reprogramación','sm2'],
     ['02','1–10 del mes siguiente','SM1 · SM3 · SM4','Seguimiento mensual',
       'Presupuesto entrega la base financiera al cierre. La unidad orgánica reporta y Planeamiento revisa, valida y consolida.',
       'Seguimiento mensual consolidado','Avances, desviaciones y resultados del mes.',
