@@ -26,3 +26,31 @@ Este repositorio aún no ofrece estados de fichas del seguimiento mensual.
 La portada muestra «—» en cobertura y estados en lugar de inventar ceros.
 No se cambió el backend ni la lógica de los módulos. Para ver los datos que
 ya ofrece el portal se necesita la conexión original de la copia de prueba.
+
+## PA2 en consulta y Reprogramación SM2
+
+- **Programación → PA2:** la matriz muestra actividad, secuencia, tarea y
+  acción. No permite editar metas, contribución ni estructura desde la
+  matriz. La carga autorizada de formatos PA sigue siendo un proceso
+  separado.
+- **Cálculo:** se usa `contribuye` si está presente; los registros del portal
+  anterior usan `repr` (representativa) como su bandera equivalente. Sin
+  marca positiva la tarea o acción no aporta. En el nivel AOI se usa el
+  conjunto de secuencias representativas del PA2, si están identificadas.
+  Solo se habilita suma automática con unidades compatibles, fuentes
+  completas y coincidencia de los doce meses. En otro caso se conserva el
+  valor directo o se señala el dato faltante; no se inventa cero. El anual
+  suma los meses para una fila acumulable; para una no acumulable muestra
+  el mayor valor. Si no hay regla disponible muestra «—».
+- **Reprogramación:** la fecha y la ventana son de simulación (20–25 de
+  forma predeterminada). Los meses anteriores y periodos cerrados se
+  mantienen bloqueados. Se puede ajustar al alza o a la baja, o trasladar
+  metas sin variar el total. El sustento es obligatorio para ver el impacto
+  y descargar la propuesta de prueba. Las alertas PA3 son referenciales.
+- **Pendiente para SM2 operativo:** la API de este repositorio no incluye
+  servicio SM2. Para habilitar remisión, revisión, devolución y aprobación
+  se requiere un servicio del lado servidor que verifique rol, alcance,
+  versión de la meta (bloqueo ante cambios concurrentes), hora de Lima,
+  cierres y ejecuciones en trámite/validadas; registre la trazabilidad y
+  active únicamente la versión formalmente aprobada. La simulación no
+  usa NMP como sustituto ni escribe en la base.
