@@ -528,16 +528,16 @@ table.pm-t{font-size:12.5px}
 <link rel="stylesheet" href="inicio-poi.css?v=2">
 <link rel="stylesheet" href="poimat.css?v=3">
 </head>
-<body><div style="background:#B42318;color:#fff;text-align:center;font:600 13px sans-serif;padding:6px">COPIA DE PRUEBA · lo que hagas aquí no cambia el POI real<span id="pCambiar" style="display:none"> · Cambiar de área: <select id="pSel" aria-label="Cambiar de área" style="font:inherit;color:#111;max-width:100%"><option value="">Elige un área…</option><option value="prueba.admin">OPP (administrador: aprueba)</option><option value="prueba.daas">DAAS</option><option value="prueba.dfs">DFS</option><option value="prueba.dgc">DGC</option><option value="prueba.di">DI</option><option value="prueba.dir">DIR</option><option value="prueba.do">DO</option><option value="prueba.dsp">DSP</option><option value="prueba.ec">EC</option><option value="prueba.gg">GG</option><option value="prueba.oa">OA</option><option value="prueba.oaj">OAJ</option><option value="prueba.oci">OCI</option><option value="prueba.ogrh">OGRH</option><option value="prueba.oilc">OILC</option><option value="prueba.opgr">OPGR</option><option value="prueba.opp">OPP (como área usuaria)</option><option value="prueba.pe">PE</option><option value="prueba.pp">PP</option><option value="prueba.sapli">SAPLI</option><option value="prueba.sep">SEP</option><option value="prueba.sf">SF</option><option value="prueba.sigt">SIGT</option><option value="prueba.sitf">SITF</option><option value="prueba.sitt">SITT</option><option value="prueba.sp">SP</option><option value="prueba.sr">SR</option><option value="prueba.ss">SS</option><option value="prueba.sstec">SSTEC</option><option value="prueba.sstf">SSTF</option><option value="prueba.sstr">SSTR</option><option value="prueba.ua">UA</option><option value="prueba.uacgd">UACGD</option><option value="prueba.uc">UC</option><option value="prueba.ufcii">UFCII</option><option value="prueba.ufsc">UFSC</option><option value="prueba.up">UP</option><option value="prueba.upo">UPO</option><option value="prueba.ut">UT</option><option value="prueba.uti">UTI</option><option value="prueba.oppotros">OPP (Otros)</option></select> <span id="pMsg"></span></span></div>
+<body><div style="background:#B42318;color:#fff;text-align:center;font:600 13px sans-serif;padding:6px">COPIA DE PRUEBA · lo que hagas aquí no cambia el POI real</div>
 <section id="login">
   <form class="login-card" id="fLogin">
     <div class="brand">ATU · Planeamiento y Presupuesto</div>
     <h1>POI Multianual</h1>
     <p>Portal de programación y modificaciones de las áreas usuarias.</p>
-    <label for="lu">Área</label>
+    <label for="lu">Cuenta de acceso</label>
     <select class="inp" id="lu" required><option value="">Elige un área…</option><option value="prueba.admin">OPP (administrador: aprueba)</option><option value="prueba.daas">DAAS</option><option value="prueba.dfs">DFS</option><option value="prueba.dgc">DGC</option><option value="prueba.di">DI</option><option value="prueba.dir">DIR</option><option value="prueba.do">DO</option><option value="prueba.dsp">DSP</option><option value="prueba.ec">EC</option><option value="prueba.gg">GG</option><option value="prueba.oa">OA</option><option value="prueba.oaj">OAJ</option><option value="prueba.oci">OCI</option><option value="prueba.ogrh">OGRH</option><option value="prueba.oilc">OILC</option><option value="prueba.opgr">OPGR</option><option value="prueba.opp">OPP (como área usuaria)</option><option value="prueba.pe">PE</option><option value="prueba.pp">PP</option><option value="prueba.sapli">SAPLI</option><option value="prueba.sep">SEP</option><option value="prueba.sf">SF</option><option value="prueba.sigt">SIGT</option><option value="prueba.sitf">SITF</option><option value="prueba.sitt">SITT</option><option value="prueba.sp">SP</option><option value="prueba.sr">SR</option><option value="prueba.ss">SS</option><option value="prueba.sstec">SSTEC</option><option value="prueba.sstf">SSTF</option><option value="prueba.sstr">SSTR</option><option value="prueba.ua">UA</option><option value="prueba.uacgd">UACGD</option><option value="prueba.uc">UC</option><option value="prueba.ufcii">UFCII</option><option value="prueba.ufsc">UFSC</option><option value="prueba.up">UP</option><option value="prueba.upo">UPO</option><option value="prueba.ut">UT</option><option value="prueba.uti">UTI</option><option value="prueba.oppotros">OPP (Otros)</option></select>
-    <label for="lp">Clave de la copia de prueba</label>
-    <input class="inp" id="lp" type="password" autocomplete="off" required>
+    <label for="lp">Contraseña de la cuenta</label>
+    <input class="inp" id="lp" type="password" autocomplete="current-password" required>
     <div style="margin-top:18px"><button class="btn" style="width:100%" id="bLogin">Ingresar</button></div>
     <div class="err" id="lErr"></div>
   </form>
@@ -666,7 +666,12 @@ var CFG = window.POI_CONFIG || {};
 var API = String(CFG.url || '').replace(/\/+$/, '') + '/rest/v1/rpc/poi_api_prueba';
 var MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Set','Oct','Nov','Dic'];
 var S = { token: null, sesion: null, data: null, cc: '' };
-try { S.token = sessionStorage.getItem('poiTokPrueba'); } catch (e) {}
+var POI_TOKEN = 'poiTokPrueba.v2';
+try {
+  sessionStorage.removeItem('poiPrueba');
+  sessionStorage.removeItem('poiTokPrueba');
+  S.token = sessionStorage.getItem(POI_TOKEN);
+} catch (e) {}
 var $ = function (id) { return document.getElementById(id); };
 var fmt = function (n) { return Number(n || 0).toLocaleString('es-PE', { maximumFractionDigits: 0 }); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -678,35 +683,71 @@ function cabeceras() {
   if (/^eyJ/.test(CFG.key)) h.Authorization = 'Bearer ' + CFG.key;  // claves anon antiguas (JWT)
   return h;
 }
+// Estos controles protegen la navegación, no reemplazan la autorización en la API.
+function esAdminPoi() { return !!(S.token && S.sesion && S.sesion.rol === 'OPP'); }
+var POI_ADMIN_API = new Set(['usuarios','restablecerClave','exportar','cargarAPM','cargarCMN',
+  'nuevoPeriodo','cerrarVersion','resolverNMP','resolverAlta']);
 function api(accion, extra) {
-  var b = Object.assign({ accion: accion, token: S.token, cc: S.cc, periodo: S.per || '' }, extra || {});
-  if (!CFG.url || !CFG.key) return Promise.resolve({ ok: false, error: 'Falta configurar la conexión con la base de datos (config.js).' });
-  return fetch(API, { method: 'POST', headers: cabeceras(), body: JSON.stringify({ p: b }) })
+  var token = S.token, usr = S.sesion, esLogin = accion === 'login';
+  var deny = function (msg) { return Promise.resolve({ok:false,error:msg}); };
+  if (!esLogin && (!token || (!usr && accion !== 'datos'))) return deny('Inicia sesión para continuar.');
+  if (POI_ADMIN_API.has(accion) && !esAdminPoi()) return deny('Opción reservada al administrador.');
+  var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
+  if (esLogin || !usr) { b.cc = ''; b.periodo = ''; }
+  else if (!esAdminPoi()) {
+    if (!usr.cc) return deny('La cuenta no tiene un centro de costo asignado.');
+    if (Object.prototype.hasOwnProperty.call(extra || {}, 'cc') && extra.cc !== usr.cc)
+      return deny('La cuenta solo puede trabajar en su centro de costo.');
+    b.cc = usr.cc;
+  }
+  if (!CFG.url || !CFG.key) return deny('Falta configurar la conexión con la base de datos (config.js).');
+  return fetch(API, { method:'POST', headers:cabeceras(), body:JSON.stringify({p:b}), cache:'no-store' })
     .then(function (r) {
       return r.json().then(function (j) {
-        if (!r.ok) return { ok: false, error: 'Error del servidor' + (j && j.message ? ': ' + j.message : ' (' + r.status + ')') + '.' };
-        return j || { ok: false, error: 'Respuesta vacía del servidor.' };
-      }, function () { return { ok: false, error: 'Respuesta no válida del servidor (' + r.status + ').' }; });
-    })
-    .then(function (j) { if (j && j.relogin) { salir(j.error); throw new Error(j.error); } return j; });
+        if (!r.ok) return {ok:false,error:'El servidor no pudo completar la operación (' + r.status + ').'};
+        return j || {ok:false,error:'Respuesta vacía del servidor.'};
+      },function () { return {ok:false,error:'Respuesta no válida del servidor.'}; });
+    }).then(function (j) {
+      if (!esLogin && token !== S.token) return {ok:false,error:'La sesión cambió.'};
+      if (!esLogin && j && j.relogin) { salir(true); throw new Error('La sesión venció.'); }
+      return j;
+    });
 }
-function salir(m) {
-  $('dlgUsr').classList.add('hidden'); S.usuarios = []; $('uList').replaceChildren();
-  S.token = null; S.data = null; S.inicioAnio = null; S.inicioMes = null; S.sm2 = null; $('tSm2').replaceChildren(); irTab('inicio'); S.cc = ''; S.certCc = null; S.nmp = null; try { sessionStorage.removeItem('poiTokPrueba'); } catch (e) {}
-  $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('lErr').textContent = m || '';
+function salir(vencida) {
+  S.token = null; S.sesion = null; S.data = null; S.cc = '';
+  $('app').classList.add('hidden');
+  try {
+    sessionStorage.removeItem(POI_TOKEN);
+    sessionStorage.removeItem('poiPrueba');
+    if (vencida) sessionStorage.setItem('poiSesExpirada', '1');
+  } catch (e) {}
+  // Un documento nuevo descarta datos, vistas y peticiones de la cuenta anterior.
+  location.reload();
 }
-
-$('fLogin').addEventListener('submit', function (ev) {
+try {
+  if (sessionStorage.getItem('poiSesExpirada')) $('lErr').textContent = 'Vuelve a ingresar para continuar.';
+  sessionStorage.removeItem('poiSesExpirada');
+} catch (e) {}
+$('fLogin').addEventListener('submit',function (ev) {
   ev.preventDefault(); $('lErr').textContent = ''; $('bLogin').disabled = true;
-  api('login', { usuario: $('lu').value, clave: $('lp').value }).then(function (j) {
-    $('bLogin').disabled = false;
-    if (!j.ok) { $('lErr').textContent = j.error || 'No se pudo ingresar.'; return; }
-    S.token = j.token; try { sessionStorage.setItem('poiTokPrueba', j.token); } catch (e) {}
-    $('lp').value = ''; cargar();
-  }).catch(function (e) { $('bLogin').disabled = false; $('lErr').textContent = 'Sin conexión con el servidor.'; });
+  var clave = $('lp').value;
+  $('lp').value = '';
+  api('login',{usuario:$('lu').value,clave:clave}).then(function (j) {
+    if (!j.ok || typeof j.token !== 'string' || !j.token) {
+      $('bLogin').disabled = false; $('lErr').textContent = j.error || 'No se pudo ingresar.'; return;
+    }
+    S.token = j.token;
+    try { sessionStorage.setItem(POI_TOKEN,j.token); } catch (e) {}
+    cargar();
+  }).catch(function () { $('bLogin').disabled = false; $('lErr').textContent = 'Sin conexión con el servidor.'; });
 });
-$('bOut').onclick = function () { salir(''); };
-$('selCc').onchange = function () { S.cc = this.value; cargar(); };
+$('bOut').onclick = function () { salir(false); };
+function elegirCentroPoi(cc) {
+  if (!esAdminPoi() || !S.data) return;
+  if (cc && (!Array.isArray(S.data.centros) || S.data.centros.indexOf(cc) < 0)) return;
+  S.cc = cc; cargar();
+}
+$('selCc').onchange = function () { elegirCentroPoi(this.value); };
 $('selPer').onchange = function () { S.per = +this.value; S.anio = {}; cargar(); };
 var HACC = { guardarAO: 'Guardó la programación', enviarNMP: 'Envió una solicitud NMP', resolverNMP: 'Resolvió una NMP', cerrarVersion: 'Cerró una versión', nuevoPeriodo: 'Abrió un nuevo periodo', cambiarClave: 'Cambió su contraseña', restablecerClave: 'Restableció una contraseña', directo: 'Carga directa en la base de datos', cargarAPM: 'Cargó la APM del MEF', cargarCMN: 'Cargó el CMN', guardarAOI: 'Guardó la ficha PA 1 de una AOI', enviarCert: 'Envió una solicitud de certificación', resolverCert: 'Resolvió una certificación' };
 var HCOLS = ['Fecha', 'Usuario', 'Acción', 'Origen', 'Centro de costo', 'Actividad', 'Sección', 'Registro', 'Descripción', 'Operación', 'Dato', 'Antes', 'Después'];
@@ -909,7 +950,7 @@ function cmnCarga() {
 }
 function enlazarCmn(j) {
   $('cmnBox').querySelectorAll('[data-cy]').forEach(function (b) { b.onclick = function () { S.cmnY = b.dataset.cy; $('cmnBox').querySelector('.panel:nth-child(2)').outerHTML = cmnCentro(j); enlazarCmn(j); }; });
-  $('cmnBox').querySelectorAll('.cmn-t tr[data-cc]').forEach(function (tr) { tr.onclick = function () { S.cc = tr.dataset.cc; cargar(); }; });
+  $('cmnBox').querySelectorAll('.cmn-t tr[data-cc]').forEach(function (tr) { tr.onclick = function () { elegirCentroPoi(tr.dataset.cc); }; });
   if ($('bB4')) $('bB4').onclick = descargarB4;
   if ($('bCmnPoi')) $('bCmnPoi').onclick = descargarCmnPoi;
   if ($('bT10')) $('bT10').onclick = descargarT10;
@@ -1643,12 +1684,26 @@ document.querySelectorAll('nav button[data-t]').forEach(function (b) {
   };
 });
 
+var cargaPoiId = 0;
 function cargar() {
+  if (!S.token) return;
+  var turno = ++cargaPoiId, token = S.token;
   loading(true);
   api('datos').then(function (j) {
+    if (turno !== cargaPoiId || token !== S.token) return;
+    if (!j.ok || !j.sesion || !j.sesion.rol || (j.sesion.rol !== 'OPP' && !String(j.sesion.cc || '').trim())) {
+      // Sin una identidad con rol y ámbito válidos no se presenta contenido.
+      if (S.sesion) { salir(true); return; }
+      loading(false); S.token = null; S.sesion = null; S.data = null; S.cc = '';
+      try { sessionStorage.removeItem(POI_TOKEN); } catch (e) {}
+      $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('bLogin').disabled = false;
+      $('lErr').textContent = j.error || 'Tu cuenta no tiene un rol y un centro de costo autorizados.';
+      return;
+    }
     loading(false);
-    if (!j.ok) { alert(j.error || 'No se pudo cargar.'); return; }
-    S.data = j; S.sesion = j.sesion; if (j.sesion.rol !== 'OPP') S.cc = j.sesion.cc || ''; S.seq = S.seq || 0;
+    S.data = j; S.sesion = j.sesion;
+    if (!esAdminPoi()) S.cc = j.sesion.cc;
+    S.seq = S.seq || 0;
     (S.data.tareas = S.data.tareas || []).forEach(function (t) { t.k = 's' + (++S.seq); }); (S.data.recursos = S.data.recursos || []).forEach(function (r) { r.k = 's' + (++S.seq); });
     normSinTecho(S.data.recursos);
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
@@ -1659,12 +1714,13 @@ function cargar() {
     var sp = $('selPer'), pers = j.periodos || [];
     sp.classList.toggle('hidden', pers.length < 2);
     sp.innerHTML = pers.map(function (p) { return '<option value="' + p.anio_ini + '"' + (p.anio_ini === S.per ? ' selected' : '') + '>' + esc(p.anio_ini + '–' + (p.anio_ini + 2)) + (p.estado === 'CERRADO' ? ' (cerrado)' : '') + '</option>'; }).join('');
-    var sel = $('selCc');
-    if (j.sesion.rol === 'OPP') {
-      sel.classList.remove('hidden');
-      sel.innerHTML = '<option value="">Panel general</option>' + j.centros.map(function (c) { return '<option' + (c === S.cc ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
-    }
-    ['bExp', 'bPanel', 'bUsr'].forEach(function (k) { $(k).classList.toggle('hidden', j.sesion.rol !== 'OPP'); });
+    var sel = $('selCc'), admin = esAdminPoi();
+    sel.classList.toggle('hidden', !admin);
+    sel.disabled = !admin;
+    sel.innerHTML = admin ? '<option value="">Panel general</option>' +
+      (j.centros || []).map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') : '';
+    if (admin) sel.value = S.cc;
+    ['bExp','bPanel','bUsr'].forEach(function (k) { $(k).classList.toggle('hidden', !admin); });
     pintarInicioPoi(); pintarProg(); pintarNmp(); pintarBandeja(); pintarCert(); pintarAltas(); soloLectura();
     if (!$('tHist').classList.contains('hidden')) cargarHist(false);
     if (!$('tSm2').classList.contains('hidden')) pintarSm2();
@@ -1672,7 +1728,15 @@ function cargar() {
     if (!$('tPei').classList.contains('hidden')) pintarPei();
     if (!$('tPlan').classList.contains('hidden')) pintarPlan();
     if (!$('tRep').classList.contains('hidden')) pintarRep();
-  }).catch(function () { loading(false); });
+  }).catch(function () {
+    if (turno !== cargaPoiId || token !== S.token) return;
+    loading(false);
+    if (!S.sesion) {
+      S.token = null;
+      try { sessionStorage.removeItem(POI_TOKEN); } catch (e) {}
+      $('bLogin').disabled = false; $('lErr').textContent = 'No se pudo verificar la sesión.';
+    }
+  });
 }
 
 var YS = ['2027', '2028', '2029'];
@@ -1823,7 +1887,7 @@ function pintarPanel() {
   $('aoList').querySelectorAll('.pnl-f button').forEach(function (b) { b.onclick = function () { S.pf = b.dataset.f; pintarPanel(); }; });
   var qi = $('pnlQ'); qi.oninput = function () { S.pq = qi.value; var pos = qi.selectionStart; pintarPanel(); var n = $('pnlQ'); n.focus(); n.setSelectionRange(pos, pos); };
   enlazarCalidad(); enlazarApm();
-  $('aoList').querySelectorAll('tr[data-cc]').forEach(function (tr) { tr.onclick = function () { S.cc = tr.dataset.cc; cargar(); }; });
+  $('aoList').querySelectorAll('tr[data-cc]').forEach(function (tr) { tr.onclick = function () { elegirCentroPoi(tr.dataset.cc); }; });
 }
 // ---------- OPP: programación mensual resultante de las unidades orgánicas ----------
 var GENERICAS = { '2.1': 'Personal y obligaciones sociales', '2.2': 'Pensiones y prestaciones sociales', '2.3': 'Bienes y servicios', '2.4': 'Donaciones y transferencias', '2.5': 'Otros gastos', '2.6': 'Adquisición de activos no financieros', '2.7': 'Adquisición de activos financieros', '2.8': 'Servicio de la deuda' };
@@ -1899,7 +1963,7 @@ function pintarProgMes() {
         '<td class="num"><b>' + fmt(f.total) + '</b></td>' + (vista === 'rv' ? '' : '<td class="num">' + (sinT || !(S.data.pd || vista === 'cc') ? '–' : fmt(f.techo)) + '</td><td class="num">' + (f.techo ? pctTecho(f.total, f.techo) : '–') + '</td>') + (vista === 'cc' ? '' : '<td class="num">' + (tot ? Math.round(f.total / tot * 100) + '%' : '–') + '</td>') + '</tr>';
     }).join('') : '<tr><td class="l" colspan="17" style="color:var(--mut)">' + (pmHay() ? 'Ningún recurso coincide con los filtros.' : 'Aún no hay programación cargada.') + '</td></tr>') +
     '<tr class="tot"><td class="l">Total</td>' + T.map(function (v) { return '<td class="num">' + fmt(v) + '</td>'; }).join('') + '<td class="num">' + fmt(tot) + '</td>' + (vista === 'rv' ? '' : '<td class="num">' + (techo ? fmt(techo) : '–') + '</td><td class="num">' + (techo ? pctTecho(tot, techo) : '–') + '</td>') + (vista === 'cc' ? '' : '<td class="num">' + (tot ? '100%' : '–') + '</td>') + '</tr></tbody></table>';
-  $('pmT').querySelectorAll('tr[data-cc]').forEach(function (tr) { tr.onclick = function () { S.cc = tr.dataset.cc; cargar(); }; });
+  $('pmT').querySelectorAll('tr[data-cc]').forEach(function (tr) { tr.onclick = function () { elegirCentroPoi(tr.dataset.cc); }; });
 }
 // Opciones de cada filtro según los demás filtros elegidos; el que se está usando no se redibuja
 function pmOpciones(salvo) {
@@ -4272,10 +4336,10 @@ function pintarRep() {
 }
 
 // ---------- Cabecera: panel general y usuarios (OPP) ----------
-$('bPanel').onclick = function () { S.cc = ''; $('selCc').value = ''; irTab('prog'); cargar(); };
+$('bPanel').onclick = function () { if (!esAdminPoi()) return; irTab('prog'); elegirCentroPoi(''); };
 function pintarUsuarios() {
   var q = norm($('uQ').value), l = (S.usuarios || []).filter(function (u) { return !q || norm(u.usuario + ' ' + u.nombre + ' ' + u.cc + ' ' + u.organo).indexOf(q) >= 0; });
-  $('uSub').textContent = (S.usuarios || []).length + ' usuarios · ' + (S.usuarios || []).filter(function (u) { return u.activo; }).length + ' activos';
+  $('uSub').textContent = (S.usuarios || []).length + ' usuarios · ' + (S.usuarios || []).filter(function (u) { return u.activo; }).length + ' activos. Consulta de roles asignados en el servidor; este portal no permite editarlos.';
   $('uList').innerHTML = l.length ? l.map(function (u) {
     return '<tr><td class="l mono">' + esc(u.usuario) + '</td><td class="l">' + esc(u.nombre) + '</td><td>' + esc(u.cc || '—') + '</td><td>' + esc(u.rol) + '</td>' +
       '<td>' + (u.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip neu">Inactivo</span>') + '</td><td>' + esc(u.creado || '') + '</td>' +
@@ -4325,32 +4389,8 @@ $('bRst').onclick = function () {
   });
 };
 
-if (S.token) cargar();
+if (S.token) { $('bLogin').disabled = true; cargar(); }
 </script>
-<script>(function listo() {
-    var g = null, sel = document.getElementById('pSel');
-    try { g = JSON.parse(sessionStorage.getItem('poiPrueba') || 'null'); } catch (e) {}
-    if (g) { sel.value = g.u; document.getElementById('lu').value = g.u; }
-    if (g && S.token) document.getElementById('pCambiar').style.display = '';
-    document.getElementById('fLogin').addEventListener('submit', function () {
-      try { sessionStorage.setItem('poiPrueba', JSON.stringify({ u: document.getElementById('lu').value, c: document.getElementById('lp').value })); } catch (e) {}
-      var n = 0, t = setInterval(function () {
-        if (S.token) { document.getElementById('pCambiar').style.display = ''; sel.value = document.getElementById('lu').value; }
-        if (S.token || ++n > 100) clearInterval(t);
-      }, 200);
-    }, true);
-    document.getElementById('bOut').addEventListener('click', function () { try { sessionStorage.removeItem('poiPrueba'); } catch (e) {} document.getElementById('pCambiar').style.display = 'none'; });
-    sel.onchange = function () {
-      var u = sel.value, m = document.getElementById('pMsg');
-      try { g = JSON.parse(sessionStorage.getItem('poiPrueba') || 'null'); } catch (e) {}
-      if (!u || !g) return;
-      m.textContent = 'Entrando…';
-      api('login', { usuario: u, clave: g.c }).then(function (j) {
-        if (!j.ok) { m.textContent = j.error || 'No se pudo entrar.'; return; }
-        sessionStorage.setItem('poiTokPrueba', j.token); sessionStorage.setItem('poiPrueba', JSON.stringify({ u: u, c: g.c })); location.reload();
-      }).catch(function () { m.textContent = 'Sin conexión.'; });
-    };
-  })();</script>
 <script src="seguimiento.js?v=9"></script>
 </body>
 </html>
