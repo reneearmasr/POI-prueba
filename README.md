@@ -22,10 +22,14 @@ elección del mes no cambia el periodo de los módulos existentes. La fecha de
 referencia SM2 usa la hora de Lima; el calendario mostrado no aplica reglas
 ni plazos.
 
-Este repositorio aún no ofrece estados de fichas del seguimiento mensual.
-La portada muestra «—» en cobertura y estados en lugar de inventar ceros.
-No se cambió el backend ni la lógica de los módulos. Para ver los datos que
-ya ofrece el portal se necesita la conexión original de la copia de prueba.
+Las tarjetas de Inicio reutilizan el PA3 mensual y los datos de Programación
+y Bandeja que devuelve `datos`; el mes afecta solo el importe PA3 y el
+ámbito es el de la sesión (o el centro seleccionado por OPP). Se distingue
+un cero informado de un dato no disponible. Cobertura y estados de fichas
+mensuales quedan diferenciados porque la copia aún no registra esos estados.
+«Gestión de usuarios y roles» abre el panel existente solo para OPP. No se
+cambió el backend ni la lógica de los módulos. Los indicadores necesitan la
+conexión original de la copia de prueba.
 
 ## PA2 en consulta y Reprogramación SM2
 

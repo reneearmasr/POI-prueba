@@ -456,7 +456,7 @@ nav{background:#123A78;border-bottom:0;padding:0 20px;gap:2px}
 nav button,nav button.on{padding:13px 16px;border-bottom:0;font-size:15px}
 nav button{color:#DCE7F9}
 nav button:hover{background:rgba(255,255,255,.12);color:#fff}
-nav button.on{background:var(--bg);color:var(--nav);font-weight:600;border-radius:10px 10px 0 0;box-shadow:inset 0 4px 0 #F59E0B}
+nav button.on{background:var(--bg);color:var(--nav);font-weight:600;border-radius:10px 10px 0 0;box-shadow:inset 0 4px 0 #00A3E0}
 nav button:focus-visible{outline-offset:-4px}
 /* Ingreso */
 #login{background:linear-gradient(160deg,#0B2A5B,#1259C3)}
@@ -525,7 +525,7 @@ table.pnl tbody tr:not([class]):hover td{background:var(--acc2)}
 .reg-h .sub{max-width:76ch}
 table.pm-t{font-size:12.5px}
 </style>
-<link rel="stylesheet" href="inicio-poi.css">
+<link rel="stylesheet" href="inicio-poi.css?v=2">
 <link rel="stylesheet" href="poimat.css">
 </head>
 <body><div style="background:#B42318;color:#fff;text-align:center;font:600 13px sans-serif;padding:6px">COPIA DE PRUEBA · lo que hagas aquí no cambia el POI real<span id="pCambiar" style="display:none"> · Cambiar de área: <select id="pSel" aria-label="Cambiar de área" style="font:inherit;color:#111;max-width:100%"><option value="">Elige un área…</option><option value="prueba.admin">OPP (administrador: aprueba)</option><option value="prueba.daas">DAAS</option><option value="prueba.dfs">DFS</option><option value="prueba.dgc">DGC</option><option value="prueba.di">DI</option><option value="prueba.dir">DIR</option><option value="prueba.do">DO</option><option value="prueba.dsp">DSP</option><option value="prueba.ec">EC</option><option value="prueba.gg">GG</option><option value="prueba.oa">OA</option><option value="prueba.oaj">OAJ</option><option value="prueba.oci">OCI</option><option value="prueba.ogrh">OGRH</option><option value="prueba.oilc">OILC</option><option value="prueba.opgr">OPGR</option><option value="prueba.opp">OPP (como área usuaria)</option><option value="prueba.pe">PE</option><option value="prueba.pp">PP</option><option value="prueba.sapli">SAPLI</option><option value="prueba.sep">SEP</option><option value="prueba.sf">SF</option><option value="prueba.sigt">SIGT</option><option value="prueba.sitf">SITF</option><option value="prueba.sitt">SITT</option><option value="prueba.sp">SP</option><option value="prueba.sr">SR</option><option value="prueba.ss">SS</option><option value="prueba.sstec">SSTEC</option><option value="prueba.sstf">SSTF</option><option value="prueba.sstr">SSTR</option><option value="prueba.ua">UA</option><option value="prueba.uacgd">UACGD</option><option value="prueba.uc">UC</option><option value="prueba.ufcii">UFCII</option><option value="prueba.ufsc">UFSC</option><option value="prueba.up">UP</option><option value="prueba.upo">UPO</option><option value="prueba.ut">UT</option><option value="prueba.uti">UTI</option><option value="prueba.oppotros">OPP (Otros)</option></select> <span id="pMsg"></span></span></div>
@@ -554,20 +554,20 @@ table.pm-t{font-size:12.5px}
     <button id="bHist" type="button" aria-pressed="false">Historial</button>
     <button id="bExp" class="hidden" type="button">Descargar Excel</button>
     <button id="bClave" type="button">Contraseñas</button>
-    <button id="bUsr" class="hidden" type="button">Usuarios</button>
     <button id="bOut">Salir</button>
   </header>
-  <nav>
+  <nav aria-label="Módulos del POI">
     <button data-t="inicio" class="on" aria-current="page">Inicio</button>
     <button data-t="nmp">Bandeja</button>
     <button data-t="prog">Programación</button>
     <button data-t="sm2">Reprogramación</button>
-    <button data-t="cmn">CMN</button>
-    <button data-t="pei">PEI 2024–2030</button>
-    <button data-t="plan">Plan de gestión</button>
     <button data-t="seg">Ejecución</button>
     <button data-t="sgm">Seguimiento</button>
+    <button data-t="cmn" title="Cuadro Multianual de Necesidades (CMN)">CNM</button>
+    <button data-t="plan">Plan de Gestión</button>
+    <button data-t="pei">Articulación al PEI</button>
     <button data-t="rep">Reportes</button>
+    <button id="bUsr" class="hidden" type="button" aria-haspopup="dialog" aria-controls="dlgUsr">Gestión de usuarios y roles</button>
   </nav>
   <main>
     <div id="tInicio" aria-labelledby="inicio-titulo"></div>
@@ -649,9 +649,9 @@ table.pm-t{font-size:12.5px}
     <div class="acts" style="justify-content:flex-end"><button class="btn sec sm" id="bClX" type="button">Cerrar</button></div>
   </div>
 </div>
-<div class="dlg hidden" id="dlgUsr">
+<div class="dlg hidden" id="dlgUsr" role="dialog" aria-labelledby="usrTit">
   <div class="panel usr-p">
-    <div class="h-top"><div><h2>Usuarios del portal</h2><p class="sub" id="uSub"></p></div><button class="btn sec sm" id="bUsrX" type="button">Cerrar</button></div>
+    <div class="h-top"><div><h2 id="usrTit">Gestión de usuarios y roles</h2><p class="sub" id="uSub"></p></div><button class="btn sec sm" id="bUsrX" type="button">Cerrar</button></div>
     <input class="inp" id="uQ" placeholder="Buscar usuario, nombre o centro de costo">
     <div class="tw" style="margin-top:10px"><table class="pnl"><thead><tr><th class="l">Usuario</th><th class="l">Nombre</th><th>Centro de costo</th><th>Rol</th><th>Estado</th><th>Creado</th><th></th></tr></thead><tbody id="uList"></tbody></table></div>
   </div>
@@ -659,7 +659,7 @@ table.pm-t{font-size:12.5px}
 <div class="loading hidden" id="load">Cargando…</div>
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
-<script src="inicio-poi.js"></script>
+<script src="inicio-poi.js?v=2"></script>
 <script src="poimat.js"></script>
 <script>
 var CFG = window.POI_CONFIG || {};
@@ -691,6 +691,7 @@ function api(accion, extra) {
     .then(function (j) { if (j && j.relogin) { salir(j.error); throw new Error(j.error); } return j; });
 }
 function salir(m) {
+  $('dlgUsr').classList.add('hidden'); S.usuarios = []; $('uList').replaceChildren();
   S.token = null; S.data = null; S.inicioAnio = null; S.inicioMes = null; S.sm2 = null; $('tSm2').replaceChildren(); irTab('inicio'); S.cc = ''; S.certCc = null; S.nmp = null; try { sessionStorage.removeItem('poiTokPrueba'); } catch (e) {}
   $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('lErr').textContent = m || '';
 }
@@ -714,7 +715,7 @@ function hFiltros() { return { usuario: $('hU').value, desde: $('hD').value, has
 function hNum(v) { return v !== '' && v != null && /^-?\d+(\.\d+)?$/.test(String(v)); }
 function hVal(v, cls) { if (v == null || v === '') return '<span class="' + cls + '">(vacío)</span>'; return '<span class="' + cls + '">' + esc(hNum(v) ? fmt2(v) : v) + '</span>'; }
 function abrirHist() {
-  document.querySelectorAll('nav button').forEach(function (x) { x.classList.remove('on'); x.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav button[data-t]').forEach(function (x) { x.classList.remove('on'); x.removeAttribute('aria-current'); });
   TABS.forEach(function (t) { $(t[1]).classList.add('hidden'); }); $('tHist').classList.remove('hidden');
   $('bHist').setAttribute('aria-pressed', 'true'); cargarHist(false);
 }
@@ -1205,7 +1206,7 @@ function peiAoHtml(a) {
 function peiHtml() {
   var pe = S.data.pei || []; if (!pe.length) return '';
   var oeis = pe.filter(function (e) { return e.tipo === 'OEI'; });
-  return '<div class="panel"><h2>PEI 2024–2030 Actualizado · contribución del POI ' + YS[0] + '–' + YS[2] + '</h2><p class="sub">Cada acción estratégica (AEI) del PEI con su prioridad en la ruta estratégica, los logros esperados de sus indicadores para el periodo y lo que el POI programa para lograrlos. Haz clic en un OEI para ver sus AEI.</p>' +
+  return '<div class="panel"><h2>Articulación al PEI 2024–2030 · contribución del POI ' + YS[0] + '–' + YS[2] + '</h2><p class="sub">Cada acción estratégica (AEI) del PEI con su prioridad en la ruta estratégica, los logros esperados de sus indicadores para el periodo y lo que el POI programa para lograrlos. Haz clic en un OEI para ver sus AEI.</p>' +
     oeis.map(function (o) {
       var aeis = pe.filter(function (e) { return e.tipo === 'AEI' && e.oei === o.codigo; });
       var tot = aeis.reduce(function (s, e) { return s + +e.prio; }, 0), nop = aeis.reduce(function (s, e) { return s + +e.nopri; }, 0), nao = aeis.reduce(function (s, e) { return s + e.aos; }, 0);
@@ -1625,9 +1626,9 @@ function irTab(t) { document.querySelector('nav button[data-t="' + t + '"]').cli
 document.querySelectorAll('.subt button').forEach(function (b) {
   b.onclick = function () { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); $(x.dataset.s).classList.toggle('hidden', x !== b); }); };
 });
-document.querySelectorAll('nav button').forEach(function (b) {
+document.querySelectorAll('nav button[data-t]').forEach(function (b) {
   b.onclick = function () {
-    document.querySelectorAll('nav button').forEach(function (x) {
+    document.querySelectorAll('nav button[data-t]').forEach(function (x) {
       x.classList.toggle('on', x === b);
       if (x === b) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
     });
@@ -4170,7 +4171,7 @@ $('bExp').onclick = function () {
 // ---------- PEI 2024-2030 (pestaña propia) ----------
 function pintarPei() {
   var h = ''; try { h = peiHtml(); } catch (e) { h = ''; }
-  $('peiBox').innerHTML = h || '<div class="panel"><h2>PEI 2024–2030</h2><p class="empty">No hay datos del PEI para este periodo.</p></div>';
+  $('peiBox').innerHTML = h || '<div class="panel"><h2>Articulación al PEI</h2><p class="empty">No hay datos del PEI para este periodo.</p></div>';
 }
 
 // ---------- Plan de gestión: intervenciones vinculadas con las acciones del PA 2 ----------
@@ -4285,14 +4286,19 @@ function pintarUsuarios() {
   });
 }
 $('bUsr').onclick = function () {
+  if (!S.token || !S.sesion || S.sesion.rol !== 'OPP') return;
+  var token = S.token;
   $('dlgUsr').classList.remove('hidden'); $('uQ').value = ''; $('uSub').textContent = 'Cargando…'; $('uList').innerHTML = '';
+  $('uQ').focus();
   api('usuarios').then(function (j) {
+    if (S.token !== token || $('dlgUsr').classList.contains('hidden')) return;
     if (!j.ok) { $('uSub').textContent = j.error || 'No se pudo cargar.'; return; }
     S.usuarios = j.usuarios; pintarUsuarios();
   }).catch(function () { $('uSub').textContent = 'Sin conexión.'; });
 };
 $('uQ').oninput = pintarUsuarios;
-$('bUsrX').onclick = function () { $('dlgUsr').classList.add('hidden'); };
+$('bUsrX').onclick = function () { $('dlgUsr').classList.add('hidden'); $('bUsr').focus(); };
+$('dlgUsr').onkeydown = function (ev) { if (ev.key === 'Escape') $('bUsrX').click(); };
 
 // ---------- Contraseñas ----------
 $('bClave').onclick = function () {
