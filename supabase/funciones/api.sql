@@ -1,0 +1,100 @@
+-- poi_prueba.api(jsonb)
+CREATE OR REPLACE FUNCTION poi_prueba.api(p jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'poi_prueba', 'extensions', 'public'
+AS $function$
+declare accion text := coalesce(p ->> 'accion', ''); s jsonb; cc text; det text; r jsonb; per int; nue int; est text;
+begin
+  if accion = 'ping' then insert into poi_prueba.latido(aos) select count(*) from poi_prueba.ao; return jsonb_build_object('ok', true, 'hora', now(), 'aos', (select count(*) from poi_prueba.ao)); end if;
+  if accion = 'login' then return poi_prueba.login(p); end if;
+  if accion = 'claveUnica' then
+    if not exists (select 1 from poi_prueba.usuario where usuario = 'prueba.admin' and hash = poi_prueba.hash(usuario, coalesce(p ->> 'maestra', ''))) then return jsonb_build_object('ok', false, 'error', 'No autorizado.'); end if;
+    if length(coalesce(p ->> 'clave', '')) < 10 then return jsonb_build_object('ok', false, 'error', 'La clave debe tener al menos 10 caracteres.'); end if;
+    insert into poi_prueba.config(clave, valor) values ('clave_unica', poi_prueba.hash('clave-unica', p ->> 'clave')) on conflict (clave) do update set valor = excluded.valor;
+    return jsonb_build_object('ok', true);
+  end if;
+  s := poi_prueba.sesion(p ->> 'token');
+  if accion in ('cambiarClave', 'restablecerClave', 'nuevoPeriodo') then return jsonb_build_object('ok', false, 'error', 'No disponible en la copia de prueba.'); end if;
+  cc := s ->> 'cc';
+  if s ->> 'r' = 'OPP' then cc := poi_prueba.t(p ->> 'cc'); end if;
+  per := case when coalesce(p ->> 'periodo', '') ~ '^\d{4}$' then (p ->> 'periodo')::int else null end;
+  perform set_config('poi_prueba.usuario', coalesce(s ->> 'u', ''), true), set_config('poi_prueba.accion', accion, true);
+  if accion in ('guardarAO', 'guardarAOI', 'enviarNMP', 'enviarCert', 'enviarAlta') and coalesce(cc, '') = '' then perform poi_prueba.falla('Selecciona un centro de costo.'); end if;
+  if accion = 'guardarAO' and s ->> 'r' <> 'OPP' then
+    est := poi_prueba.registro_estado((select a.periodo from poi_prueba.ao a where a.id_ao = poi_prueba.t(p ->> 'id_ao')), cc);
+    if est not in ('EN REGISTRO', 'OBSERVADO') then
+      perform poi_prueba.falla('Tu registro está ' || lower(est) || ': no se puede modificar. Si necesitas corregir algo, pide a OPP que lo habilite.');
+    end if;
+  end if;
+  case accion
+    when 'datos' then
+      r := poi_prueba.datos(s, cc, per);
+      if s ->> 'r' = 'OPP' and coalesce(cc, '') = '' then r := r || jsonb_build_object('versiones', poi_prueba.versiones((r -> 'periodo' ->> 'anio_ini')::int)); end if;
+      return poi_prueba.altas_ext(poi_prueba.cert_ext(poi_prueba.datos_ext(r, cc, per), s, cc, per), s, cc, per) || jsonb_build_object('leido', now());
+    when 'guardarAO'        then return poi_prueba.guardar_ao(s, cc, p);
+    when 'guardarAOI'       then return poi_prueba.guardar_aoi(s, cc, p);
+    when 'crearMeta'        then return poi_prueba.crear_meta(s, cc, p);
+    when 'enviarNMP'        then return poi_prueba.enviar_nmp(s, cc, p);
+    when 'resolverNMP'      then return poi_prueba.resolver_nmp(s, p);
+    when 'nmpAnexos'        then return poi_prueba.nmp_anexos(s, p);
+    when 'cargarAPM'        then return poi_prueba.cargar_apm(s, per, p);
+    when 'cambiarClave'     then
+      r := poi_prueba.cambiar_clave(s, p);
+      if coalesce((r ->> 'ok')::boolean, false) then perform poi_prueba.hist_evento(s ->> 'u', accion, null, null, 'Cambió su contraseña'); end if;
+      return r;
+    when 'restablecerClave' then
+      r := poi_prueba.restablecer_clave(s, p);
+      if coalesce((r ->> 'ok')::boolean, false) then perform poi_prueba.hist_evento(s ->> 'u', accion, null, null, 'Restableció la contraseña del usuario ' || poi_prueba.t(p ->> 'usuario', 60)); end if;
+      return r;
+    when 'exportar'         then return poi_prueba.exportar(s, per);
+    when 'usuarios'         then return poi_prueba.usuarios(s);
+    when 'progDetalle'      then return poi_prueba.prog_detalle(s, per);
+    when 'enviarCert'       then return poi_prueba.enviar_cert(s, cc, p);
+    when 'resolverCert'     then return poi_prueba.resolver_cert(s, p);
+    when 'enviarAlta'       then return poi_prueba.enviar_alta(s, cc, p);
+    when 'resolverAlta'     then return poi_prueba.resolver_alta(s, p);
+    when 'cerrarVersion'    then
+      r := poi_prueba.cerrar_version(s, p);
+      if coalesce((r ->> 'ok')::boolean, false) then
+        perform poi_prueba.hist_evento(s ->> 'u', accion, null, coalesce(per, poi_prueba.per_activo()),
+          'Cerró la versión "' || poi_prueba.t(p ->> 'nombre', 120) || '" (' || coalesce(nullif(poi_prueba.t(p ->> 'etapa', 60), ''), 'Proyecto de ley') || ')');
+      end if;
+      return r;
+    when 'nuevoPeriodo'     then
+      r := poi_prueba.nuevo_periodo(s, p);
+      if coalesce((r ->> 'ok')::boolean, false) then
+        nue := (p ->> 'anio_ini')::int;
+        update poi_prueba.ao n set prioridad = o.prioridad
+          from poi_prueba.ao o where n.periodo = nue and o.periodo = nue - 1 and o.prioridad is not null
+           and substr(n.id_ao, 5) = substr(o.id_ao, 5) and n.centro_costo = o.centro_costo;
+        update poi_prueba.pm3_recurso n set item_codigo = o.item_codigo
+          from poi_prueba.pm3_recurso o where n.periodo = nue and o.periodo = nue - 1 and o.item_codigo is not null
+           and substr(n.id_rec, 5) = substr(o.id_rec, 5);
+        perform poi_prueba.hist_evento(s ->> 'u', accion, null, nue,
+          'Abrió el periodo ' || nue || '–' || (nue + 2) || ' (copió actividades y programación; cerró el periodo anterior)');
+      end if;
+      return r;
+    when 'historial'        then
+      if s ->> 'r' <> 'OPP' and coalesce(cc, '') = '' then perform poi_prueba.falla('Tu usuario no tiene centro de costo.'); end if;
+      return poi_prueba.historial(s, cc, per, p);
+    when 'seguimiento'      then return poi_prueba.seguimiento(s, cc, per, p);
+    when 'segRecursos'      then return poi_prueba.seg_recursos(s, cc, per, p);
+    when 'cargarSiaf'       then return poi_prueba.cargar_siaf(s, p);
+    when 'cmn'              then return poi_prueba.cmn_vista(s, cc, per);
+    when 'cargarCMN'        then return poi_prueba.cargar_cmn(s, per, p);
+    when 'cmnPOI'           then return poi_prueba.cmn_poi(s, cc, coalesce(per, poi_prueba.per_activo()));
+    when 'anexoB4'          then return poi_prueba.anexo_b4(s, cc, coalesce(per, poi_prueba.per_activo()));
+    when 'contenidoMinimo'  then return poi_prueba.contenido_minimo(s, cc, coalesce(per, poi_prueba.per_activo()));
+    when 'registro'         then return poi_prueba.registro_accion(s, cc, per, p);
+    else perform poi_prueba.falla('Acción no reconocida.');
+  end case;
+  return null;
+exception
+  when sqlstate 'PT401' then
+    return jsonb_build_object('ok', false, 'error', sqlerrm, 'relogin', true);
+  when sqlstate 'PT400' then
+    get stacked diagnostics det = pg_exception_detail;
+    return jsonb_build_object('ok', false, 'error', sqlerrm)
+        || case when coalesce(det, '') <> '' then jsonb_build_object('detalle', det::jsonb) else '{}'::jsonb end;
+end $function$;
