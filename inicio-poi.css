@@ -1,0 +1,40 @@
+#tInicio{--ini-ink:#00344f;--ini-teal:#008a9d;--ini-sub:#34546a;--ini-line:#d3e1ec;--ini-soft:#e6f3f6;color:var(--ini-ink)}
+#tInicio .poi-inicio-panel{padding:16px;border:1px solid var(--ini-line);border-radius:12px;background:#fff;margin:0 0 16px}
+#tInicio .poi-inicio-panel:first-child{border-top:3px solid #009aa6}
+#tInicio h2{font-size:20px;margin:0 0 6px;color:var(--ini-ink)}
+#tInicio h3{font-size:15px;margin:10px 0 5px;color:var(--ini-ink)}
+#tInicio p{font-size:13px;line-height:1.5;color:var(--ini-sub);margin:0}
+.poi-inicio-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.poi-inicio-chip{padding:6px 9px;color:#005247;background:#dbf3e8;border-radius:7px;font-size:12px;font-weight:650}
+.poi-inicio-chip.gris{background:#edf4f7;color:#244b61;border:1px solid var(--ini-line);border-radius:16px}
+.poi-inicio-contexto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+#tInicio .poi-inicio-contexto label,.poi-inicio-contexto span,.poi-inicio-contexto small{display:block;color:var(--ini-sub);font-size:12px;margin:0 0 5px}
+.poi-inicio-contexto strong{display:block;font-size:16px;margin:7px 0}
+.poi-inicio-contexto select{min-height:38px;width:100%;margin:0 0 4px}
+.poi-inicio-accion{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ini-soft);border:1px solid #bedfe6;border-radius:9px;padding:12px;margin-bottom:10px}
+.poi-inicio-accion strong,.poi-inicio-accion div>span{display:block}
+.poi-inicio-accion div>span{font-size:12px;font-weight:650;margin-bottom:4px}
+.poi-inicio-accion button,.poi-inicio-pasos button{display:flex;gap:12px;align-items:center;justify-content:space-between;font:inherit;font-size:13px;font-weight:700;border:0;cursor:pointer}
+.poi-inicio-accion button{padding:11px 13px;border-radius:8px;background:var(--ini-ink);color:white}
+.poi-inicio-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.poi-inicio-kpi{padding:10px 11px;border:1px solid var(--ini-line);border-radius:11px;display:grid;gap:5px;align-content:start}
+.poi-inicio-kpi strong{font-size:22px}
+.poi-inicio-kpi span,.poi-inicio-kpi small{font-size:12px}
+.poi-inicio-kpi.principal{background:var(--ini-ink);border-left:4px solid #00b4c5;color:#fff}
+#tInicio .poi-inicio-nota{margin-top:10px}
+.poi-inicio-pasos{padding:0;margin:10px 0 0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,34px)}
+.poi-inicio-pasos li{position:relative;display:flex;flex-direction:column;min-width:0;gap:5px;padding:12px;border:1px solid var(--ini-line);border-top:3px solid #009aa6;border-radius:12px;background:linear-gradient(#f6fafb,#fff)}
+.poi-inicio-pasos li:not(:last-child)::after{content:"→";position:absolute;top:50%;left:100%;width:clamp(12px,2vw,34px);text-align:center;color:#17647c}
+.poi-inicio-paso-cab{display:flex;align-items:flex-start;gap:7px;font-size:12px}
+.poi-inicio-paso-cab b{border-radius:5px;background:var(--ini-ink);color:white;padding:4px 6px}
+.poi-inicio-paso-cab small{display:table;background:var(--ini-soft);padding:3px 6px;border-radius:4px;margin-top:3px}
+.poi-inicio-resultado{background:var(--ini-soft);border-radius:8px;padding:9px 11px;margin-top:auto}
+.poi-inicio-resultado span,.poi-inicio-resultado strong{display:block}
+.poi-inicio-resultado span{font-size:11px}.poi-inicio-resultado strong{font-size:13px;margin:2px 0}
+.poi-inicio-pasos button{color:var(--ini-ink);background:none;text-align:left;padding:8px 0;width:100%;margin-top:3px}
+#tInicio button:hover{text-decoration:underline}
+#tInicio button:focus-visible,#tInicio select:focus-visible{outline:2px solid #00768a;outline-offset:3px}
+@media(max-width:960px){.poi-inicio-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.poi-inicio-cab,.poi-inicio-accion{align-items:flex-start;flex-direction:column}
+.poi-inicio-contexto,.poi-inicio-pasos{grid-template-columns:minmax(0,1fr)}
+.poi-inicio-pasos li::after{display:none}.poi-inicio-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

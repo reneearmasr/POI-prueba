@@ -525,6 +525,7 @@ table.pnl tbody tr:not([class]):hover td{background:var(--acc2)}
 .reg-h .sub{max-width:76ch}
 table.pm-t{font-size:12.5px}
 </style>
+<link rel="stylesheet" href="inicio-poi.css">
 </head>
 <body><div style="background:#B42318;color:#fff;text-align:center;font:600 13px sans-serif;padding:6px">COPIA DE PRUEBA · lo que hagas aquí no cambia el POI real<span id="pCambiar" style="display:none"> · Cambiar de área: <select id="pSel" aria-label="Cambiar de área" style="font:inherit;color:#111;max-width:100%"><option value="">Elige un área…</option><option value="prueba.admin">OPP (administrador: aprueba)</option><option value="prueba.daas">DAAS</option><option value="prueba.dfs">DFS</option><option value="prueba.dgc">DGC</option><option value="prueba.di">DI</option><option value="prueba.dir">DIR</option><option value="prueba.do">DO</option><option value="prueba.dsp">DSP</option><option value="prueba.ec">EC</option><option value="prueba.gg">GG</option><option value="prueba.oa">OA</option><option value="prueba.oaj">OAJ</option><option value="prueba.oci">OCI</option><option value="prueba.ogrh">OGRH</option><option value="prueba.oilc">OILC</option><option value="prueba.opgr">OPGR</option><option value="prueba.opp">OPP (como área usuaria)</option><option value="prueba.pe">PE</option><option value="prueba.pp">PP</option><option value="prueba.sapli">SAPLI</option><option value="prueba.sep">SEP</option><option value="prueba.sf">SF</option><option value="prueba.sigt">SIGT</option><option value="prueba.sitf">SITF</option><option value="prueba.sitt">SITT</option><option value="prueba.sp">SP</option><option value="prueba.sr">SR</option><option value="prueba.ss">SS</option><option value="prueba.sstec">SSTEC</option><option value="prueba.sstf">SSTF</option><option value="prueba.sstr">SSTR</option><option value="prueba.ua">UA</option><option value="prueba.uacgd">UACGD</option><option value="prueba.uc">UC</option><option value="prueba.ufcii">UFCII</option><option value="prueba.ufsc">UFSC</option><option value="prueba.up">UP</option><option value="prueba.upo">UPO</option><option value="prueba.ut">UT</option><option value="prueba.uti">UTI</option><option value="prueba.oppotros">OPP (Otros)</option></select> <span id="pMsg"></span></span></div>
 <section id="login">
@@ -556,8 +557,9 @@ table.pm-t{font-size:12.5px}
     <button id="bOut">Salir</button>
   </header>
   <nav>
+    <button data-t="inicio" class="on" aria-current="page">Inicio</button>
     <button data-t="nmp">Bandeja</button>
-    <button data-t="prog" class="on">Programación</button>
+    <button data-t="prog">Programación</button>
     <button data-t="cmn">CMN</button>
     <button data-t="pei">PEI 2024–2030</button>
     <button data-t="plan">Plan de gestión</button>
@@ -566,7 +568,8 @@ table.pm-t{font-size:12.5px}
     <button data-t="rep">Reportes</button>
   </nav>
   <main>
-    <div id="tProg">
+    <div id="tInicio" aria-labelledby="inicio-titulo"></div>
+    <div id="tProg" class="hidden">
       <div class="kpis" id="kpis"></div>
       <p class="hint">Programación multianual (tres años): ficha de la actividad (PA 1), metas físicas por tarea (PA 2) y recursos por partida (PA 3). El techo de 2027 es la Ley de Presupuesto 2027 aprobada (sec_func + rubro + clasificador); 2028 y 2029 se ajustan a la APM. La programación de cada partida no puede superar su techo.</p>
       <div id="bulkBox" class="hidden"></div>
@@ -653,6 +656,7 @@ table.pm-t{font-size:12.5px}
 <div class="loading hidden" id="load">Cargando…</div>
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
+<script src="inicio-poi.js"></script>
 <script>
 var CFG = window.POI_CONFIG || {};
 var API = String(CFG.url || '').replace(/\/+$/, '') + '/rest/v1/rpc/poi_api_prueba';
@@ -683,7 +687,7 @@ function api(accion, extra) {
     .then(function (j) { if (j && j.relogin) { salir(j.error); throw new Error(j.error); } return j; });
 }
 function salir(m) {
-  S.token = null; S.data = null; S.cc = ''; S.certCc = null; S.nmp = null; try { sessionStorage.removeItem('poiTokPrueba'); } catch (e) {}
+  S.token = null; S.data = null; S.inicioAnio = null; S.inicioMes = null; irTab('inicio'); S.cc = ''; S.certCc = null; S.nmp = null; try { sessionStorage.removeItem('poiTokPrueba'); } catch (e) {}
   $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('lErr').textContent = m || '';
 }
 
@@ -706,7 +710,7 @@ function hFiltros() { return { usuario: $('hU').value, desde: $('hD').value, has
 function hNum(v) { return v !== '' && v != null && /^-?\d+(\.\d+)?$/.test(String(v)); }
 function hVal(v, cls) { if (v == null || v === '') return '<span class="' + cls + '">(vacío)</span>'; return '<span class="' + cls + '">' + esc(hNum(v) ? fmt2(v) : v) + '</span>'; }
 function abrirHist() {
-  document.querySelectorAll('nav button').forEach(function (x) { x.classList.remove('on'); });
+  document.querySelectorAll('nav button').forEach(function (x) { x.classList.remove('on'); x.removeAttribute('aria-current'); });
   TABS.forEach(function (t) { $(t[1]).classList.add('hidden'); }); $('tHist').classList.remove('hidden');
   $('bHist').setAttribute('aria-pressed', 'true'); cargarHist(false);
 }
@@ -1612,15 +1616,19 @@ function soloLectura() {
   bn.textContent = ro ? 'Periodo ' + YS[0] + '–' + YS[2] + ' cerrado: solo consulta. Para programar, elige el periodo vigente arriba.' : '';
   if (ro) document.querySelectorAll('.bSave, .bMetaN, #bSendNmp, #bAddRow, #fImp, #bVer, #bPer, #fCmn, #bCmnUp, .bAoi, #bCertGo').forEach(function (b) { b.disabled = true; });
 }
-var TABS = [['prog', 'tProg'], ['nmp', 'tNmp'], ['cmn', 'tCmn'], ['pei', 'tPei'], ['plan', 'tPlan'], ['seg', 'tSeg'], ['sgm', 'tSgm'], ['rep', 'tRep']];
+var TABS = [['inicio', 'tInicio'], ['prog', 'tProg'], ['nmp', 'tNmp'], ['cmn', 'tCmn'], ['pei', 'tPei'], ['plan', 'tPlan'], ['seg', 'tSeg'], ['sgm', 'tSgm'], ['rep', 'tRep']];
 function irTab(t) { document.querySelector('nav button[data-t="' + t + '"]').click(); }
 document.querySelectorAll('.subt button').forEach(function (b) {
   b.onclick = function () { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); $(x.dataset.s).classList.toggle('hidden', x !== b); }); };
 });
 document.querySelectorAll('nav button').forEach(function (b) {
   b.onclick = function () {
-    document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.querySelectorAll('nav button').forEach(function (x) {
+      x.classList.toggle('on', x === b);
+      if (x === b) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+    });
     TABS.forEach(function (t) { $(t[1]).classList.toggle('hidden', b.dataset.t !== t[0]); });
+    if (b.dataset.t === 'inicio' && S.data) pintarInicioPoi();
     if (b.dataset.t === 'cmn') pintarCmn();
     if (b.dataset.t === 'pei') pintarPei();
     if (b.dataset.t === 'plan') pintarPlan();
@@ -1651,7 +1659,7 @@ function cargar() {
       sel.innerHTML = '<option value="">Panel general</option>' + j.centros.map(function (c) { return '<option' + (c === S.cc ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
     }
     ['bExp', 'bPanel', 'bUsr'].forEach(function (k) { $(k).classList.toggle('hidden', j.sesion.rol !== 'OPP'); });
-    pintarProg(); pintarNmp(); pintarBandeja(); pintarCert(); pintarAltas(); soloLectura();
+    pintarInicioPoi(); pintarProg(); pintarNmp(); pintarBandeja(); pintarCert(); pintarAltas(); soloLectura();
     if (!$('tHist').classList.contains('hidden')) cargarHist(false);
     if (!$('tCmn').classList.contains('hidden')) pintarCmn();
     if (!$('tPei').classList.contains('hidden')) pintarPei();
