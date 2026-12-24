@@ -67,3 +67,26 @@ conexión original de la copia de prueba.
   cierres y ejecuciones en trámite/validadas; registre la trazabilidad y
   active únicamente la versión formalmente aprobada. La simulación no
   usa NMP como sustituto ni escribe en la base.
+
+## Acceso por usuario y unidad: prueba y servidor
+
+- El navegador no ofrece cambio rápido de cuenta. Para otra identidad se
+  cierra sesión y se vuelve a autenticar. La contraseña no se guarda y se
+  elimina el almacenamiento anterior de la prueba en la primera carga.
+- Solo el rol administrador que la API antigua devuelve como `OPP` ve el
+  selector institucional y el listado de usuarios. Para otras sesiones
+  el portal fija las consultas al centro asignado por el servidor.
+- Estas medidas **no cambian roles ni permisos de la API**. La copia usa
+  `poi_api_prueba`, cuya implementación y datos de usuarios no están en
+  este repositorio. La pantalla solo consulta roles existentes.
+- Para activar gestión de roles: revocar sesiones de prueba y sustituir las
+  claves compartidas por cuentas nominales; separar ADMIN del rol de
+  Planeamiento; resolver rol, ámbito y estado desde la sesión en el servidor;
+  negar por defecto; filtrar las lecturas y exportaciones; verificar permisos
+  por registro al modificar, validar o descargar; auditar altas, bajas y
+  cambios de rol, y revocar sesiones cuando cambien los permisos.
+- Antes de usar datos institucionales, validar en un entorno autorizado dos
+  cuentas de unidades distintas y una cuenta ADMIN, incluidos los reportes,
+  descargas, expedientes y operaciones de administración. OPP/sectoristas
+  deben recibir ámbitos explícitos, no acceso administrativo por pertenecer
+  a la oficina.
