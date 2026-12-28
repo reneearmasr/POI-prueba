@@ -65,7 +65,7 @@ const html=readFileSync('index.html','utf8');
  assert.deepEqual(Array.from(root.querySelectorAll('h3.sm1-seccion')).map(x=>x.textContent),['SM1 · Avance físico','SM4 · Sustento','Historial de la ficha']);
  d.getElementById('sm1Volver').click();
  assert.equal(d.activeElement.dataset.sm1Abrir,'AOI-A');
- assert.equal(root.querySelector('tbody td:nth-child(4)').textContent,'Borrador');
+ assert.equal(root.querySelector('tbody td:nth-child(4) .sm1-estado-tabla').textContent,'Borrador');
  assert.ok(!root.querySelector('.sm1-estado'));
  w.eval(`
    const regular=window.api;
