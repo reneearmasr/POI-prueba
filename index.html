@@ -106,6 +106,14 @@ table.pnl tfoot td,table.pnl tfoot td.l{font-weight:600;background:var(--acc2)} 
 .dlg .panel{width:100%;max-width:440px}
 .dlg h3{font-size:14px;margin:16px 0 6px}
 .dlg .panel.usr-p{max-width:900px}
+.usr-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-top:12px}
+.usr-toolbar .inp{flex:1 1 230px}
+.usr-create{margin:12px 0;border:1px solid #c9daed}
+.usr-create .usr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:10px}
+.usr-create .usr-grid label,.usr-create .usr-grid input,.usr-create .usr-grid select{display:block;width:100%}
+.usr-create fieldset{border:1px solid #c9daed;border-radius:8px;padding:8px;margin:10px 0}
+.usr-create #altaCentrosPoi{max-height:145px;overflow:auto;padding:2px 4px}
+.usr-create #altaCentrosPoi label{display:block;margin:2px 0}
 #dlgContribPoi{position:fixed;inset:0;margin:auto;display:block;width:min(760px,calc(100% - 32px));max-height:85vh;padding:22px;border:1px solid #bccde4;border-radius:12px;background:#fff;color:#183458;overflow:auto}
 #dlgContribPoi:not([open]){display:none}
 #dlgContribPoi::backdrop{background:rgba(20,33,61,.45)}
@@ -657,7 +665,31 @@ table.pm-t{font-size:12.5px}
 <div class="dlg hidden" id="dlgUsr" role="dialog" aria-labelledby="usrTit">
   <div class="panel usr-p">
     <div class="h-top"><div><h2 id="usrTit">Gestión de usuarios y roles</h2><p class="sub" id="uSub"></p></div><button class="btn sec sm" id="bUsrX" type="button">Cerrar</button></div>
-    <input class="inp" id="uQ" placeholder="Buscar usuario, nombre o centro de costo">
+    <div class="usr-toolbar">
+      <input class="inp" type="search" id="uQ" aria-label="Buscar por usuario o nombre" placeholder="Buscar usuario, nombre o centro de costo">
+      <select class="inp" id="uRolFiltro" aria-label="Filtrar por rol"></select>
+      <button id="uAltaPoi" class="btn hidden" type="button" aria-controls="formAltaUsuarioPoi" aria-expanded="false">Crear usuario</button>
+    </div>
+    <p id="altaResultadoPoi" class="msg" role="status" aria-live="polite"></p>
+    <form id="formAltaUsuarioPoi" class="panel usr-create hidden" aria-labelledby="altaTituloPoi">
+      <h3 id="altaTituloPoi">Nueva cuenta</h3>
+      <p class="hint">La cuenta se crea activa. Comparte la contraseña inicial solo por un canal seguro. El portal no envía correos.</p>
+      <div class="usr-grid">
+        <label>Usuario <input class="inp" id="altaUsuarioPoi" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" required aria-describedby="altaUsuarioAyudaPoi"></label>
+        <label>Nombre completo <input class="inp" id="altaNombrePoi" type="text" autocomplete="off" maxlength="120" required></label>
+        <label>Rol <select class="inp" id="altaRolPoi" required aria-describedby="altaAmbitoAyudaPoi"></select></label>
+      </div>
+      <p id="altaUsuarioAyudaPoi" class="hint">De 3 a 64 caracteres: letras minúsculas, números, punto, guion o guion bajo. Empieza con una letra o un número.</p>
+      <p id="altaAmbitoAyudaPoi" class="hint"></p>
+      <fieldset id="altaAmbitoPoi" class="hidden"><legend>Centros de costo autorizados</legend><div id="altaCentrosPoi"></div></fieldset>
+      <div class="usr-grid">
+        <label>Contraseña inicial <input class="inp" id="altaClavePoi" type="password" autocomplete="new-password" required></label>
+        <label>Confirma la contraseña <input class="inp" id="altaRepitePoi" type="password" autocomplete="new-password" required></label>
+      </div>
+      <p class="hint">De 16 a 128 caracteres. No se mostrará ni se incluirá en el listado.</p>
+      <div class="acts"><button id="altaGuardarPoi" class="btn" type="submit">Crear cuenta</button><button id="altaCancelarPoi" class="btn sec" type="button">Cancelar</button></div>
+      <p id="altaMsgPoi" class="msg" role="status" aria-live="polite"></p>
+    </form>
     <div class="tw" style="margin-top:10px"><table class="pnl"><thead><tr><th class="l">Usuario</th><th class="l">Nombre</th><th>Centro de costo</th><th>Rol</th><th>Estado</th><th>Creado</th><th></th></tr></thead><tbody id="uList"></tbody></table></div>
 <form id="formRolPoi" class="panel hidden" style="margin-top:12px">
   <h3 id="rolTituloPoi"></h3>
@@ -690,6 +722,7 @@ table.pm-t{font-size:12.5px}
 <script src="contribucion-poi.js?v=1"></script>
 <script src="seguimiento-fisico.js?v=1"></script>
 <script src="asistente-poi.js?v=1"></script>
+<script src="alta-usuarios-poi.js?v=1"></script>
 <script>
 var CFG = window.POI_CONFIG || {};
 var API = String(CFG.url || '').replace(/\/+$/, '') + '/rest/v1/rpc/poi_api_prueba';
@@ -725,13 +758,13 @@ function esUnidadPoi() { return !!(S.sesion && ['AREA','UNIDAD'].includes(S.sesi
 function puedeElegirPoi() { return esAdminPoi() || !!(S.data && S.data.roles_v2 && (S.data.centros || []).length > 1); }
 function perfilConsultaPoi() { return !!(S.data && S.data.roles_v2 && !esAdminPoi() && !esUnidadPoi()); }
 var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo','sm1Datos','sm1Descargar','contribucionDatos']);
-var POI_ADMIN_API = new Set(['usuarios','guardarRol','restablecerClave','exportar','cargarAPM','cargarCMN',
+var POI_ADMIN_API = new Set(['usuarios','guardarRol','restablecerClave','crearUsuario','exportar','cargarAPM','cargarCMN',
   'nuevoPeriodo','cerrarVersion','resolverNMP','resolverAlta']);
 function api(accion, extra) {
   var token = S.token, usr = S.sesion, esLogin = accion === 'login';
   var deny = function (msg) { return Promise.resolve({ok:false,error:msg}); };
   if (!esLogin && (!token || (!usr && accion !== 'datos'))) return deny('Inicia sesión para continuar.');
-  if (['usuarios','guardarRol','restablecerClave'].includes(accion) && !puedeGestionarUsuariosPoi()) return deny('Opción reservada a ADMIN.');
+  if (['usuarios','guardarRol','restablecerClave','crearUsuario'].includes(accion) && !puedeGestionarUsuariosPoi()) return deny('Opción reservada a ADMIN.');
   if (POI_ADMIN_API.has(accion) && !esAdminPoi()) return deny('Opción reservada al administrador.');
   var revisionContrib = accion==='contribucionGuardar' && (
     (usr?.rol==='JEFE_UPO' && extra?.op==='validar') ||
@@ -4403,7 +4436,10 @@ function pintarRep() {
 // ---------- Cabecera: panel general y usuarios (OPP) ----------
 $('bPanel').onclick = function () { if (!esAdminPoi()) return; irTab('prog'); elegirCentroPoi(''); };
 function pintarUsuarios() {
-  var q = norm($('uQ').value), l = (S.usuarios || []).filter(function (u) { return !q || norm(u.usuario + ' ' + u.nombre + ' ' + u.cc + ' ' + u.organo).indexOf(q) >= 0; });
+  var q = norm($('uQ').value), filtroRol = $('uRolFiltro').value;
+  var l = (S.usuarios || []).filter(function (u) {
+    return (!filtroRol || u.rol === filtroRol) && (!q || norm([u.usuario,u.nombre,u.cc,u.organo,(u.centros||[]).join(' ')].join(' ')).includes(q));
+  });
   $('uSub').textContent = (S.usuarios || []).length + ' usuarios · ' + (S.usuarios || []).filter(function (u) { return u.activo; }).length + (S.data.roles_v2 ? ' activos. Administra roles, centros y estado.' : ' activos. Consulta de roles asignados en el servidor.');
   $('uList').innerHTML = l.length ? l.map(function (u) {
     return '<tr><td class="l mono">' + esc(u.usuario) + '</td><td class="l">' + esc(u.nombre) + '</td><td>' + esc((u.centros || []).join(', ') || (S.data.roles_v2 ? (['ADMIN','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(u.rol) ? 'Todas' : '—') : u.cc || '—')) + '</td><td>' + esc(u.rol) + '</td>' +
@@ -4426,6 +4462,7 @@ function abrirRestablecerPoi(cuenta) {
   var u=(S.usuarios || []).find(function(x){return x.usuario===cuenta;});
   if(!puedeRestablecerPoi(u) || $('rstGuardarPoi').disabled) return;
   $('formRolPoi').classList.add('hidden');
+  POIAltaUsuario.cerrar();
   cerrarRestablecerPoi();
   var f=$('formRestablecerPoi');
   f.dataset.usuario=cuenta; $('rstTituloPoi').textContent='Restablecer contraseña de '+cuenta;
@@ -4451,18 +4488,33 @@ $('formRestablecerPoi').onsubmit=async function(ev){
   } catch(e){if(f.dataset.usuario===cuenta)msg.textContent='No se pudo confirmar el cambio. Verifica antes de repetir.';}
   finally{nueva='';b.disabled=false;}
 };
+async function listarUsuariosPoi() {
+  var token = S.token, turno = ++S.turnoUsuariosPoi;
+  var vigente = function () {return token === S.token && turno === S.turnoUsuariosPoi && !$('dlgUsr').classList.contains('hidden');};
+  try {
+    var j = await api('usuarios');
+    if (!vigente()) return false;
+    if (!j.ok) { $('uSub').textContent = j.error || 'No se pudo cargar.'; return false; }
+    S.usuarios = j.usuarios || []; S.centrosRoles = j.centros || [];
+    pintarUsuarios();
+    POIAltaUsuario.disponibilidad(true);
+    return true;
+  } catch (e) {
+    if (vigente()) $('uSub').textContent = 'Sin conexión.';
+    return false;
+  }
+}
 $('bUsr').onclick = function () {
   if (!puedeGestionarUsuariosPoi()) return;
-  if (!S.token || !S.sesion || !esAdminPoi()) return;
-  var token = S.token;
-  $('formRolPoi').classList.add('hidden'); cerrarRestablecerPoi();
+  $('formRolPoi').classList.add('hidden'); cerrarRestablecerPoi(); POIAltaUsuario.cerrar();
   $('dlgUsr').classList.remove('hidden'); $('uQ').value = ''; $('uSub').textContent = 'Cargando…'; $('uList').innerHTML = '';
-  $('uQ').focus();
-  api('usuarios').then(function (j) {
-    if (S.token !== token || $('dlgUsr').classList.contains('hidden')) return;
-    if (!j.ok) { $('uSub').textContent = j.error || 'No se pudo cargar.'; return; }
-    S.usuarios = j.usuarios; S.centrosRoles = j.centros || []; pintarUsuarios();
-  }).catch(function () { $('uSub').textContent = 'Sin conexión.'; });
+  $('altaResultadoPoi').textContent = ''; S.usuarios = []; S.centrosRoles = [];
+  POIAltaUsuario.disponibilidad(false);
+  if (!Number.isSafeInteger(S.turnoUsuariosPoi)) S.turnoUsuariosPoi=0;
+  $('uRolFiltro').innerHTML = '<option value="">Todos los roles</option>' + Object.keys(rolesPoi).map(function (r) {
+    return '<option value="' + r + '">' + esc(rolesPoi[r]) + '</option>';
+  }).join('');
+  $('uQ').focus(); listarUsuariosPoi();
 };
 var rolesPoi = {
   ADMIN:'Administrador del sistema', UNIDAD:'Unidad orgánica', SEC_UPO:'Sectorista UPO', SEC_UP:'Sectorista UP',
@@ -4472,6 +4524,7 @@ function editarRolPoi(cuenta) {
   if (!esAdminPoi() || !S.data.roles_v2) return;
   var u = (S.usuarios || []).find(function (x) { return x.usuario === cuenta; });
   if (!u) return;
+  POIAltaUsuario.cerrar();
   cerrarRestablecerPoi();
   var f = $('formRolPoi');
   f.classList.remove('hidden'); f.dataset.usuario = cuenta;
@@ -4510,7 +4563,9 @@ $('formRolPoi').onsubmit = async function (ev) {
   finally { b.disabled = false; }
 };
 $('uQ').oninput = pintarUsuarios;
-$('bUsrX').onclick = function () { cerrarRestablecerPoi(); $('dlgUsr').classList.add('hidden'); $('bUsr').focus(); };
+$('uRolFiltro').onchange = pintarUsuarios;
+POIAltaUsuario.conectar();
+$('bUsrX').onclick = function () { POIAltaUsuario.cerrar(); cerrarRestablecerPoi(); $('dlgUsr').classList.add('hidden'); $('bUsr').focus(); };
 $('dlgUsr').onkeydown = function (ev) { if (ev.key === 'Escape') $('bUsrX').click(); };
 
 // ---------- Contraseñas ----------
