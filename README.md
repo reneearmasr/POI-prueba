@@ -95,3 +95,34 @@ En **Gestión de usuarios y roles**, un ADMIN puede establecer una contraseña n
 El servidor comprueba el rol vigente y deja constancia del cambio sin guardar la contraseña en la auditoría. Después de un restablecimiento, la cuenta debe iniciar sesión nuevamente.
 
 La opción aparece cuando la API anuncia que está disponible. **Publicar en GitHub no instala la migración:** en la base de pruebas con PR #6 y PR #7 ya instalados, respaldar las definiciones actuales de `poi_prueba.api(jsonb)` y `poi_prueba.restablecer_clave(jsonb,jsonb)` y ejecutar `Instalacion_restablecer_claves.sql` completo. No reaplicar migraciones anteriores. Validar primero con una cuenta de prueba no administradora y no restablecer todas las claves en un solo paso.
+
+## Permisos por módulo y contribuciones PG/PEI
+
+`Instalacion_permisos_contribucion.sql` instala la ficha y reemplaza el router en una
+transacción. Solo en la base de pruebas, después de roles, SM1 y restablecimiento de
+claves. Respaldar la definición de `poi_prueba.api(jsonb)` antes de aplicarlo; no volver a
+ejecutar migraciones anteriores sobre este router. No cambia contraseñas, perfiles ni cortes.
+
+- Gestión de usuarios: exclusivamente ADMIN nominal. Plan de Gestión y su descarga:
+  JEFE_OPP y JEFE_UPO, consulta. La API no entrega su conjunto de datos a otros perfiles;
+  la matriz PA2 solo recibe etiquetas de vínculo para las acciones de su ámbito.
+- Asistente POI: ocho perfiles activos; consulta únicamente estados SM1 del centro
+  seleccionado y autorizado por la misma API. No usa IA externa y no escribe.
+- La ficha **Contribución PG/PEI** se abre desde una acción PA2, separada de las
+  metas vigentes. UNIDAD formula mecanismos, productos, medios y componente PG.
+  SEC_UPO valida esos campos de las unidades asignadas y formula ambos tipos y
+  la variable PEI. JEFE_UPO solo puede validar los tres últimos campos, sin editarlos.
+- Componente PG y variable PEI requieren conformidad del responsable nominal
+  distinto del formulador y autorizado en el centro. Solo roles operativos pueden
+  conformar. No se asignan responsables por nombre de área ni se habilita conformidad
+  para jefaturas de consulta.
+- PG requiere un vínculo existente y exacto con la intervención. TI/UPO debe cargar
+  responsables nominales validados en `contribucion_pg_responsable`. Los campos PEI
+  requieren que UPO cargue el vínculo autorizado de la acción y la ficha del indicador
+  (código y orden) en `contribucion_pei_vinculo`; sin padrón no se infieren ni activan.
+- La reformulación reinicia la conformidad y validación; cada operación conserva
+  revisión, actor y fecha. No se habilitan escrituras en periodos cerrados.
+
+Pruebas con datos ficticios: `node supabase/roles/roles-poi.test.mjs`,
+`node tests/modulos-roles.test.cjs`, `node tests/contribucion-bd.test.mjs` y
+`node tests/contribucion-ui.test.cjs`.
