@@ -13,14 +13,16 @@ const {JSDOM}=require('jsdom');
  for(const rol of ['ADMIN','UNIDAD','SEC_UPO','SEC_UP','JEFE_UO','JEFE_OPP','JEFE_UPO','JEFE_UP']){
   w.eval('S.sesion.rol='+JSON.stringify(rol));
   assert.equal(w.eval('puedeGestionarUsuariosPoi()'),rol==='ADMIN');
-  assert.equal(w.eval('puedeVerPlanPoi()'),['JEFE_OPP','JEFE_UPO'].includes(rol));
+  assert.equal(w.eval('puedeVerPlanPoi()'),['ADMIN','JEFE_OPP','JEFE_UPO'].includes(rol));
   assert.equal(w.eval('puedeVerAsistentePoi()'),true);
   w.eval('pintarRep()');
-  assert.equal(d.querySelector('#tRep').textContent.includes('Plan de gestión'),['JEFE_OPP','JEFE_UPO'].includes(rol));
+  assert.equal(d.querySelector('#tRep').textContent.includes('Plan de gestión'),['ADMIN','JEFE_OPP','JEFE_UPO'].includes(rol));
  }
  // Un rol autorizado en UI no recibe acceso Plan si el servidor aún no lo confirma.
- w.eval("S.data.accesos_poi=null; S.sesion.rol='JEFE_UPO'");
- assert.equal(w.eval('puedeVerPlanPoi()'),false);
+ for (const rol of ['ADMIN','JEFE_OPP','JEFE_UPO']) {
+   w.eval('S.data.accesos_poi=null; S.sesion.rol='+JSON.stringify(rol));
+   assert.equal(w.eval('puedeVerPlanPoi()'),false);
+ }
  w.eval("S.sesion.rol='UNIDAD'; pintarAsistentePoi()");
  d.getElementById('asistenteMes').value='12';d.getElementById('asistenteConsulta').click();
  await new Promise(r=>setImmediate(r));
