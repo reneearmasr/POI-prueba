@@ -111,9 +111,9 @@ begin
         ),'[]'::jsonb));
       end if;
       -- El permiso del módulo incluye el acceso a su conjunto de datos y su descarga.
-      if not v2 or coalesce(rol_poi,'') not in ('JEFE_OPP','JEFE_UPO') then r := r - 'plan'; end if;
+      if not v2 or coalesce(rol_poi,'') not in ('ADMIN','JEFE_OPP','JEFE_UPO') then r := r - 'plan'; end if;
       return r || jsonb_build_object('leido', now(), 'accesos_poi',
-        jsonb_build_object('plan_gestion',v2 and coalesce(rol_poi,'') in ('JEFE_OPP','JEFE_UPO')));
+        jsonb_build_object('plan_gestion',v2 and coalesce(rol_poi,'') in ('ADMIN','JEFE_OPP','JEFE_UPO')));
     when 'guardarAO'        then return poi_prueba.guardar_ao(s, cc, p);
     when 'guardarAOI'       then return poi_prueba.guardar_aoi(s, cc, p);
     when 'crearMeta'        then return poi_prueba.crear_meta(s, cc, p);
