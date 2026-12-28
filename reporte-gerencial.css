@@ -33,3 +33,28 @@
 #rgPoi .rg-aviso,#rgPoi .rg-alerta{color:#824b04;background:#fff1cc;border-radius:4px;padding:2px 5px;font-size:.76em}
 @media(max-width:1120px){#rgPoi .rg-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){#rgPoi .rg-kpis{grid-template-columns:minmax(0,1fr)}#rgPoi .rg-cab{padding:14px}}
+#rgPoi .rg-alertas-panel h3{margin:0;color:var(--rg-azul)}
+#rgPoi .rg-sem,#rgPoi .rg-leyenda,#rgPoi .rg-orden{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:end;margin-top:10px}
+#rgPoi .rg-sem span{font-weight:650}
+#rgPoi .rg-chip{display:inline-block;border:1px solid transparent;border-radius:999px;padding:2px 9px;font-size:.8rem;font-weight:700;white-space:nowrap;margin-left:3px}
+#rgPoi .rg-verde{background:#e6f6ec;color:#13623a;border-color:#acd4bb}
+#rgPoi .rg-ambar{background:#fff3d5;color:#754600;border-color:#ebd199}
+#rgPoi .rg-rojo{background:#fbe9e9;color:#8a2323;border-color:#e3b7b7}
+#rgPoi .rg-gris{background:#eef2f6;color:#3e566f;border-color:#c8d3df}
+#rgPoi .rg-alertas-panel ul{margin:10px 0 0;padding:0 0 0 20px}
+#rgPoi .rg-alertas-panel li{margin:5px 0}
+#rgPoi .rg-grafico{padding:12px 0 2px;margin-top:12px;border-top:1px solid var(--rg-linea);min-width:0}
+#rgPoi .rg-grafico h4{margin:0;color:var(--rg-azul);font-size:1.04em}
+#rgPoi .rg-leyenda{font-size:.88em}
+#rgPoi .rg-leyenda b{width:13px;height:4px;margin:0 5px 3px 0;border-radius:3px;display:inline-block}
+#rgPoi .rg-graf-wrap{overflow:auto;margin-top:4px}
+#rgPoi .rg-graf-wrap svg{display:block;width:100%;min-width:440px;max-height:290px}
+#rgPoi .rg-grid{stroke:#d9e4ef;stroke-width:1}
+#rgPoi svg text{fill:var(--rg-suave);font-size:12px}
+#rgPoi .rg-orden label{display:flex;align-items:center;gap:6px;margin:0}
+#rgPoi .rg-barras{min-width:112px}
+#rgPoi .rg-barras>div{height:7px;background:#e7eef5;border-radius:10px;margin-top:4px}
+#rgPoi .rg-barras b{height:100%;background:#116baa;border-radius:10px;display:block}
+#rgPoi .rg-at-jump{display:flex;gap:7px;flex-wrap:wrap}
+#rgPoi :is(#rgFin,#rgFis,#rgCompTit){scroll-margin-top:90px}
+#rgPoi .rg-mas{margin-top:8px}
