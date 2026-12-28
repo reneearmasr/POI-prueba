@@ -6,11 +6,9 @@ var POIFisico = (() => {
   const num = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null;
   const red = x => Math.round(x*100)/100;
   function acumulado(v,mes,acum) {
-    const total=mes+1, datos=Array.from({length:total},(_,i)=>num(v[i])).filter(x=>x!==null);
-    // Sin regla SUMA no inferimos cómo acumular. Los ceros explícitos sí cuentan.
-    return {total,meses:datos.length,aplica:acum===true,
-      valor:acum===true&&datos.length?red(datos.reduce((a,b)=>a+b,0)):null,
-      completo:acum===true&&datos.length===total};
+    const r=Array.from({length:mes+1},(_,i)=>num(v[i]));
+    // El PA2 de esta copia no distingue PROMEDIO, ÚLTIMO y otros métodos.
+    return acum !== true || r.includes(null) ? null : red(r.reduce((a,b)=>a+b,0));
   }
   function avance(e,m){return e==null || m==null ? null : m===0 ? 'No aplica' : red(e*100/m);}
   const contribuyentes = hijos => hijos.filter(k=>k.contribuye&&!k.huerfano);
@@ -115,20 +113,7 @@ function pintarSeguimientoFisico(){
   const idxR=indices(false), idxV=indices(true), serie=(idx,key)=>idx.map(m=>m.get(key));
   const cr=serie(idxR,tree.key), cv=serie(idxV,tree.key);
   const delta=(e,m)=>e==null||m==null?'Sin registro':fmt2(e-m);
-  const valorAcum=(a,vacio)=>{
-    if(!a.aplica)return 'Sin regla de suma';
-    if(a.valor===null)return vacio;
-    return fmt(a.valor)+(a.completo?'':' <small>· Parcial ('+a.meses+' de '+a.total+' meses)</small>');
-  };
-  function resumen(titulo,meta,rep,val,acumulados){
-    const [ma,rr,vv]=acumulados||[];
-    const calculo=(a,mensual,fn,formatter)=>!a?formatter(fn(mensual,meta)):
-      !ma.aplica?'No aplica':!ma.completo||!a.completo?'Pendiente de datos completos':formatter(fn(a.valor,ma.valor));
-    return '<div class="sm1-card"><h3>'+titulo+'</h3><p>Meta: '+(ma?valorAcum(ma,'Sin meta programada'):fmt(meta,'—'))+' '+esc(tree.um)+'</p><div class="sm1-tabla"><table><thead><tr><th>Indicador</th><th>Reportado · UO</th><th>Validado · Planeamiento</th></tr></thead><tbody>'+
-      '<tr><th>Ejecución</th><td>'+(rr?valorAcum(rr,'Sin registro'):fmt(rep))+'</td><td>'+(vv?valorAcum(vv,'Sin validación'):fmt(val))+'</td></tr>'+
-      '<tr><th>Avance</th><td>'+calculo(rr,rep,avance,pct)+'</td><td>'+calculo(vv,val,avance,pct)+'</td></tr>'+
-      '<tr><th>Desviación</th><td>'+calculo(rr,rep,delta,x=>x)+'</td><td>'+calculo(vv,val,delta,x=>x)+'</td></tr></tbody></table></div></div>';
-  }
+  const resumen=(titulo,meta,rep,val)=>'<div class="sm1-card"><h3>'+titulo+'</h3><p>Meta '+fmt(meta,'—')+' '+esc(tree.um)+'</p><div class="sm1-tabla"><table><thead><tr><th>Indicador</th><th>Reportado · UO</th><th>Validado · Planeamiento</th></tr></thead><tbody><tr><th>Ejecución</th><td>'+fmt(rep)+'</td><td>'+fmt(val)+'</td></tr><tr><th>Avance</th><td>'+pct(avance(rep,meta))+'</td><td>'+pct(avance(val,meta))+'</td></tr><tr><th>Desviación</th><td>'+delta(rep,meta)+'</td><td>'+delta(val,meta)+'</td></tr></tbody></table></div></div>';
   const editable=f?.puede_editar===true, revisable=f?.puede_revisar===true;
   const controles=(f?.observacion?'<p class="sm1-aviso">Observación: '+esc(f.observacion)+'</p>':'')+
     ((editable||revisable||f?.estado)?'<h3 class="sm1-seccion">SM4 · Sustento</h3><div class="sm1-card" id="sm1SustentoPanel">'+
@@ -160,13 +145,13 @@ function pintarSeguimientoFisico(){
   const historico=(l,s)=>'<tr><th>'+l+'</th>'+s.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>';
   const val=(n)=>idxV[mes].get(n.key), acum=(n,idx)=>acumulado(serie(idx,n.key),mes,n.acum);
   root.innerHTML='<div class="sm1-card"><button type="button" id="sm1Volver">← Bandeja</button><h2>'+esc(tree.nombre)+'</h2><p>'+esc(tree.id)+' · '+esc(tree.unidad||S.cc)+' · '+meses[mes]+' '+esc(anio)+' · '+estadoFicha(tree)+'</p></div><h3 class="sm1-seccion">SM1 · Avance físico</h3>'+avisoHtml+
-    '<div class="sm1-resumen">'+resumen('Mes · '+meses[mes],tree.valores[mes],r.ejecutado,v.ejecutado)+resumen('Acumulado · Enero a '+meses[mes],null,null,null,[tree.valores,cr,cv].map(v=>acumulado(v,mes,tree.acum)))+'</div>'+
-    '<p>Sin registro: dato ausente. No aplica: meta cero. Para las metas acumulables por suma mostramos el subtotal disponible. El avance y la desviación del periodo se calculan solo con datos completos.</p>'+
+    '<div class="sm1-resumen">'+resumen('Mes · '+meses[mes],tree.valores[mes],r.ejecutado,v.ejecutado)+resumen('Acumulado · Enero a '+meses[mes],acumulado(tree.valores,mes,tree.acum),acumulado(cr,mes,tree.acum),acumulado(cv,mes,tree.acum))+'</div>'+
+    '<p>Sin registro: dato ausente. No aplica: meta cero. El acumulado SUMA requiere datos completos; otros métodos no se infieren.</p>'+
     '<div class="sm1-card sm1-tabla"><table><thead><tr><th>Nivel y descripción</th><th>UM</th><th>Contribuye</th><th>Meta</th><th>Reportado</th><th>Validado</th><th>Meta acum.</th><th>Validado acum.</th><th>% mes reportado</th><th>% mes validado</th><th>% acum. validado</th></tr></thead><tbody>'+
     POIMat.lista(r).map(n=>{const niv=['Actividad','Secuencia','Tarea','Acción'].indexOf(n.tipo), va=val(n), ma=acumulado(n.valores,mes,n.acum), av=acum(n,idxV);
       return '<tr class="sm1-n'+niv+'"><th><small>'+esc(n.tipo)+' '+esc(n.id)+'</small><br>'+esc(n.nombre)+'</th><td>'+esc(n.um)+'</td><td>'+(n.contribuye==null?'—':n.contribuye?'Sí':'No')+'</td><td>'+fmt(n.valores[mes],'—')+(n.metodo.includes('Revisar UM')?' <small class="sm1-meta-aviso">Revisar UM</small>':'')+'</td><td>'+
        (editable&&!n.automatico?'<input inputmode="decimal" size="7" data-sm1-valor="'+esc(n.key)+'" aria-label="Ejecución de '+esc(n.id)+'" value="'+(n.ejecutado==null?'':esc(n.ejecutado))+'">':fmt(n.ejecutado,'—'))+
-       '</td><td>'+fmt(va,'—')+'</td><td>'+valorAcum(ma,'Sin meta')+'</td><td>'+valorAcum(av,'Sin validación')+'</td><td>'+pct(avance(n.ejecutado,n.valores[mes]))+'</td><td>'+pct(avance(va,n.valores[mes]))+'</td><td>'+(!ma.aplica?'No aplica':ma.completo&&av.completo?pct(avance(av.valor,ma.valor)):'Pendiente')+'</td></tr>';
+       '</td><td>'+fmt(va,'—')+'</td><td>'+fmt(ma,'—')+'</td><td>'+fmt(av,'—')+'</td><td>'+pct(avance(n.ejecutado,n.valores[mes]))+'</td><td>'+pct(avance(va,n.valores[mes]))+'</td><td>'+pct(avance(av,ma))+'</td></tr>';
     }).join('')+'</tbody></table></div><div class="sm1-card"><h3>Histórico mensual</h3><div class="sm1-tabla"><table><thead><tr><th>Mes</th>'+meses.map(m=>'<th>'+m.slice(0,3)+'</th>').join('')+'</tr></thead><tbody>'+historico('Meta · '+esc(tree.um),tree.valores)+historico('Reportado',cr)+historico('Validado',cv)+'</tbody></table></div></div>'+controles+'<h3 class="sm1-seccion">Historial de la ficha</h3><div class="sm1-card"><p>Movimientos de '+meses[mes]+' '+esc(anio)+' (hora de Lima).</p><div id="sm1Historial" aria-live="polite">'+historialFicha()+'</div></div>';
   $('sm1Volver').onclick=()=>{SM1.ficha='';SM1.hist=null;pintarSeguimientoFisico();};
   reintentar();
