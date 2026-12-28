@@ -65,3 +65,15 @@
 #poiFisico .sm1-eventos li{padding:.55em .3em;border-bottom:1px solid var(--sm1-edge);overflow-wrap:anywhere}
 #poiFisico .sm1-eventos li:last-child{border-bottom:0}
 #poiFisico .sm1-motivo{margin:.4em 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* El color de estado se aplica solo a su etiqueta en la tabla de bandeja. */
+#poiFisico .sm1-tabla .sm1-estado-tabla{
+  display:inline-block;padding:3px 9px;border-radius:999px;
+  color:#374151;background:#f0f2f5;font-size:.875em;font-weight:650;line-height:1.3
+}
+#poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="BORRADOR"]{color:#164477;background:#e5f0fb}
+#poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="REMITIDO"]{color:#694500;background:#fff1c2}
+#poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="OBSERVADO"]{color:#8b2330;background:#fde8eb}
+#poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="EN_CORRECCION"]{color:#89410c;background:#ffead6}
+#poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="SUBSANADO"]{color:#56327c;background:#f1e7fa}
+#poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="VALIDADO"]{color:#19573a;background:#dff3e6}
