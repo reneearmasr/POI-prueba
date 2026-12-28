@@ -57,6 +57,12 @@
 #poiFisico .sm1-n2 th{padding-left:18px}
 #poiFisico .sm1-n3 th{padding-left:30px}
 #poiFisico .sm1-tabla td:not(:first-child){white-space:nowrap}
+#poiFisico button.sm1-actividad:enabled{
+  border:0;border-radius:3px;padding:2px 0;background:transparent;
+  color:var(--sm1-blue);font-weight:700;text-align:left;
+  text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere
+}
+#poiFisico button.sm1-actividad:hover{color:#00315f}
 #poiFisico .sm1-aviso{background:#edf5ff;padding:10px;border-radius:8px}
 #poiFisico #sm1SustentoPanel label{margin-bottom:10px}
 #poiFisico h3.sm1-seccion{margin:0;color:#fff;font-size:1rem;font-weight:650}
