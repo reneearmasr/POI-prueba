@@ -56,7 +56,7 @@
 #poiFisico .sm1-n2{background:#edf5ff}
 #poiFisico .sm1-n2 th{padding-left:18px}
 #poiFisico .sm1-n3 th{padding-left:30px}
-#poiFisico .sm1-tabla td:not(:first-child){white-space:nowrap}
+#poiFisico .sm1-tabla:not(.sm1-listado) td:not(:first-child){white-space:nowrap}
 #poiFisico button.sm1-actividad:enabled{
   border:0;border-radius:3px;padding:2px 0;background:transparent;
   color:var(--sm1-blue);font-weight:700;text-align:left;
@@ -83,3 +83,34 @@
 #poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="EN_CORRECCION"]{color:#89410c;background:#ffead6}
 #poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="SUBSANADO"]{color:#56327c;background:#f1e7fa}
 #poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="VALIDADO"]{color:#19573a;background:#dff3e6}
+
+/* Listado: los textos largos crecen en altura, no en ancho. */
+#poiFisico .sm1-listado table{table-layout:fixed}
+#poiFisico .sm1-listado :is(th,td){
+  vertical-align:top;white-space:normal;overflow-wrap:anywhere
+}
+#poiFisico .sm1-listado .sm1-actividad{white-space:normal;overflow-wrap:anywhere}
+#poiFisico .sm1-listado th:nth-child(1){width:35%}
+#poiFisico .sm1-listado th:nth-child(2){width:6%}
+#poiFisico .sm1-listado th:nth-child(3){width:10%}
+#poiFisico .sm1-listado th:nth-child(4){width:11%}
+#poiFisico .sm1-listado th:nth-child(5){width:17%}
+#poiFisico .sm1-listado th:nth-child(6){width:7%}
+#poiFisico .sm1-listado th:nth-child(7),
+#poiFisico .sm1-listado th:nth-child(8){width:7%}
+#poiFisico .sm1-etiqueta-movil{display:none}
+
+@container (width < 760px){
+  #poiFisico .sm1-listado :is(table,tbody){display:block}
+  #poiFisico .sm1-listado thead{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+  }
+  #poiFisico .sm1-listado tbody tr{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:0 12px;border:1px solid var(--sm1-edge);border-radius:8px;
+    margin-bottom:8px;padding:4px 8px
+  }
+  #poiFisico .sm1-listado td{display:block;min-width:0;padding:6px 0}
+  #poiFisico .sm1-listado td:first-child{grid-column:1/-1}
+  #poiFisico .sm1-etiqueta-movil{display:block;font-size:.875em;font-weight:650}
+}
