@@ -45,7 +45,7 @@ var POIFisico = (() => {
   }
   return {meses,estados,acumulado,avance,ejecutar,arboles};
 })();
-var SM1 = {mes:null,busca:'',estado:'',ficha:'',datos:null,alcance:'',seq:0,cargando:false,error:''};
+var SM1 = {mes:null,busca:'',estado:'',ficha:'',datos:null,alcance:'',seq:0,cargando:false,error:'',hist:null};
 function pintarSeguimientoFisico(){
   const root=$('poiFisico'); if(!root||!S.data||!S.sesion)return;
   const {meses,estados,acumulado,avance,ejecutar,arboles}=POIFisico;
@@ -69,6 +69,8 @@ function pintarSeguimientoFisico(){
   const trees=arboles(S.data,anio,reglaNueva||!conectado), fichas=new Map((SM1.datos?.fichas||[]).map(f=>[f.aoi,f]));
   const estado=a=>fichas.get(a.id)?.estado||'SIN_REGISTRO';
   const estadoTxt=a=>SM1.datos?(estados[estado(a)]||'Estado no reconocido'):'Sin datos de seguimiento';
+  const badge=(codigo,texto)=>'<span class="sm1-estado sm1-e-'+(Object.hasOwn(estados,codigo)?codigo:'SIN_REGISTRO')+'">'+esc(texto)+'</span>';
+  const estadoFicha=a=>badge(estado(a),estadoTxt(a));
   const ejec=(a,f,i,validado)=>ejecutar(a,((validado?f?.validado:f?.reportado)||{})[i+1]||{});
   const tree=trees.find(a=>a.id===SM1.ficha);
   const aviso=SM1.cargando?'Consultando ejecución…':SM1.error||(!conectado?'Solo consulta de la programación PA2. La API de seguimiento físico aún no está habilitada en esta base.':SM1.datos&&!SM1.datos.abierto?'Corte sin ventana de registro habilitada: solo consulta.':SM1.datos&&!reglaNueva?'El cálculo por contribución en el registro requiere actualizar la base de pruebas.':'');
@@ -78,10 +80,10 @@ function pintarSeguimientoFisico(){
     const total=trees.length, cnt=Object.fromEntries(Object.keys(estados).map(e=>[e,trees.filter(a=>estado(a)===e).length]));
     const mostrar=trees.filter(a=>(!SM1.datos||!SM1.estado||estado(a)===SM1.estado)&&(a.id+' '+a.nombre).toLowerCase().includes(SM1.busca.toLowerCase()));
     root.innerHTML='<div class="sm1-card"><h2>Bandeja de actividades · Seguimiento físico</h2><div class="sm1-filtros"><label>Mes<select id="sm1Mes">'+meses.map((m,i)=>'<option value="'+i+'" '+(i===mes?'selected':'')+'>'+m+' '+esc(anio)+'</option>').join('')+'</select></label><label>Centro de costo<strong>'+esc(S.cc)+'</strong></label><label>Estado<select id="sm1Estado" '+(!SM1.datos?'disabled':'')+'><option value="">Todos</option>'+Object.entries(estados).map(([e,t])=>'<option value="'+e+'" '+(SM1.estado===e?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Actividad o código<input id="sm1Buscar" value="'+esc(SM1.busca)+'"></label><button id="sm1Limpiar" type="button">Limpiar filtros</button></div>'+avisoHtml+'</div>'+
-      '<div class="sm1-kpis"><div><strong>Cobertura</strong><b>'+(SM1.datos&&total?pct(Math.round(cnt.VALIDADO*10000/total)/100):'—')+'</b>'+(SM1.datos?cnt.VALIDADO+' de '+total+' fichas esperadas':total+' fichas de programación')+'</div>'+Object.entries(estados).map(([e,t])=>'<button type="button" data-sm1-estado="'+e+'" '+(!SM1.datos?'disabled':'')+'><strong>'+t+'</strong><b>'+(SM1.datos?cnt[e]:'—')+'</b></button>').join('')+'</div>'+
+      '<div class="sm1-kpis"><div><strong>Cobertura</strong><b>'+(SM1.datos&&total?pct(Math.round(cnt.VALIDADO*10000/total)/100):'—')+'</b>'+(SM1.datos?cnt.VALIDADO+' de '+total+' fichas esperadas':total+' fichas de programación')+'</div>'+Object.entries(estados).map(([e,t])=>'<button type="button" data-sm1-estado="'+e+'" '+(!SM1.datos?'disabled':'')+'>'+badge(e,t)+'<b>'+(SM1.datos?cnt[e]:'—')+'</b></button>').join('')+'</div>'+
       '<div class="sm1-card"><p>Cobertura: fichas validadas entre las esperadas del mes, incluidas las de meta cero.</p><div class="sm1-tabla"><table><thead><tr><th>Actividad o inversión</th><th>Ficha</th><th>Meta</th><th>Avance físico</th><th>Estado</th><th>Unidad</th><th>UM</th><th>Reportado</th><th>Validado</th></tr></thead><tbody>'+mostrar.map(a=>{
         const f=fichas.get(a.id), r=ejec(a,f,mes,false),v=ejec(a,f,mes,true);
-        return '<tr><td><strong>'+esc(a.nombre)+'</strong><br>'+esc(a.id)+'</td><td><button type="button" data-sm1-abrir="'+esc(a.id)+'">Abrir</button></td><td>'+fmt(a.valores[mes],'—')+'</td><td>'+pct(avance(v.ejecutado,a.valores[mes]))+'</td><td>'+esc(estadoTxt(a))+'</td><td>'+esc(a.unidad||S.cc)+'</td><td>'+esc(a.um)+'</td><td>'+fmt(r.ejecutado)+'</td><td>'+fmt(v.ejecutado)+'</td></tr>';
+        return '<tr><td><strong>'+esc(a.nombre)+'</strong><br>'+esc(a.id)+'</td><td><button type="button" data-sm1-abrir="'+esc(a.id)+'">Abrir</button></td><td>'+fmt(a.valores[mes],'—')+'</td><td>'+pct(avance(v.ejecutado,a.valores[mes]))+'</td><td>'+estadoFicha(a)+'</td><td>'+esc(a.unidad||S.cc)+'</td><td>'+esc(a.um)+'</td><td>'+fmt(r.ejecutado)+'</td><td>'+fmt(v.ejecutado)+'</td></tr>';
       }).join('')+'</tbody></table></div>'+(!mostrar.length?'<p>No hay actividades para los filtros seleccionados.</p>':'')+'</div>';
     $('sm1Mes').onchange=e=>{SM1.mes=+e.target.value;pintarSeguimientoFisico();};
     $('sm1Estado').onchange=e=>{SM1.estado=e.target.value;pintarSeguimientoFisico();};
@@ -91,6 +93,22 @@ function pintarSeguimientoFisico(){
     root.querySelectorAll('[data-sm1-abrir]').forEach(b=>b.onclick=()=>{SM1.ficha=b.dataset.sm1Abrir;pintarSeguimientoFisico();$('sm1Volver').focus();});
     reintentar(); return;
   }
+  const claveHist=JSON.stringify([k,tree.id,fichas.get(tree.id)?.version]);
+  if(conectado&&SM1.datos&&SM1.hist?.clave!==claveHist){
+    const solicitud={clave:claveHist,cargando:true};
+    SM1.hist=solicitud;
+    api('sm1Datos',{mes:mes+1,historialFicha:tree.id}).then(j=>{
+      if(SM1.hist!==solicitud)return;
+      solicitud.items=j?.ok===true?j.historial:null;
+      solicitud.error=j?.ok!==true;
+    }).catch(()=>{solicitud.error=true;}).finally(()=>{
+      solicitud.cargando=false;
+      if(SM1.hist===solicitud&&SM1.alcance===k&&SM1.ficha===tree.id&&$('sm1Historial')){
+        // Update only the timeline: never discard values being typed in SM1/SM4.
+        $('sm1Historial').innerHTML=historialFicha();
+      }
+    });
+  }
   const f=fichas.get(tree.id), r=ejec(tree,f,mes,false),v=ejec(tree,f,mes,true);
   const indices=validado=>Array.from({length:12},(_,i)=>new Map(POIMat.lista(ejec(tree,f,i,validado)).map(n=>[n.key,n.ejecutado])));
   const idxR=indices(false), idxV=indices(true), serie=(idx,key)=>idx.map(m=>m.get(key));
@@ -99,21 +117,41 @@ function pintarSeguimientoFisico(){
   const resumen=(titulo,meta,rep,val)=>'<div class="sm1-card"><h3>'+titulo+'</h3><p>Meta '+fmt(meta,'—')+' '+esc(tree.um)+'</p><div class="sm1-tabla"><table><thead><tr><th>Indicador</th><th>Reportado · UO</th><th>Validado · Planeamiento</th></tr></thead><tbody><tr><th>Ejecución</th><td>'+fmt(rep)+'</td><td>'+fmt(val)+'</td></tr><tr><th>Avance</th><td>'+pct(avance(rep,meta))+'</td><td>'+pct(avance(val,meta))+'</td></tr><tr><th>Desviación</th><td>'+delta(rep,meta)+'</td><td>'+delta(val,meta)+'</td></tr></tbody></table></div></div>';
   const editable=f?.puede_editar===true, revisable=f?.puede_revisar===true;
   const controles=(f?.observacion?'<p class="sm1-aviso">Observación: '+esc(f.observacion)+'</p>':'')+
-    ((editable||revisable||f?.estado)?'<div class="sm1-card" id="sm1SustentoPanel"><h3>SM4 · Sustento</h3>'+
+    ((editable||revisable||f?.estado)?'<h3 class="sm1-seccion">SM4 · Sustento</h3><div class="sm1-card" id="sm1SustentoPanel">'+
     [['sm1Sustento','Análisis y justificación','sustento'],['sm1Evidencia','Evidencia o referencia','evidencia'],['sm1Medidas','Medidas correctivas','medidas']].map(([id,l,key])=>'<label>'+l+'<textarea id="'+id+'" maxlength="2500" '+(!editable?'readonly':'')+'>'+esc(f?.[key]||'')+'</textarea></label>').join('')+
     ((editable&&['OBSERVADO','EN_CORRECCION'].includes(f.estado))?'<label>Respuesta a la observación<textarea id="sm1Respuesta" maxlength="600">'+esc(f.respuesta||'')+'</textarea></label>':f?.respuesta?'<p>Respuesta: '+esc(f.respuesta)+'</p>':'')+(f?.tiene_pdf?'<button id="sm1PdfBajar" type="button">Descargar evidencia PDF</button> ':'')+(editable?'<label>Evidencia PDF (hasta 4 MiB)<input type="file" id="sm1Pdf" accept=".pdf,application/pdf"></label><button type="button" data-sm1-op="guardar">Guardar borrador</button> <button type="button" data-sm1-op="remitir">Remitir a Planeamiento</button>':revisable?'<label>Observación<textarea id="sm1Obs" maxlength="2500"></textarea></label><button type="button" data-sm1-op="observar">Observar</button> <button type="button" data-sm1-op="validar">Validar</button>':'')+' <span id="sm1Msg" role="status"></span></div>':'');
+  const eventos={
+    guardar:['Guardó un borrador','Registro'],
+    corregir:['Guardó una corrección','Registro'],
+    remitir:['Remitió a Planeamiento','Registro'],
+    reenviar:['Reenvió tras subsanar','Registro'],
+    observar:['Observó y devolvió la ficha','Revisión'],
+    validar:['Validó la ficha','Revisión']
+  };
+  const reloj=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',dateStyle:'short',timeStyle:'short'});
+  function historialFicha(){
+    const hist=SM1.hist?.clave===claveHist?SM1.hist:null, h=hist?.items;
+    if(!Array.isArray(h))return '<p>'+(SM1.cargando||hist?.cargando?'Consultando historial…':hist?.error?'No se pudo consultar el historial. Vuelve a abrir la ficha.':'Historial aún no disponible en la base de pruebas.')+'</p>';
+    if(!h.length)return '<p>Todavía no hay movimientos para esta ficha en el mes seleccionado.</p>';
+    return '<ol class="sm1-eventos">'+h.map(ev=>{
+      const key=ev.evento==='guardar'&&ev.estado==='EN_CORRECCION'?'corregir':ev.evento==='remitir'&&ev.estado==='SUBSANADO'?'reenviar':ev.evento;
+      const [accion,etapa]=Object.hasOwn(eventos,key)?eventos[key]:['Actualizó la ficha',''];
+      const fecha=new Date(ev.fecha||NaN), cuando=Number.isFinite(fecha.getTime())?'<time datetime="'+esc(fecha.toISOString())+'">'+esc(reloj.format(fecha))+'</time>':'';
+      return '<li><div><strong>'+accion+'</strong> '+badge(ev.estado,Object.hasOwn(estados,ev.estado)?estados[ev.estado]:'Estado no reconocido')+'</div><small>'+esc([etapa,ev.actor].filter(Boolean).join(' · '))+(cuando?' · '+cuando:'')+'</small></li>';
+    }).join('')+'</ol>';
+  }
   const historico=(l,s)=>'<tr><th>'+l+'</th>'+s.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>';
   const val=(n)=>idxV[mes].get(n.key), acum=(n,idx)=>acumulado(serie(idx,n.key),mes,n.acum);
-  root.innerHTML='<div class="sm1-card"><button type="button" id="sm1Volver">← Bandeja</button><h2>'+esc(tree.nombre)+'</h2><p>'+esc(tree.id)+' · '+esc(tree.unidad||S.cc)+' · '+meses[mes]+' '+esc(anio)+' · '+esc(estadoTxt(tree))+'</p></div><div class="sm1-seccion">SM1 · Avance físico</div>'+avisoHtml+
+  root.innerHTML='<div class="sm1-card"><button type="button" id="sm1Volver">← Bandeja</button><h2>'+esc(tree.nombre)+'</h2><p>'+esc(tree.id)+' · '+esc(tree.unidad||S.cc)+' · '+meses[mes]+' '+esc(anio)+' · '+estadoFicha(tree)+'</p></div><h3 class="sm1-seccion">SM1 · Avance físico</h3>'+avisoHtml+
     '<div class="sm1-resumen">'+resumen('Mes · '+meses[mes],tree.valores[mes],r.ejecutado,v.ejecutado)+resumen('Acumulado · Enero a '+meses[mes],acumulado(tree.valores,mes,tree.acum),acumulado(cr,mes,tree.acum),acumulado(cv,mes,tree.acum))+'</div>'+
     '<p>Sin registro: dato ausente. No aplica: meta cero. El acumulado SUMA requiere datos completos; otros métodos no se infieren.</p>'+
-    '<div class="sm1-card sm1-tabla"><table><thead><tr><th>Nivel y descripción</th><th>UM</th><th>Contribuye</th><th>Método</th><th>Meta</th><th>Reportado</th><th>Validado</th><th>Meta acum.</th><th>Validado acum.</th><th>% mes reportado</th><th>% mes validado</th><th>% acum. validado</th></tr></thead><tbody>'+
+    '<div class="sm1-card sm1-tabla"><table><thead><tr><th>Nivel y descripción</th><th>UM</th><th>Contribuye</th><th>Meta</th><th>Reportado</th><th>Validado</th><th>Meta acum.</th><th>Validado acum.</th><th>% mes reportado</th><th>% mes validado</th><th>% acum. validado</th></tr></thead><tbody>'+
     POIMat.lista(r).map(n=>{const niv=['Actividad','Secuencia','Tarea','Acción'].indexOf(n.tipo), va=val(n), ma=acumulado(n.valores,mes,n.acum), av=acum(n,idxV);
-      return '<tr class="sm1-n'+niv+'"><th><small>'+esc(n.tipo)+' '+esc(n.id)+'</small><br>'+esc(n.nombre)+'</th><td>'+esc(n.um)+'</td><td>'+(n.contribuye==null?'—':n.contribuye?'Sí':'No')+'</td><td>'+esc(n.metodo)+'</td><td>'+fmt(n.valores[mes],'—')+'</td><td>'+
+      return '<tr class="sm1-n'+niv+'"><th><small>'+esc(n.tipo)+' '+esc(n.id)+'</small><br>'+esc(n.nombre)+'</th><td>'+esc(n.um)+'</td><td>'+(n.contribuye==null?'—':n.contribuye?'Sí':'No')+'</td><td>'+fmt(n.valores[mes],'—')+(n.metodo.includes('Revisar UM')?' <small class="sm1-meta-aviso">Revisar UM</small>':'')+'</td><td>'+
        (editable&&!n.automatico?'<input inputmode="decimal" size="7" data-sm1-valor="'+esc(n.key)+'" aria-label="Ejecución de '+esc(n.id)+'" value="'+(n.ejecutado==null?'':esc(n.ejecutado))+'">':fmt(n.ejecutado,'—'))+
        '</td><td>'+fmt(va,'—')+'</td><td>'+fmt(ma,'—')+'</td><td>'+fmt(av,'—')+'</td><td>'+pct(avance(n.ejecutado,n.valores[mes]))+'</td><td>'+pct(avance(va,n.valores[mes]))+'</td><td>'+pct(avance(av,ma))+'</td></tr>';
-    }).join('')+'</tbody></table></div><div class="sm1-card"><h3>Histórico mensual</h3><div class="sm1-tabla"><table><thead><tr><th>Mes</th>'+meses.map(m=>'<th>'+m.slice(0,3)+'</th>').join('')+'</tr></thead><tbody>'+historico('Meta · '+esc(tree.um),tree.valores)+historico('Reportado',cr)+historico('Validado',cv)+'</tbody></table></div></div>'+controles;
-  $('sm1Volver').onclick=()=>{SM1.ficha='';pintarSeguimientoFisico();};
+    }).join('')+'</tbody></table></div><div class="sm1-card"><h3>Histórico mensual</h3><div class="sm1-tabla"><table><thead><tr><th>Mes</th>'+meses.map(m=>'<th>'+m.slice(0,3)+'</th>').join('')+'</tr></thead><tbody>'+historico('Meta · '+esc(tree.um),tree.valores)+historico('Reportado',cr)+historico('Validado',cv)+'</tbody></table></div></div>'+controles+'<h3 class="sm1-seccion">Historial de la ficha</h3><div class="sm1-card"><p>Movimientos de '+meses[mes]+' '+esc(anio)+' (hora de Lima).</p><div id="sm1Historial" aria-live="polite">'+historialFicha()+'</div></div>';
+  $('sm1Volver').onclick=()=>{SM1.ficha='';SM1.hist=null;pintarSeguimientoFisico();};
   reintentar();
   if($('sm1PdfBajar')) $('sm1PdfBajar').onclick=async function(){
     const b=this,msg=$('sm1Msg'); b.disabled=true;
