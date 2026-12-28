@@ -110,11 +110,17 @@ function matHoy() {
   return p.year+'-'+p.month+'-'+p.day;
 }
 function numeroMat(v) { return v===null ? '—' : fmt2(v); }
+function puedeAltaLote() {
+  return S.data?.pa2_lotes === true && S.sesion?.rol === 'UNIDAD' &&
+    S.periodo?.estado === 'ACTIVO' && ['EN REGISTRO','OBSERVADO','ENVIADO','VALIDADO'].includes((S.data.registro?.estado || 'EN REGISTRO'));
+}
 function pintarMatrizPa2(slot,x,aos,y) {
-  var altas = !!(x && S.token && puedeAlta());
-  if(!aos.length && !altas){slot.textContent='No hay secuencias en el PA2.';return;}
+  var altas = !!(x && S.token && puedeAltaLote());
+  var revisar = !!(x && S.token && S.data.pa2_lotes === true && ['UNIDAD','SEC_UPO'].includes(S.sesion?.rol));
+  if(!aos.length && !altas && !revisar){slot.textContent='No hay secuencias en el PA2.';return;}
   var ctxAlta = {data:S.data, token:S.token, per:S.per, cc:S.cc, years:YS.slice(), x:x};
   var idAlta = 'mat-alta-' + (x && x.codigo || '');
+  var idRev = 'mat-rev-' + (x && x.codigo || '');
   var modelo=POIMat.calcular(POIMat.arbol(x,aos,S.data.tareas,y,YS[0]));
   var mesActual=Number(matHoy().slice(0,4))===Number(y)?Number(matHoy().slice(5,7))-1:0;
   var vinculos=new Map();
@@ -131,8 +137,8 @@ function pintarMatrizPa2(slot,x,aos,y) {
       (info.pei.size?badgeMat('PEI','Contribuye a un indicador del PEI: '+Array.from(info.pei).join(', '),'pei'):'') : '';
     var acceso=l===0 && modelo.ficha?'<button class="mat-btn" type="button" data-mat-ficha>Ver ficha</button>':'';
     if(window.POIContribucion && n.tipo==='Acción') acceso+=POIContribucion.boton(n);
-    if(altas && n.tipo==='Secuencia') acceso+='<button class="mat-btn mat-alta-btn" type="button" data-alta-modo="tarea" data-alta-ao="'+esc(n.ao)+'" aria-controls="'+esc(idAlta)+'">+ Tarea y acción</button>';
-    if(altas && n.tipo==='Tarea') acceso+='<button class="mat-btn mat-alta-btn" type="button" data-alta-modo="accion" data-alta-ao="'+esc(n.ao)+'" data-alta-padre="'+esc(n.codigo)+'" aria-controls="'+esc(idAlta)+'">+ Acción</button>';
+    if(altas && n.tipo==='Secuencia') acceso+='<button class="mat-btn mat-alta-btn" type="button" data-alta-modo="tarea" data-alta-ao="'+esc(n.ao)+'" aria-controls="'+esc(idAlta)+'">+ Tareas</button>';
+    if(altas && n.tipo==='Tarea') acceso+='<button class="mat-btn mat-alta-btn" type="button" data-alta-modo="accion" data-alta-ao="'+esc(n.ao)+'" data-alta-padre="'+esc(n.codigo)+'" aria-controls="'+esc(idAlta)+'">+ Acciones</button>';
     return '<tr data-mat-path="'+p+'" class="mat-n'+Math.min(l,3)+'"><th scope="row"><div class="mat-nivel" style="--nivel:'+Math.min(l,4)+'">'+
       (n.hijos.length?'<button class="mat-abrir" type="button" aria-label="'+esc('Plegar '+n.tipo+' '+n.id)+'" aria-expanded="true" data-mat-toggle="'+p+'">−</button>':'<span class="mat-punto" aria-hidden="true">•</span>')+
       '<div><small>'+esc(n.tipo+' '+n.id)+'</small><b>'+esc(n.nombre || 'Sin denominación')+'</b>'+
@@ -142,10 +148,11 @@ function pintarMatrizPa2(slot,x,aos,y) {
       '<td class="mat-num" title="'+(n.acum==null?'Acumulación no informada':n.acum?'Suma de los meses':'Mayor valor mensual')+'"><b>'+numeroMat(n.anual)+'</b></td></tr>'+
       n.hijos.map(function(t,i){return filas(t,l+1,p+'/'+i);}).join('');
   }
-  slot.innerHTML=(altas ? '<div class="mat-alta-top"><button class="btn sec sm" type="button" data-alta-modo="secuencia" aria-controls="'+esc(idAlta)+'">+ Secuencia, tarea y acción</button></div><section id="'+esc(idAlta)+'" class="mat-alta" hidden></section>' : '')+
+  slot.innerHTML=(altas ? '<div class="mat-alta-top"><button class="btn sec sm" type="button" data-alta-modo="secuencia" aria-controls="'+esc(idAlta)+'">+ Secuencias</button></div><section id="'+esc(idAlta)+'" class="mat-alta" hidden></section>' : '')+
     '<div class="mat-desborde" role="region" tabindex="0" aria-label="Programación física PA2, solo lectura"><table class="mat-tabla"><thead><tr><th scope="col">Nivel y descripción</th><th scope="col">UM</th><th scope="col">Contribuye</th>'+
     POIMat.meses.map(function(m,i){return '<th scope="col" class="'+(i===mesActual?'mat-mes':'')+'">'+m+'</th>';}).join('')+
     '<th scope="col">Anual</th></tr></thead><tbody>'+filas(modelo,0,'0')+'</tbody></table></div>';
+  if(revisar)slot.insertAdjacentHTML('beforeend','<div class="mat-alta-top"><button type="button" class="btn sec sm" data-ver-altas aria-controls="'+esc(idRev)+'">Altas PA2 · '+(S.sesion.rol==='SEC_UPO'?'Revisión UPO':'Mis solicitudes')+'</button></div><section hidden class="mat-alta" id="'+esc(idRev)+'"></section>');
   var cerrados=new Set();
   slot.onclick=function(e){
     var b=e.target.closest('[data-mat-toggle]');
@@ -155,9 +162,11 @@ function pintarMatrizPa2(slot,x,aos,y) {
       b.setAttribute('aria-expanded',String(abierto));
       b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/^\S+/,abierto?'Plegar':'Desplegar'));b.textContent=abierto?'−':'+';
       slot.querySelectorAll('[data-mat-path]').forEach(function(t){t.hidden=Array.from(cerrados).some(function(k){return t.dataset.matPath.startsWith(k+'/');});});
+    } else if(revisar && e.target.closest('[data-ver-altas]')){
+      mostrarRevisionPa2(document.getElementById(idRev),ctxAlta);
     } else if(altas && e.target.closest('[data-alta-modo]')){
       var altaBtn=e.target.closest('[data-alta-modo]');
-      abrirAltaMat(document.getElementById(idAlta),altaBtn,ctxAlta,y);
+      abrirAltaLoteMat(document.getElementById(idAlta),altaBtn,ctxAlta,y);
     } else if(e.target.closest('[data-mat-ficha]')){
       var area=$('aoi-'+modelo.id), pa1=area?.querySelector('details.pa1d');
       if(pa1){var full=area.querySelector('details.pa2d.full'); if(full)pa3Full(full,false); pa1.open=true;}
@@ -173,140 +182,6 @@ function badgeMat(etiqueta, detalle, clase) {
     '" aria-label="'+esc(etiqueta+'. '+detalle)+'">'+etiqueta+'</button>'+
     '<span class="mat-etiqueta-det" aria-hidden="true">'+esc(detalle)+'</span></span>';
 }
-function codigoAltaMat(data, id, padre) {
-  var pref = padre ? String(padre) + '.' : '';
-  var usados = (data.tareas || []).filter(function (t) { return t.id_ao === id; }).map(function (t) { return t.codigo; });
-  (data.altas || []).filter(function (a) {
-    return a.id_ao === id && a.tipo === 'TAREA' && (a.estado === 'ENVIADO' || a.estado === 'OBSERVADO');
-  }).forEach(function (a) { if (a.fila) usados.push(a.fila.codigo); });
-  var mayor = usados.reduce(function (max, c) {
-    var partes=String(c).split('.'), num=partes.pop();
-    return partes.join('.') === (padre ? String(padre) : '') && /^\d+$/.test(num) ? Math.max(max, Number(num)) : max;
-  },0);
-  if (!Number.isSafeInteger(mayor + 1)) throw new Error('No se pudo generar un código correlativo.');
-  return pref + (mayor + 1);
-}
-function altaMatScope(ctx) {
-  return S.token === ctx.token && S.per === ctx.per && S.cc === ctx.cc && S.data === ctx.data && puedeAlta();
-}
-function abrirAltaMat(panel, btn, ctx, anio) {
-  if (!altaMatScope(ctx) || (S.altaMatEnCurso || panel.dataset.revisar)) return;
-  var modo=btn.dataset.altaModo, id=btn.dataset.altaAo, padre=btn.dataset.altaPadre;
-  var ao=(ctx.data.aos || []).find(function (r) { return r.id_ao === id && r.aoi === ctx.x.codigo; });
-  var padreFila=ao && (ctx.data.tareas || []).find(function (t) { return t.id_ao === id && t.codigo === padre && !t.eliminar; });
-  if (modo !== 'secuencia' && !ao || modo === 'accion' && (!padreFila || !/^\d+$/.test(padre))) return;
-  var tit={secuencia:'Nueva secuencia, tarea y acción',tarea:'Nueva tarea y acción',accion:'Nueva acción'}[modo];
-  var um=(padreFila && padreFila.um) || (ao && (ao.pa_um || ao.unidad_medida)) || ctx.x.unidad_medida || '';
-  var campo=function (label,k,val) { return '<label>'+label+'<input class="inp" required maxlength="250" data-campo="'+k+'" value="'+esc(val || '')+'"></label>'; };
-  function ficha(tipo) {
-    return '<fieldset data-alta-ficha="'+tipo+'"><legend>'+tipo+'</legend><div class="mat-alta-grid">'+
-      campo('Nombre', 'nombre')+campo('Unidad de medida','um',um)+'</div><div class="mat-alta-opciones">'+
-      '<label><input type="checkbox" data-campo="repr"> Contribuye a la meta física del nivel superior</label>'+
-      '<label><input type="checkbox" data-campo="acum" checked> Meta acumulable</label></div>'+
-      ctx.years.map(function (yy) { return '<details'+(String(yy) === String(anio)?' open':'')+'><summary>Metas mensuales · '+esc(yy)+'</summary>'+
-        '<div class="mat-alta-meses" data-anio="'+esc(yy)+'">'+POIMat.meses.map(function (m) { return '<label>'+m+'<input class="inp" inputmode="decimal" placeholder="0" aria-label="'+tipo+' '+m+' '+esc(yy)+'"></label>'; }).join('')+'</div></details>'; }).join('')+'</fieldset>';
-  }
-  panel.hidden=false;
-  panel.innerHTML='<form autocomplete="off"><h3>'+tit+'</h3><p class="hint">'+esc(ctx.x.codigo+(ao?' · Secuencia '+ao.sec_func:'')+(padre?' · Tarea '+ao.sec_func+'.'+padre:''))+
-    '</p><p class="hint">Se agregan filas nuevas. No se editan las metas ya registradas. Un mes en blanco se guarda en cero.'+
-    (modo === 'secuencia'?' La secuencia se crea con código temporal y sin techo presupuestal.':'')+
-    (modo !== 'accion'?' Las altas se guardan paso a paso; si un paso falla, los anteriores no se revierten.':'')+'</p>'+
-    (modo==='secuencia'?'<fieldset data-alta-ficha="Secuencia"><legend>Secuencia</legend><div class="mat-alta-grid">'+campo('Nombre','nombre')+campo('Unidad de medida','um',um)+'</div></fieldset>':'')+
-    (modo!=='accion'?ficha('Tarea'):'')+ficha('Acción')+'<label>Sustento (opcional)<textarea class="inp" name="sustento" maxlength="1000"></textarea></label>'+
-    '<div class="acts"><button class="btn" type="submit">Registrar altas</button><button class="btn sec" type="button" data-alta-cancel>Cancelar</button>'+
-    '<button class="btn sec hidden" type="button" data-alta-refresh>Actualizar PA2</button></div><p class="msg" role="status"></p></form>';
-  var f=panel.querySelector('form'), msj=f.querySelector('[role="status"]'), cancelar=f.querySelector('[data-alta-cancel]'), refresh=f.querySelector('[data-alta-refresh]');
-  f.querySelector('input').focus(); panel.scrollIntoView({block:'nearest'});
-  cancelar.onclick=function () { panel.hidden=true; panel.replaceChildren(); btn.focus(); };
-  refresh.onclick=function () { cargar(); };
-  function leer(tipo) {
-    var bloque=f.querySelector('[data-alta-ficha="'+tipo+'"]');
-    if (!bloque) return null;
-    var c=function (k) { return bloque.querySelector('[data-campo="'+k+'"]'); };
-    var fila={nombre:c('nombre').value.trim(),um:c('um').value.trim()};
-    if (!fila.nombre || !fila.um) throw new Error(tipo+': completa el nombre y la unidad de medida.');
-    if (tipo === 'Secuencia') return fila;
-    fila.repr=c('repr').checked; fila.acum=c('acum').checked; fila.y={};
-    bloque.querySelectorAll('[data-anio]').forEach(function (g) {
-      fila.y[g.dataset.anio]=Array.from(g.querySelectorAll('input')).map(function (i) {
-        var v=i.value.trim()==='' ? 0 : POIMat.monto(i.value);
-        if(v===null){g.parentNode.open=true;i.focus();throw new Error(tipo+': usa valores no negativos con hasta dos decimales.');}
-        return v;
-      });
-    });
-    return fila;
-  }
-  f.onsubmit=async function (ev) {
-    ev.preventDefault();
-    if (!altaMatScope(ctx) || S.altaMatEnCurso || panel.dataset.revisar) return;
-    var sec, tarea, accion, sustento=f.elements.sustento.value.trim(), parentId=id, completados=[];
-    try {
-      sec=leer('Secuencia'); tarea=leer('Tarea'); accion=leer('Acción');
-      if (tarea && accion.repr && !pa2UmIgual(tarea.um,accion.um)) throw new Error('La acción contribuyente debe usar la misma unidad de medida que su tarea.');
-      var umPadre=sec ? sec.um : ao && (ao.pa_um || ao.unidad_medida);
-      if (tarea && tarea.repr && !pa2UmIgual(umPadre,tarea.um)) throw new Error('La tarea contribuyente debe usar la misma unidad de medida que su secuencia.');
-      if (!tarea && accion.repr && !pa2UmIgual(padreFila.um,accion.um)) throw new Error('La acción contribuyente debe usar la misma unidad de medida que su tarea.');
-    }
-    catch (err) { msj.textContent=err.message; msj.className='msg bad'; return; }
-    if(!confirm(tit+' en '+ctx.x.codigo+'?')) return;
-    S.altaMatEnCurso=true;
-    f.querySelectorAll('input, textarea, button').forEach(function (b) { b.disabled=true; });
-    panel.closest('details').querySelectorAll('.yrs-aoi button').forEach(function (b) {b.disabled=true;});
-    msj.className='msg'; msj.textContent='Registrando…';
-    async function llamar(a, params) {
-      if (!altaMatScope(ctx)) throw new Error('Cambió el ámbito de la sesión.');
-      var r=await api(a,params);
-      if (!r.ok) throw new Error(r.error || 'El servidor no confirmó el registro.');
-      return r;
-    }
-    async function altaFila(fila) {
-      return llamar('enviarAlta',{id_ao:parentId,tipo:'TAREA',numero:'',sustento:sustento,fila:fila});
-    }
-    try {
-      var d=await llamar('datos');
-      if (!d.registro || !['ENVIADO','VALIDADO'].includes(d.registro.estado) ||
-          (d.periodo && d.periodo.estado === 'CERRADO')) throw new Error('El registro ya no admite altas.');
-      if (sec) {
-        var prev=new Set((d.aos || []).map(function (a) {return a.id_ao;}));
-        await llamar('crearMeta',{aoi:ctx.x.codigo,nombre:sec.nombre,unidad_medida:sec.um});
-        completados.push('secuencia');
-        d=await llamar('datos');
-        var nuevas=(d.aos || []).filter(function (a) {
-          return a.aoi === ctx.x.codigo && !prev.has(a.id_ao) && /^N\d+$/i.test(String(a.sec_func)) &&
-            String(a.nombre_ao || a.finalidad || '').trim() === sec.nombre;
-        });
-        if (nuevas.length!==1) throw new Error('No se pudo identificar una única secuencia nueva para asociar sus filas.');
-        parentId=nuevas[0].id_ao;
-      } else if (!(d.aos || []).some(function (a) { return a.id_ao===id && a.aoi===ctx.x.codigo; })) throw new Error('La secuencia seleccionada ya no está disponible.');
-      if (tarea) {
-        tarea.codigo=codigoAltaMat(d,parentId,'');
-        await altaFila(tarea); completados.push('solicitud de tarea '+tarea.codigo);
-        padre=tarea.codigo;
-        d=await llamar('datos');
-      }
-      if (!(d.tareas || []).some(function (t) {return t.id_ao===parentId && t.codigo===padre && !t.eliminar;})) {
-        throw new Error('La tarea todavía no está vigente. No se registró la acción.');
-      }
-      accion.codigo=codigoAltaMat(d,parentId,padre);
-      var r=await altaFila(accion);
-      var publicado=await llamar('datos');
-      var visible=(publicado.tareas || []).some(function (t) {return t.id_ao===parentId && t.codigo===accion.codigo && !t.eliminar;});
-      msj.textContent=visible ? 'Alta registrada en el PA2. Actualiza la matriz para verla.' :
-        'Solicitud de acción recibida'+(r.numero?' ('+r.numero+')':'')+'. Todavía no figura en el PA2 vigente.';
-      msj.className='msg ok';
-    } catch (err) {
-      msj.textContent=(completados.length ? 'Pasos confirmados: '+completados.join(', ')+'. ' : '')+
-        (err.message || 'No se pudo verificar el resultado.')+' Actualiza la matriz antes de volver a intentar.';
-      msj.className='msg bad';
-    } finally {
-      S.altaMatEnCurso=false; panel.dataset.revisar='1'; refresh.disabled=false; refresh.classList.remove('hidden'); refresh.focus();
-    }
-  };
-}
-function pa2UmIgual(a,b) {
-  return !!POIMat.um(a) && POIMat.um(a)===POIMat.um(b);
-}
-
 function pintarSm2() {
   var box=$('tSm2'), anio=YS[0], ambito=String(S.cc || S.sesion.cc || ''), hoy=matHoy();
   var scope=String(S.sesion.usuario || S.sesion.cc || S.sesion.rol)+'|'+ambito+'|'+anio;
@@ -394,4 +269,136 @@ function pintarSm2() {
   $('sm2-fecha').onchange=function(){st.fecha=this.value;detalle();};
   [['sm2-desde','inicio'],['sm2-hasta','fin']].forEach(function(z){$(z[0]).onchange=function(){st[z[1]]=Number(this.value);detalle();};});
   detalle();
+}
+
+/* Alta masiva PA2: la UI propone el árbol, el servidor resuelve códigos y guarda toda la operación. */
+function abrirAltaLoteMat(panel, origen, ctx, anio) {
+  const vigente=()=>S.data===ctx.data && S.token===ctx.token && S.per===ctx.per && S.cc===ctx.cc && puedeAltaLote();
+  if(!vigente() || S.altaMatEnCurso || panel.dataset.revisar) return;
+  const remitido=['ENVIADO','VALIDADO'].includes(ctx.data.registro?.estado);
+  const tipos={secuencia:'Secuencia',tarea:'Tarea',accion:'Acción'};
+  const plurales={secuencia:'secuencias',tarea:'tareas',accion:'acciones'};
+  const el=origen.dataset, nivel=el.altaModo;
+  if(!Object.hasOwn(tipos,nivel)) return;
+  const raiz=(ctx.data.aos||[]).find(a=>a.id_ao===el.altaAo && a.aoi===ctx.x.codigo);
+  const padre=(ctx.data.tareas||[]).find(t=>t.id_ao===raiz?.id_ao && t.codigo===el.altaPadre && !t.eliminar);
+  if((nivel!=='secuencia'&&!raiz)||(nivel==='accion'&&!padre)) return;
+  panel.hidden=false;
+  panel.innerHTML='<h3>Agregar '+plurales[nivel]+'</h3><p class="hint">'+esc(ctx.x.codigo+
+    (raiz?' · Secuencia '+raiz.sec_func:'')+(padre?' · Tarea '+padre.codigo:''))+
+    '</p><p class="hint">Puedes agregar varias filas y sus niveles hijos. Las secuencias nuevas son temporales y no tienen asignación presupuestal. Los meses en blanco se registran en cero.'+(remitido?' UPO revisará el lote; no se modificará el PA2 vigente.':'')+'</p>'+
+    '<form><div class="mat-lote-lista"></div><div class="acts"><button type="button" class="btn sec" data-sumar>+ Agregar '+plurales[nivel]+
+    '</button><button class="btn" type="submit">'+(remitido?'Enviar a UPO':'Guardar lote')+'</button><button class="btn sec" type="button" data-cerrar>Cancelar</button>'+
+    '<button class="btn sec" type="button" data-recargar hidden>Actualizar PA2</button></div><p role="status" class="msg"></p></form>';
+  const f=panel.querySelector('form'), lista=f.firstElementChild, msg=f.querySelector('[role=status]'), recarga=f.querySelector('[data-recargar]');
+  function agrega(destino,tipo,um) {
+    if(panel.querySelectorAll('fieldset[data-nivel]').length>=60){msg.textContent='Agrega como máximo 60 filas por lote.';return;}
+    const hijo=tipo==='secuencia'?'tarea':tipo==='tarea'?'accion':null;
+    const item=document.createElement('fieldset'); item.dataset.nivel=tipo;
+    item.innerHTML='<legend>'+tipos[tipo]+'</legend><div class="mat-alta-grid">'+
+      '<label>Nombre<input class="inp" required maxlength="250" data-nombre></label>'+
+      '<label>Unidad de medida<input class="inp" required maxlength="60" data-um value="'+esc(um||'')+'"></label></div>'+
+      (tipo==='secuencia'?'':('<div class="mat-alta-opciones"><label><input type="checkbox" data-aporta> Contribuye al nivel superior</label>'+
+      '<label><input type="checkbox" data-acumula checked> Meta acumulable</label></div>'+
+      ctx.years.map(yy=>'<details'+(String(yy)===String(anio)?' open':'')+'><summary>Metas mensuales · '+esc(yy)+'</summary>'+
+      '<div class="mat-alta-meses" data-year="'+esc(yy)+'">'+POIMat.meses.map(m=>'<label>'+m+
+      '<input class="inp" inputmode="decimal" placeholder="0" aria-label="'+tipos[tipo]+' '+m+' '+esc(yy)+'"></label>').join('')+'</div></details>').join('')))+
+      '<div class="acts">'+(hijo?'<button type="button" class="btn sec sm" data-agrega-hijo>+ '+tipos[hijo]+'</button>':'')+
+      '<button type="button" class="btn sec sm" data-quitar>Quitar '+tipos[tipo].toLowerCase()+'</button></div>'+
+      '<div class="mat-lote-lista"></div>';
+    destino.append(item);
+    item.querySelector('[data-quitar]').onclick=()=>{item.remove();f.querySelector('[data-sumar]').focus();};
+    if(hijo) item.querySelector('[data-agrega-hijo]').onclick=()=>agrega(item.lastElementChild,hijo,item.querySelector('[data-um]').value);
+    item.querySelector('[data-nombre]').focus();
+  }
+  function datos(destino) {
+    return Array.from(destino.children).map(item=>{
+      const get=k=>item.querySelector('[data-'+k+']'), nombre=get('nombre').value.trim(), um=get('um').value.trim();
+      if(!nombre || !um) throw Error('Completa el nombre y la unidad de medida de cada fila.');
+      const res={nombre,um,hijos:datos(item.lastElementChild)};
+      if(item.dataset.nivel!=='secuencia'){
+        res.repr=get('aporta').checked; res.acum=get('acumula').checked;res.y={};
+        item.querySelectorAll(':scope > details [data-year]').forEach(g=>{
+          res.y[g.dataset.year]=Array.from(g.querySelectorAll('input')).map(i=>{
+            const v=i.value.trim()?POIMat.monto(i.value):0;
+            if(v===null){g.parentNode.open=true;i.focus();throw Error('Usa metas no negativas con hasta dos decimales.');}
+            return v;
+          });
+        });
+      }
+      return res;
+    });
+  }
+  const um=padre?.um || raiz?.pa_um || raiz?.unidad_medida || ctx.x.unidad_medida;
+  f.querySelector('[data-sumar]').onclick=()=>agrega(lista,nivel,um);
+  f.querySelector('[data-cerrar]').onclick=()=>{panel.hidden=true;panel.replaceChildren();origen.focus();};
+  recarga.onclick=()=>cargar();
+  f.onsubmit=async ev=>{
+    ev.preventDefault();
+    if(!vigente() || S.altaMatEnCurso || panel.dataset.revisar)return;
+    let filas;
+    try{filas=datos(lista);if(!filas.length)throw Error('Agrega al menos una fila.');}
+    catch(e){msg.className='msg bad';msg.textContent=e.message;return;}
+    if(!confirm((remitido?'¿Enviar a UPO las altas de ':'¿Guardar las nuevas filas del PA2 para ')+ctx.x.codigo+'?'))return;
+    S.altaMatEnCurso=true;
+    const controles=Array.from(f.querySelectorAll('input,button'));
+    controles.forEach(b=>b.disabled=true);msg.className='msg';msg.textContent='Guardando…';
+    try{
+      const r=await api('pa2AltaLote',{aoi:ctx.x.codigo,nivel,id_ao:el.altaAo,padre:el.altaPadre,destino:remitido?'REVISION':'EDICION',filas});
+      if(!r.ok)throw Error(r.error||'No se confirmó el resultado.');
+      msg.className='msg ok';msg.textContent=r.remitido?'Solicitud #'+r.id+' enviada a UPO con '+r.filas+' fila(s). El PA2 vigente no cambió.':r.filas+' fila(s) registradas. Actualiza el PA2 para verlas.';
+      panel.dataset.revisar='1';recarga.hidden=false;recarga.disabled=false;recarga.focus();
+    }catch(e){
+      msg.className='msg bad';msg.textContent=(e.message||'No se pudo verificar el resultado.')+' Actualiza el PA2 antes de volver a intentar.';
+      panel.dataset.revisar='1';recarga.hidden=false;recarga.disabled=false;recarga.focus();
+    }finally{S.altaMatEnCurso=false;}
+  };
+  agrega(lista,nivel,um);panel.scrollIntoView({block:'nearest'});
+}
+
+async function mostrarRevisionPa2(panel,ctx) {
+  if(panel.dataset.carga)return;
+  const misma=()=>S.token===ctx.token && S.per===ctx.per && S.cc===ctx.cc && S.data===ctx.data;
+  const revisor=S.sesion.rol==='SEC_UPO';
+  panel.hidden=false;panel.dataset.carga='1';panel.textContent='Consultando altas PA2…';
+  const niveles=['Secuencia','Tarea','Acción'];
+  const modo={secuencia:0,tarea:1,accion:2};
+  const etiqueta={PENDIENTE:'Pendiente UPO',CONFORME:'Conforme',OBSERVADO:'Observado'};
+  function nodos(filas,nivel) {
+    if(!filas?.length)return '';
+    return '<ul>'+filas.map(f=>'<li><strong>'+niveles[nivel]+': '+esc(f.nombre)+'</strong> · '+esc(f.um)+
+      (nivel===0?'':(' · Contribuye: '+(f.repr?'Sí':'No')+' · Acumulable: '+(f.acum?'Sí':'No')+
+      Object.entries(f.y||{}).map(([a,v])=>'<p>'+esc(a)+': '+v.map((x,i)=>POIMat.meses[i]+' '+esc(x)).join(' · ')+'</p>').join('')))+
+      nodos(f.hijos,nivel+1)+'</li>').join('')+'</ul>';
+  }
+  try{
+    const j=await api('pa2AltasRevision',{aoi:ctx.x.codigo});
+    if(!misma())return;
+    if(!j.ok)throw Error(j.error||'No se pudieron consultar los lotes.');
+    panel.innerHTML='<h3>'+(revisor?'Lotes para revisión UPO':'Mis solicitudes de alta')+'</h3>'+
+      '<p class="hint">La conformidad de UPO no incorpora por sí sola las filas al PA2 vigente.</p>'+
+      (!j.lotes.length?'<p>No hay solicitudes para esta actividad.</p>':'')+
+      j.lotes.map(l=>'<details class="mat-lote-revision"><summary>#'+esc(l.id)+' · '+esc(etiqueta[l.estado])+' · '+esc(l.actor)+'</summary>'+
+      '<p>Remitido: '+esc(new Date(l.fecha).toLocaleString('es-PE',{timeZone:'America/Lima'}))+
+      (l.id_ao?' · Secuencia: '+esc(ctx.data.aos?.find(a=>a.id_ao===l.id_ao)?.sec_func||l.id_ao):'')+
+      (l.padre?' · Tarea padre: '+esc(l.padre):'')+'</p>'+nodos(l.filas,modo[l.nivel])+
+      (l.revisor?'<p>Revisado por '+esc(l.revisor)+' · '+esc(new Date(l.fecha_revision).toLocaleString('es-PE',{timeZone:'America/Lima'}))+'</p>':'')+
+      (l.comentario?'<p>Comentario: '+esc(l.comentario)+'</p>':'')+
+      (revisor&&l.estado==='PENDIENTE'&&S.periodo?.estado==='ACTIVO'?'<form data-resolver-lote="'+esc(l.id)+'"><label>Comentario (obligatorio para observar)<textarea class="inp" maxlength="500" name="comentario"></textarea></label>'+
+      '<div class="acts"><button type="submit" class="btn" value="CONFORME">Dar conformidad</button><button type="submit" class="btn sec" value="OBSERVADO">Observar</button></div><p role="status" class="msg"></p></form>':'')+
+      '</details>').join('');
+    panel.querySelectorAll('[data-resolver-lote]').forEach(f=>f.onsubmit=async e=>{
+      e.preventDefault();if(!misma())return;
+      const estado=e.submitter?.value, comentario=f.elements.comentario.value.trim(), msg=f.querySelector('[role=status]');
+      if(!['CONFORME','OBSERVADO'].includes(estado))return;
+      if(estado==='OBSERVADO'&&!comentario){msg.textContent='Indica el motivo de la observación.';return;}
+      const bs=Array.from(f.querySelectorAll('button'));bs.forEach(b=>b.disabled=true);
+      try{
+        const r=await api('pa2ResolverLote',{aoi:ctx.x.codigo,id:f.dataset.resolverLote,estado,comentario});
+        if(!r.ok)throw Error(r.error||'No se confirmó la revisión.');
+        await mostrarRevisionPa2(panel,ctx);
+      }catch(err){msg.textContent=err.message;bs.forEach(b=>b.disabled=false);}
+    });
+  }catch(e){if(misma())panel.textContent=e.message;}
+  finally{delete panel.dataset.carga;}
 }
