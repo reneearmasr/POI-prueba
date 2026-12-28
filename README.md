@@ -188,7 +188,7 @@ El menú **Reporte Gerencial** abre un tablero independiente. Las descargas sigu
 
 ### Los montos solo cambian con nota de modificación
 - Circuito: el recurso, la tarea o el sec_func nuevo se crea en Programación con S/ 0; una nota de modificación le da crédito; después se solicita su certificación. Es el mismo cambio del POI real.
-- PA 3: montos bloqueados en los tres años; «Otro clasificador…» permite elegir fuente y clasificador que la meta aún no tiene. La nota ya no tiene «+ Recurso nuevo».
+- PA 3: montos de 2027 bloqueados; 2028 y 2029 se programan en pantalla dentro del techo APM (`Instalacion_abrir_2028_2029.sql`, **ya instalada**); «Otro clasificador…» permite elegir fuente y clasificador que la meta aún no tiene. La nota ya no tiene «+ Recurso nuevo».
 - Se repuso la función del botón «+ recurso» del PA 3 (`nuevoRec`), que se había perdido en el rediseño de la matriz PA 2.
 - `Instalacion_montos_solo_con_nota.sql` cambia `guardar_ao`, `enviar_nmp` y `alta_fila`, y crea `partida_nueva`. **Ya está instalada** en la base de pruebas (28/12/2026). La importación de formatos no cambia.
 
