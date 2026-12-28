@@ -119,10 +119,10 @@ function pintarMatrizPa2(slot,x,aos,y) {
   var mesActual=Number(matHoy().slice(0,4))===Number(y)?Number(matHoy().slice(5,7))-1:0;
   var vinculos=new Map();
   var clave=function(id,c){return id+'|'+String(c || '').split('.').map(POIMat.ruta).join('.');};
-  (S.data.plan || []).filter(function(v){return v.estado==='OK';}).forEach(function(v){
+  (S.data.vinculos_accion || []).forEach(function(v){
     var k=clave(v.id_ao,v.codigo), info=vinculos.get(k) || {pg:new Set(),pei:new Set()};
-    String(v.numero || '').split(',').map(function(k){return k.trim();}).filter(Boolean).forEach(function(k){info.pg.add(k);});
-    if(/^(sí|si|true|1|x)$/i.test(String(v.pei).trim())) info.pei.add([v.aei, v.aei_nombre].filter(Boolean).join(' · ') || 'Contribución registrada');
+    if(v.pg) info.pg.add('Vínculo registrado para esta acción');
+    if(v.pei) info.pei.add('Vínculo registrado para esta acción');
     vinculos.set(k,info);
   });
   function filas(n,l,p) {
@@ -130,6 +130,7 @@ function pintarMatrizPa2(slot,x,aos,y) {
     var tags=n.tipo==='Acción' && info ? (info.pg.size?badgeMat('Plan de Gestión','Intervenciones: '+Array.from(info.pg).join(', '),'pg'):'')+
       (info.pei.size?badgeMat('PEI','Contribuye a un indicador del PEI: '+Array.from(info.pei).join(', '),'pei'):'') : '';
     var acceso=l===0 && modelo.ficha?'<button class="mat-btn" type="button" data-mat-ficha>Ver ficha</button>':'';
+    if(window.POIContribucion && n.tipo==='Acción') acceso+=POIContribucion.boton(n);
     if(altas && n.tipo==='Secuencia') acceso+='<button class="mat-btn mat-alta-btn" type="button" data-alta-modo="tarea" data-alta-ao="'+esc(n.ao)+'" aria-controls="'+esc(idAlta)+'">+ Tarea y acción</button>';
     if(altas && n.tipo==='Tarea') acceso+='<button class="mat-btn mat-alta-btn" type="button" data-alta-modo="accion" data-alta-ao="'+esc(n.ao)+'" data-alta-padre="'+esc(n.codigo)+'" aria-controls="'+esc(idAlta)+'">+ Acción</button>';
     return '<tr data-mat-path="'+p+'" class="mat-n'+Math.min(l,3)+'"><th scope="row"><div class="mat-nivel" style="--nivel:'+Math.min(l,4)+'">'+

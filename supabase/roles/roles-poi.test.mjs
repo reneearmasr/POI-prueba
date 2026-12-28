@@ -24,7 +24,8 @@ await db.exec(`
   create function poi_prueba.datos(s jsonb, cc text, per int) returns jsonb language sql
     as $$ select jsonb_build_object('ok',true,'sesion',jsonb_build_object('rol',s->>'r','cc',cc),
     'aos',jsonb_build_array(jsonb_build_object('nombre',cc)),'periodo',jsonb_build_object('anio_ini',2027)) $$;
-  create function poi_prueba.datos_ext(jsonb,text,int) returns jsonb language sql as 'select $1';
+  create function poi_prueba.datos_ext(jsonb,text,int) returns jsonb language sql
+    as $$ select $1 || jsonb_build_object('plan',jsonb_build_array(jsonb_build_object('centro',$2))) $$;
   create function poi_prueba.altas_ext(jsonb,jsonb,text,int) returns jsonb language sql as 'select $1';
   create function poi_prueba.cert_ext(jsonb,jsonb,text,int) returns jsonb language sql as $$ select $1 || '{"cert_visto":["externa"]}'::jsonb $$;
   create function poi_prueba.versiones(int) returns jsonb language sql as $$ select '[]'::jsonb $$;
@@ -40,11 +41,13 @@ await db.exec(`
 await db.exec(readFileSync(new URL('./control.sql',import.meta.url),'utf8'));
 for(const name of ['falla','cfg','token','login','sesion','poi_api_prueba']) await db.exec(f(name));
 await db.exec(readFileSync(new URL('../../Instalacion_restablecer_claves.sql',import.meta.url),'utf8'));
+await db.exec(readFileSync(new URL('../../Instalacion_permisos_contribucion.sql',import.meta.url),'utf8'));
 const rpc = async p => (await db.query('select public.poi_api_prueba($1::jsonb) as j',[JSON.stringify(p)])).rows[0].j;
 const login = async usuario => rpc({accion:'login',usuario,clave:'nominal'});
 const {token: anterior} = await login('admin');
 test('Instalación inactiva conserva sesión OPP', (await rpc({accion:'datos',token:anterior})).sesion.rol==='OPP');
 await db.exec("insert into poi_prueba.rol_poi_centro values ('A'),('B'),('C'); select poi_prueba.roles_activar('admin');");
+test('El cliente legado no recibe el Plan ni puede gestionar usuarios', !('plan' in await rpc({accion:'datos',token:anterior})) && !(await rpc({accion:'usuarios',token:anterior})).ok);
 test('La activación exige un nuevo inicio de sesión', (await rpc({accion:'datos',token:anterior})).relogin===true);
 const {token: admin} = await login('admin');
 const asignar = (usuario,rol,centros=[],activo=true) => rpc({accion:'guardarRol',token:admin,usuario,rol,centros,activo});
@@ -56,6 +59,7 @@ test('No se aceptan centros ajenos al catálogo', (await asignar('unidad','UNIDA
 const {token:unidad} = await login('unidad');
 test('Unidad sólo recibe su centro y no certificaciones transversales', (await rpc({accion:'datos',token:unidad})).sesion.cc==='A' &&
   !('cert_visto' in (await rpc({accion:'datos',token:unidad}))));
+test('ADMIN y UNIDAD no reciben los datos del Plan', !('plan' in await rpc({accion:'datos',token:admin})) && !('plan' in await rpc({accion:'datos',token:unidad})));
 test('La unidad conserva sus altas', (await rpc({accion:'enviarAlta',token:unidad,cc:'A'})).centro==='A');
 test('No se habilita administración ni descarga institucional a la unidad', (await rpc({accion:'exportar',token:unidad})).ok===false &&
   (await rpc({accion:'usuarios',token:unidad})).ok===false);
@@ -69,6 +73,8 @@ for(const [u,r,centros,lee] of [['sector_u','SEC_UPO',['A','B'],'B'],['sector_p'
   const datos = await rpc({accion:'datos',token,cc:lee});
   test(r+' conserva lectura y no puede modificar fichas',datos.sesion.rol===r && datos.sesion.cc===lee &&
    !(await rpc({accion:'enviarAlta',token,cc:lee})).ok && !(await rpc({accion:'guardarRol',token,usuario:u,rol:'ADMIN',centros:[],activo:true})).ok);
+  const vePlan=['JEFE_OPP','JEFE_UPO'].includes(r);
+  test(r+' coincide con la política Plan', ('plan' in datos)===vePlan && datos.accesos_poi.plan_gestion===vePlan && (!vePlan || datos.plan[0].centro===lee));
   if (centros.length) assert.equal((await rpc({accion:'datos',token,cc:'C'})).ok,false);
 }
 const claveNueva='clave-ficticia-pruebas-locales';
