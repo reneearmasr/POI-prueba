@@ -16,6 +16,9 @@ begin
     return jsonb_build_object('ok', true);
   end if;
   s := poi_prueba.sesion(p ->> 'token');
+  if not v2 and accion in ('usuarios','guardarRol','restablecerClave') then
+    perform poi_prueba.falla('Gestión reservada a ADMIN nominal.');
+  end if;
   if accion in ('cambiarClave', 'nuevoPeriodo') then return jsonb_build_object('ok', false, 'error', 'No disponible en la copia de prueba.'); end if;
   if v2 then
     if s->>'iat_poi' is null or exists (
@@ -27,7 +30,7 @@ begin
     ) then raise exception using errcode='PT401', message='La sesión cambió. Vuelve a ingresar.'; end if;
     perfil := poi_prueba.roles_perfil(s->>'u');
     rol_poi := perfil->>'rol_poi';
-    if accion not in ('sm1Datos','sm1Guardar','sm1Descargar') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
+    if accion not in ('sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
       perform poi_prueba.falla('Tu rol no permite esta operación.');
     end if;
     cc := poi_prueba.roles_centro(perfil, p->>'cc');
@@ -49,6 +52,10 @@ begin
     if not v2 then perform poi_prueba.falla('Seguimiento físico no habilitado en la base.'); end if;
     return poi_prueba.sm1_api(s,rol_poi,cc,per,p);
   end if;
+  if accion in ('contribucionDatos','contribucionGuardar') then
+    if not v2 then perform poi_prueba.falla('Contribuciones requieren una cuenta nominal con rol activo.'); end if;
+    return poi_prueba.contribucion_api(s,rol_poi,cc,per,p);
+  end if;
   perform set_config('poi_prueba.usuario', coalesce(s ->> 'u', ''), true), set_config('poi_prueba.accion', accion, true);
   if accion in ('guardarAO', 'guardarAOI', 'enviarNMP', 'enviarCert', 'enviarAlta') and coalesce(cc, '') = '' then perform poi_prueba.falla('Selecciona un centro de costo.'); end if;
   if accion = 'guardarAO' and s ->> 'r' <> 'OPP' then
@@ -65,9 +72,21 @@ begin
       if v2 then
         if rol_poi<>'ADMIN' then r := r - 'cert_visto'; end if;
         r := r || jsonb_build_object('sesion',(r->'sesion') || jsonb_build_object('rol',rol_poi),
-            'centros',perfil->'centros_poi','roles_v2',true,'sm1_disponible',true,'restablecer_disponible',rol_poi='ADMIN');
+            'centros',perfil->'centros_poi','roles_v2',true,'sm1_disponible',true,'contribucion_disponible',true,'restablecer_disponible',rol_poi='ADMIN');
       end if;
-      return r || jsonb_build_object('leido', now());
+      -- Solo etiquetas de vínculo en la matriz PA2, sin los datos del Plan.
+      if v2 then
+        r := r || jsonb_build_object('vinculos_accion',coalesce((
+          select jsonb_agg(jsonb_build_object('id_ao',v->>'id_ao','codigo',v->>'codigo','pg',true,
+            'pei',lower(coalesce(v->>'pei','')) in ('sí','si','true','1','x')))
+          from jsonb_array_elements(coalesce(r->'plan','[]'::jsonb)) v
+          where v->>'estado'='OK' and coalesce(v->>'id_ao','')<>'' and coalesce(v->>'codigo','')<>''
+        ),'[]'::jsonb));
+      end if;
+      -- El permiso del módulo incluye el acceso a su conjunto de datos y su descarga.
+      if not v2 or coalesce(rol_poi,'') not in ('JEFE_OPP','JEFE_UPO') then r := r - 'plan'; end if;
+      return r || jsonb_build_object('leido', now(), 'accesos_poi',
+        jsonb_build_object('plan_gestion',v2 and coalesce(rol_poi,'') in ('JEFE_OPP','JEFE_UPO')));
     when 'guardarAO'        then return poi_prueba.guardar_ao(s, cc, p);
     when 'guardarAOI'       then return poi_prueba.guardar_aoi(s, cc, p);
     when 'crearMeta'        then return poi_prueba.crear_meta(s, cc, p);
