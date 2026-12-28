@@ -16,12 +16,15 @@ begin
     return jsonb_build_object('ok', true);
   end if;
   s := poi_prueba.sesion(p ->> 'token');
-  if accion in ('cambiarClave', 'restablecerClave', 'nuevoPeriodo') then return jsonb_build_object('ok', false, 'error', 'No disponible en la copia de prueba.'); end if;
+  if accion in ('cambiarClave', 'nuevoPeriodo') then return jsonb_build_object('ok', false, 'error', 'No disponible en la copia de prueba.'); end if;
   if v2 then
     if s->>'iat_poi' is null or exists (
       select 1 from poi_prueba.rol_poi_usuario a
        where a.usuario=s->>'u' and extract(epoch from a.revision) > (s->>'iat_poi')::numeric
-    ) then raise exception using errcode='PT401', message='Los permisos cambiaron. Vuelve a ingresar.'; end if;
+    ) or exists (
+      select 1 from poi_prueba.rol_poi_auditoria a where a.usuario=s->>'u'
+        and a.nuevo->>'evento'='restablecer_clave' and extract(epoch from a.fecha) >= (s->>'iat_poi')::numeric
+    ) then raise exception using errcode='PT401', message='La sesión cambió. Vuelve a ingresar.'; end if;
     perfil := poi_prueba.roles_perfil(s->>'u');
     rol_poi := perfil->>'rol_poi';
     if accion not in ('sm1Datos','sm1Guardar','sm1Descargar') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
@@ -62,7 +65,7 @@ begin
       if v2 then
         if rol_poi<>'ADMIN' then r := r - 'cert_visto'; end if;
         r := r || jsonb_build_object('sesion',(r->'sesion') || jsonb_build_object('rol',rol_poi),
-            'centros',perfil->'centros_poi','roles_v2',true,'sm1_disponible',true);
+            'centros',perfil->'centros_poi','roles_v2',true,'sm1_disponible',true,'restablecer_disponible',rol_poi='ADMIN');
       end if;
       return r || jsonb_build_object('leido', now());
     when 'guardarAO'        then return poi_prueba.guardar_ao(s, cc, p);
@@ -77,9 +80,8 @@ begin
       if coalesce((r ->> 'ok')::boolean, false) then perform poi_prueba.hist_evento(s ->> 'u', accion, null, null, 'Cambió su contraseña'); end if;
       return r;
     when 'restablecerClave' then
-      r := poi_prueba.restablecer_clave(s, p);
-      if coalesce((r ->> 'ok')::boolean, false) then perform poi_prueba.hist_evento(s ->> 'u', accion, null, null, 'Restableció la contraseña del usuario ' || poi_prueba.t(p ->> 'usuario', 60)); end if;
-      return r;
+      if not v2 or rol_poi is distinct from 'ADMIN' then perform poi_prueba.falla('Solo ADMIN puede restablecer contraseñas.'); end if;
+      return poi_prueba.restablecer_clave(s,p);
     when 'exportar'         then return poi_prueba.exportar(s, per);
     when 'usuarios'         then return poi_prueba.usuarios(s);
     when 'progDetalle'      then return poi_prueba.prog_detalle(s, per);
