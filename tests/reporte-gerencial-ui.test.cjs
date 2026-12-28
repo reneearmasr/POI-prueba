@@ -46,7 +46,7 @@ const vm=require('node:vm');
   assert.match($('#rgPoi').textContent,/Simulado/);
   assert.equal($('#rgPoi img'),null);
   assert.match($('#rgPoi').textContent,/<img src=x/);
-  assert.match($('#tRep').textContent,/Anexo B-4/);
+  assert.match($('#tRep').textContent,/Base completa del POI|Plan de gestión/);
   assert.equal($('#tRep #rgPoi'),null);
   assert.equal($('#tGer').classList.contains('hidden'),false);
   assert.equal(d.querySelectorAll('#rgPoi svg').length,2);
