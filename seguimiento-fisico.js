@@ -69,8 +69,7 @@ function pintarSeguimientoFisico(){
   const trees=arboles(S.data,anio,reglaNueva||!conectado), fichas=new Map((SM1.datos?.fichas||[]).map(f=>[f.aoi,f]));
   const estado=a=>fichas.get(a.id)?.estado||'SIN_REGISTRO';
   const estadoTxt=a=>SM1.datos?(estados[estado(a)]||'Estado no reconocido'):'Sin datos de seguimiento';
-  const badge=(codigo,texto)=>'<span class="sm1-estado sm1-e-'+(Object.hasOwn(estados,codigo)?codigo:'SIN_REGISTRO')+'">'+esc(texto)+'</span>';
-  const estadoFicha=a=>badge(estado(a),estadoTxt(a));
+  const estadoFicha=a=>esc(estadoTxt(a));
   const ejec=(a,f,i,validado)=>ejecutar(a,((validado?f?.validado:f?.reportado)||{})[i+1]||{});
   const tree=trees.find(a=>a.id===SM1.ficha);
   const aviso=SM1.cargando?'Consultando ejecución…':SM1.error||(!conectado?'Solo consulta de la programación PA2. La API de seguimiento físico aún no está habilitada en esta base.':SM1.datos&&!SM1.datos.abierto?'Corte sin ventana de registro habilitada: solo consulta.':SM1.datos&&!reglaNueva?'El cálculo por contribución en el registro requiere actualizar la base de pruebas.':'');
@@ -80,7 +79,7 @@ function pintarSeguimientoFisico(){
     const total=trees.length, cnt=Object.fromEntries(Object.keys(estados).map(e=>[e,trees.filter(a=>estado(a)===e).length]));
     const mostrar=trees.filter(a=>(!SM1.datos||!SM1.estado||estado(a)===SM1.estado)&&(a.id+' '+a.nombre).toLowerCase().includes(SM1.busca.toLowerCase()));
     root.innerHTML='<div class="sm1-card"><h2>Bandeja de actividades · Seguimiento físico</h2><div class="sm1-filtros"><label>Mes<select id="sm1Mes">'+meses.map((m,i)=>'<option value="'+i+'" '+(i===mes?'selected':'')+'>'+m+' '+esc(anio)+'</option>').join('')+'</select></label><label>Centro de costo<strong>'+esc(S.cc)+'</strong></label><label>Estado<select id="sm1Estado" '+(!SM1.datos?'disabled':'')+'><option value="">Todos</option>'+Object.entries(estados).map(([e,t])=>'<option value="'+e+'" '+(SM1.estado===e?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Actividad o código<input id="sm1Buscar" value="'+esc(SM1.busca)+'"></label><button id="sm1Limpiar" type="button">Limpiar filtros</button></div>'+avisoHtml+'</div>'+
-      '<div class="sm1-kpis"><div><strong>Cobertura</strong><b>'+(SM1.datos&&total?pct(Math.round(cnt.VALIDADO*10000/total)/100):'—')+'</b>'+(SM1.datos?cnt.VALIDADO+' de '+total+' fichas esperadas':total+' fichas de programación')+'</div>'+Object.entries(estados).map(([e,t])=>'<button type="button" data-sm1-estado="'+e+'" '+(!SM1.datos?'disabled':'')+'>'+badge(e,t)+'<b>'+(SM1.datos?cnt[e]:'—')+'</b></button>').join('')+'</div>'+
+      '<div class="sm1-kpis"><div><strong>Cobertura</strong><b>'+(SM1.datos&&total?pct(Math.round(cnt.VALIDADO*10000/total)/100):'—')+'</b>'+(SM1.datos?cnt.VALIDADO+' de '+total+' fichas esperadas':total+' fichas de programación')+'</div>'+Object.entries(estados).map(([e,t])=>'<button type="button" data-sm1-estado="'+e+'" '+(!SM1.datos?'disabled':'')+'><strong>'+esc(t)+'</strong><b>'+(SM1.datos?cnt[e]:'—')+'</b></button>').join('')+'</div>'+
       '<div class="sm1-card"><p>Cobertura: fichas validadas entre las esperadas del mes, incluidas las de meta cero.</p><div class="sm1-tabla"><table><thead><tr><th>Actividad o inversión</th><th>Ficha</th><th>Meta</th><th>Avance físico</th><th>Estado</th><th>Unidad</th><th>UM</th><th>Reportado</th><th>Validado</th></tr></thead><tbody>'+mostrar.map(a=>{
         const f=fichas.get(a.id), r=ejec(a,f,mes,false),v=ejec(a,f,mes,true);
         return '<tr><td><strong>'+esc(a.nombre)+'</strong><br>'+esc(a.id)+'</td><td><button type="button" data-sm1-abrir="'+esc(a.id)+'">Abrir</button></td><td>'+fmt(a.valores[mes],'—')+'</td><td>'+pct(avance(v.ejecutado,a.valores[mes]))+'</td><td>'+estadoFicha(a)+'</td><td>'+esc(a.unidad||S.cc)+'</td><td>'+esc(a.um)+'</td><td>'+fmt(r.ejecutado)+'</td><td>'+fmt(v.ejecutado)+'</td></tr>';
@@ -137,7 +136,10 @@ function pintarSeguimientoFisico(){
       const key=ev.evento==='guardar'&&ev.estado==='EN_CORRECCION'?'corregir':ev.evento==='remitir'&&ev.estado==='SUBSANADO'?'reenviar':ev.evento;
       const [accion,etapa]=Object.hasOwn(eventos,key)?eventos[key]:['Actualizó la ficha',''];
       const fecha=new Date(ev.fecha||NaN), cuando=Number.isFinite(fecha.getTime())?'<time datetime="'+esc(fecha.toISOString())+'">'+esc(reloj.format(fecha))+'</time>':'';
-      return '<li><div><strong>'+accion+'</strong> '+badge(ev.estado,Object.hasOwn(estados,ev.estado)?estados[ev.estado]:'Estado no reconocido')+'</div><small>'+esc([etapa,ev.actor].filter(Boolean).join(' · '))+(cuando?' · '+cuando:'')+'</small></li>';
+      const estadoEv=Object.hasOwn(estados,ev.estado)?estados[ev.estado]:'Estado no reconocido';
+      const motivo=ev.evento==='observar'&&typeof ev.motivo==='string'&&ev.motivo.trim()
+        ? '<p class="sm1-motivo"><strong>Motivo:</strong> '+esc(ev.motivo)+'</p>' : '';
+      return '<li><div><strong>'+accion+'</strong> · '+esc(estadoEv)+'</div><small>'+esc([etapa,ev.actor].filter(Boolean).join(' · '))+(cuando?' · '+cuando:'')+'</small>'+motivo+'</li>';
     }).join('')+'</ol>';
   }
   const historico=(l,s)=>'<tr><th>'+l+'</th>'+s.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>';

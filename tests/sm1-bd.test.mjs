@@ -90,7 +90,8 @@ assert.deepEqual(hist.historial.map(x=>[x.evento,x.estado,x.actor]),[
  ['remitir','SUBSANADO','uno'],['validar','VALIDADO','sector']]);
 for(const ev of hist.historial){
  assert.ok(Number.isFinite(Date.parse(ev.fecha)));
- assert.deepEqual(Object.keys(ev).sort(),['actor','estado','evento','fecha']);
+ assert.deepEqual(Object.keys(ev).sort(),ev.evento==='observar'?['actor','estado','evento','fecha','motivo']:['actor','estado','evento','fecha']);
+ if(ev.evento==='observar')assert.equal(ev.motivo,'Corregir sustento');
 }
 assert.deepEqual((await datos(s,{historialFicha:'ACT-A'})).historial,hist.historial);
 assert.equal((await datos(b,{cc:'B',historialFicha:'ACT-A'})).ok,false);

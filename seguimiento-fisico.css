@@ -23,15 +23,8 @@
 #poiFisico .sm1-aviso{background:#edf5ff;padding:10px;border-radius:8px}
 #poiFisico #sm1SustentoPanel label{margin-bottom:10px}
 #poiFisico h3.sm1-seccion{margin:0;color:#fff;font-size:1rem;font-weight:650}
-#poiFisico .sm1-estado{display:inline-block;padding:.22em .65em;border:1px solid currentColor;border-radius:999px;font-weight:650;background:#eef2f6;color:#364659;white-space:nowrap}
-#poiFisico .sm1-e-BORRADOR{background:#eaf2ff;color:#264988}
-#poiFisico .sm1-e-REMITIDO{background:#fff2c9;color:#664700}
-#poiFisico .sm1-e-OBSERVADO{background:#ffeaec;color:#8b2637}
-#poiFisico .sm1-e-EN_CORRECCION{background:#ffeedf;color:#844018}
-#poiFisico .sm1-e-SUBSANADO{background:#f2eafe;color:#5b3385}
-#poiFisico .sm1-e-VALIDADO{background:#e3f5e9;color:#215d36}
 #poiFisico .sm1-meta-aviso{font-weight:650;text-decoration:underline dotted}
 #poiFisico .sm1-eventos{margin:0;padding-left:1.7em}
 #poiFisico .sm1-eventos li{padding:.55em .3em;border-bottom:1px solid var(--sm1-edge);overflow-wrap:anywhere}
 #poiFisico .sm1-eventos li:last-child{border-bottom:0}
-#poiFisico .sm1-kpis .sm1-estado{white-space:normal;overflow-wrap:anywhere}
+#poiFisico .sm1-motivo{margin:.4em 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
