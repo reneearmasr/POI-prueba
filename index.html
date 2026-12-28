@@ -526,7 +526,8 @@ table.pnl tbody tr:not([class]):hover td{background:var(--acc2)}
 table.pm-t{font-size:12.5px}
 </style>
 <link rel="stylesheet" href="inicio-poi.css?v=2">
-<link rel="stylesheet" href="poimat.css?v=3">
+<link rel="stylesheet" href="poimat.css?v=4">
+<link rel="stylesheet" href="seguimiento-fisico.css?v=1">
 </head>
 <body><div style="background:#B42318;color:#fff;text-align:center;font:600 13px sans-serif;padding:6px">COPIA DE PRUEBA · lo que hagas aquí no cambia el POI real</div>
 <section id="login">
@@ -630,7 +631,7 @@ table.pm-t{font-size:12.5px}
     <div id="tSeg" class="hidden"><div class="panel"><h2>Ejecución del POI</h2><p class="empty">Todavía no hay ejecución del SIAF. Se mostrará con el primer corte de 2027.</p></div></div>
     <div id="tSm2" class="hidden"></div>
     <div id="tRep" class="hidden"></div>
-    <div id="tSgm" class="hidden"><div class="panel"><h2>Seguimiento del POI</h2><p class="sub">Formatos de seguimiento de la ejecución física y financiera de las actividades operativas e inversiones.</p><p class="empty">Apartado en preparación: la UP enviará los formatos de seguimiento a fines de enero de 2027.</p></div></div>
+    <div id="tSgm" class="hidden"><section id="poiFisico"></section></div>
   </main>
 </section>
 <div class="dlg hidden" id="dlgClave">
@@ -670,7 +671,8 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="inicio-poi.js?v=3"></script>
-<script src="poimat.js?v=3"></script>
+<script src="poimat.js?v=4"></script>
+<script src="seguimiento-fisico.js?v=1"></script>
 <script>
 var CFG = window.POI_CONFIG || {};
 var API = String(CFG.url || '').replace(/\/+$/, '') + '/rest/v1/rpc/poi_api_prueba';
@@ -698,7 +700,7 @@ function esAdminPoi() { return !!(S.token && S.sesion && ['OPP', 'ADMIN'].includ
 function esUnidadPoi() { return !!(S.sesion && ['AREA','UNIDAD'].includes(S.sesion.rol)); }
 function puedeElegirPoi() { return esAdminPoi() || !!(S.data && S.data.roles_v2 && (S.data.centros || []).length > 1); }
 function perfilConsultaPoi() { return !!(S.data && S.data.roles_v2 && !esAdminPoi() && !esUnidadPoi()); }
-var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo']);
+var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo','sm1Datos','sm1Descargar']);
 var POI_ADMIN_API = new Set(['usuarios','guardarRol','restablecerClave','exportar','cargarAPM','cargarCMN',
   'nuevoPeriodo','cerrarVersion','resolverNMP','resolverAlta']);
 function api(accion, extra) {
@@ -706,7 +708,7 @@ function api(accion, extra) {
   var deny = function (msg) { return Promise.resolve({ok:false,error:msg}); };
   if (!esLogin && (!token || (!usr && accion !== 'datos'))) return deny('Inicia sesión para continuar.');
   if (POI_ADMIN_API.has(accion) && !esAdminPoi()) return deny('Opción reservada al administrador.');
-  if (perfilConsultaPoi() && !POI_LECTURA_API.has(accion)) return deny('Tu perfil es de solo consulta.');
+  if (perfilConsultaPoi() && !POI_LECTURA_API.has(accion) && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
   var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
   if (esLogin || !usr) { b.cc = ''; b.periodo = ''; }
   else if (S.data && S.data.roles_v2) {
@@ -1694,6 +1696,7 @@ document.querySelectorAll('nav button[data-t]').forEach(function (b) {
     TABS.forEach(function (t) { $(t[1]).classList.toggle('hidden', b.dataset.t !== t[0]); });
     if (b.dataset.t === 'inicio' && S.data) pintarInicioPoi();
     if (b.dataset.t === 'sm2' && S.data) pintarSm2();
+    if (b.dataset.t === 'sgm' && S.data) pintarSeguimientoFisico();
     if (b.dataset.t === 'cmn') pintarCmn();
     if (b.dataset.t === 'pei') pintarPei();
     if (b.dataset.t === 'plan') pintarPlan();
@@ -1742,6 +1745,7 @@ function cargar() {
     pintarInicioPoi(); pintarProg(); pintarNmp(); pintarBandeja(); pintarCert(); pintarAltas(); soloLectura();
     if (!$('tHist').classList.contains('hidden')) cargarHist(false);
     if (!$('tSm2').classList.contains('hidden')) pintarSm2();
+    if (!$('tSgm').classList.contains('hidden')) pintarSeguimientoFisico();
     if (!$('tCmn').classList.contains('hidden')) pintarCmn();
     if (!$('tPei').classList.contains('hidden')) pintarPei();
     if (!$('tPlan').classList.contains('hidden')) pintarPlan();

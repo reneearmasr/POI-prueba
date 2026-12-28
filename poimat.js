@@ -80,19 +80,24 @@ var POIMat = (function () {
     var base=calcular(raiz); var m=new Map(lista(base).map(function(n){return [n.key,n];}));
     return calcular(raiz,m,{key:key,valores:v});
   }
-  function validar(n,val,modalidad,fecha,anio,inicio,fin) {
-    var hoy=/^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha || '');
-    if(!hoy || !Number.isFinite(Date.parse(fecha+'T00:00:00Z')) || Number(hoy[1])!==Number(anio) || +hoy[2]<1 || +hoy[2]>12 || +hoy[3]<inicio || +hoy[3]>fin || new Date(fecha+'T00:00:00Z').toISOString().slice(0,10)!==fecha) return 'Fecha fuera de la ventana de simulación o del año de programación.';
-    if(!n || n.automatico || !completo(n.valores) || n.acum==null) return 'La fila no tiene meta directa completa y regla de acumulación verificable.';
-    if(val.some(function(v){return v===null;})) return 'Ingresa valores no negativos, con máximo dos decimales.';
-    if(val.some(function(v,i){return i < +hoy[2]-1 && cent(v)!==cent(n.valores[i]);})) return 'Los meses anteriores no pueden cambiar.';
-    if(val.every(function(v,i){return cent(v)===cent(n.valores[i]);})) return 'No hay cambios respecto de la meta vigente.';
-    if(modalidad==='traslado' && (cent(anual(val,n.acum))!==cent(n.anual) ||
-      !val.some(function(v,i){return cent(v)>cent(n.valores[i]);}) || !val.some(function(v,i){return cent(v)<cent(n.valores[i]);}) ||
-      cent(anual(val,true))!==cent(anual(n.valores,true)))) return 'Un traslado requiere disminución y aumento en distintos meses y debe conservar la cantidad trasladada y la meta anual.';
+  function mesEditable(fecha,anio,inicio,fin,cerrado) {
+    var f=/^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha || '');
+    var d=f && new Date(fecha+'T00:00:00Z');
+    if(cerrado || !f || !Number.isFinite(d.getTime()) || d.toISOString().slice(0,10)!==fecha ||
+       Number(f[1])!==Number(anio) || !Number.isInteger(inicio) || !Number.isInteger(fin) ||
+       inicio<1 || fin>31 || inicio>fin || +f[3]<inicio || +f[3]>fin) return -1;
+    return +f[2]-1;
+  }
+  function validar(n,val,fecha,anio,inicio,fin,cerrado) {
+    var mes=mesEditable(fecha,anio,inicio,fin,cerrado);
+    if(mes<0) return 'Fecha fuera de la ventana de simulación, año incorrecto o periodo cerrado.';
+    if(!n || n.automatico || !Array.isArray(n.valores) || n.valores.length!==12 || !completo(n.valores) || n.acum==null) return 'La fila no tiene meta directa completa y regla de acumulación verificable.';
+    if(!Array.isArray(val) || val.length!==12 || val.some(function(v){return typeof v!=='number' || monto(v)===null;})) return 'Ingresa valores no negativos, con máximo dos decimales.';
+    if(val.some(function(v,i){return i!==mes && v!==n.valores[i];})) return 'Solo se puede modificar la meta del mes en que se abrió la ventana.';
+    if(cent(val[mes])===cent(n.valores[mes])) return 'No hay cambios respecto de la meta vigente.';
     return '';
   }
-  return {meses:meses,arbol:arbol,calcular:calcular,lista:lista,proponer:proponer,validar:validar,monto:monto,anual:anual,completo:completo,ruta:ruta,um:um};
+  return {meses:meses,arbol:arbol,calcular:calcular,lista:lista,proponer:proponer,validar:validar,mesEditable:mesEditable,monto:monto,anual:anual,completo:completo,ruta:ruta,um:um};
 })();
 
 function pintarPa2Agrupada(box,x,aos) {
@@ -327,7 +332,7 @@ function pintarSm2() {
     var elegibles=rows.filter(function(n){return !n.automatico && n.anual!==null && !n.huerfano && n.um && /^Registro directo$|^Directo · Sin hijos/.test(n.metodo);});
     det.innerHTML='<div class="sm2-campos sm2-campos-2"><div><label for="sm2-nivel">Nivel con meta directa</label><select class="inp" id="sm2-nivel"><option value="">Selecciona el nivel…</option>'+
       elegibles.map(function(n){return '<option value="'+esc(n.key)+'">'+esc(n.tipo+' '+n.id+' · '+(n.nombre || 'Sin denominación'))+'</option>';}).join('')+
-      '</select></div><div><label for="sm2-modalidad">Modalidad</label><select class="inp" id="sm2-modalidad"><option value="ajuste">Ajustar metas (puede variar el anual)</option><option value="traslado">Adelantar o postergar (conserva el anual)</option></select></div></div>'+
+      '</select></div><div><p class="hint">Ajuste de meta mensual. El total anual se recalcula según la regla de acumulación.</p></div></div>'+
       (elegibles.length?'':'<p class="hint">No hay filas con unidad, meta y acumulación completas que permitan simular.</p>')+'<div id="sm2-edicion"></div>';
     var nv=$('sm2-nivel');
     if(elegibles.some(function(n){return n.key===st.key;}))nv.value=st.key;
@@ -335,30 +340,31 @@ function pintarSm2() {
     function editar(){
       var out=$('sm2-edicion'), n=elegibles.find(function(n){return n.key===nv.value;}); st.key=nv.value;
       if(!n){out.replaceChildren();return;}
-      var f=/^(\d{4})-(\d{2})-(\d{2})$/.exec(st.fecha || '');
-      var abierta=f && +f[1]===+anio && st.inicio>=1 && st.fin<=31 && st.inicio<=st.fin && +f[3]>=st.inicio && +f[3]<=st.fin && S.periodo?.estado!=='CERRADO';
-      var encabezado=POIMat.meses.map(function(m){return '<th scope="col">'+m+'</th>';}).join('');
-      out.innerHTML='<p class="hint">'+(abierta?'Ventana simulada abierta. Meses anteriores bloqueados.':'Solo consulta: elige una fecha dentro de la ventana del año y un periodo abierto.')+'</p>'+
+      var cerrado=S.periodo?.estado==='CERRADO', permitido=!(typeof perfilConsultaPoi==='function' && perfilConsultaPoi());
+      var mes=POIMat.mesEditable(st.fecha,anio,st.inicio,st.fin,cerrado || !permitido), abierta=mes>=0;
+      var encabezado=POIMat.meses.map(function(m,i){return '<th scope="col"'+(i===mes?' class="mat-mes"':'')+'>'+m+'</th>';}).join('');
+      out.innerHTML='<p class="hint">'+(abierta?'Ventana simulada abierta. Solo es editable '+POIMat.meses[mes]+'. Los demás meses están bloqueados.':'Solo consulta: elige una fecha dentro de la ventana del año y un periodo abierto.')+'</p>'+
         '<div class="mat-desborde"><table class="mat-tabla sm2-val"><thead><tr><th scope="col">Meta de '+esc(n.id)+'</th>'+encabezado+'<th scope="col">Anual</th></tr></thead><tbody>'+
         '<tr><th scope="row">Vigente</th>'+n.valores.map(function(v){return '<td class="mat-num">'+numeroMat(v)+'</td>';}).join('')+'<td class="mat-num">'+numeroMat(n.anual)+'</td></tr>'+
-        '<tr><th scope="row">Propuesta</th>'+n.valores.map(function(v,i){var bloqueado=!abierta || i < +f[2]-1;
+        '<tr><th scope="row">Propuesta</th>'+n.valores.map(function(v,i){var bloqueado=i!==mes;
+          if(bloqueado) return '<td class="mat-num sm2-fijo" title="Mes bloqueado">'+numeroMat(v)+'</td>';
           return '<td><input class="inp sm2-mes" aria-label="Meta propuesta de '+POIMat.meses[i]+'" inputmode="decimal" value="'+esc(v)+'"'+(bloqueado?' readonly':'')+'></td>';}).join('')+'<td class="mat-num" id="sm2-anual">'+numeroMat(n.anual)+'</td></tr>'+
         '<tr><th scope="row">Variación</th>'+n.valores.map(function(){return '<td class="mat-num sm2-dif">0</td>';}).join('')+'<td class="mat-num" id="sm2-da">0</td></tr></tbody></table></div>'+
         '<label for="sm2-sustento">Sustento de la propuesta</label><textarea class="inp" id="sm2-sustento" maxlength="2500" placeholder="Explica qué cambia y por qué."'+(abierta?'':' readonly')+'></textarea>'+
         '<div class="acts"><button class="btn" type="button" id="sm2-preview" '+(abierta?'':'disabled')+'>Ver impacto</button> <button class="btn sec" type="button" id="sm2-exportar" disabled>Descargar simulación</button></div>'+
         '<p id="sm2-mensaje" role="status"></p><div id="sm2-impacto"></div>';
       var ins=Array.from(out.querySelectorAll('.sm2-mes')), ds=Array.from(out.querySelectorAll('.sm2-dif'));
-      var reporte=null, boton=$('sm2-exportar'), sust=$('sm2-sustento'), modo=$('sm2-modalidad');
-      function valores(){return ins.map(function(i){return POIMat.monto(i.value);});}
+      var reporte=null, boton=$('sm2-exportar'), sust=$('sm2-sustento');
+      function valores(){return n.valores.map(function(v,i){return i===mes && ins[0] ? POIMat.monto(ins[0].value) : v;});}
       function refrescar(){
         var v=valores(), anual=POIMat.anual(v,n.acum);
         $('sm2-anual').textContent=numeroMat(anual); $('sm2-da').textContent=numeroMat(anual===null?null:r2(anual-n.anual));
         v.forEach(function(q,i){ds[i].textContent=numeroMat(q===null?null:r2(q-n.valores[i]));});
         reporte=null; boton.disabled=true; $('sm2-impacto').replaceChildren(); $('sm2-mensaje').textContent='';
       }
-      ins.forEach(function(i){i.oninput=refrescar;}); sust.oninput=refrescar; modo.onchange=refrescar;
+      ins.forEach(function(i){i.oninput=refrescar;}); sust.oninput=refrescar;
       $('sm2-preview').onclick=function(){
-        var v=valores(), err=POIMat.validar(n,v,modo.value,st.fecha,anio,st.inicio,st.fin);
+        var v=valores(), err=POIMat.validar(n,v,st.fecha,anio,st.inicio,st.fin,cerrado || !permitido);
         if(!abierta || err || !sust.value.trim()){$('sm2-mensaje').textContent=err || 'Escribe el sustento antes de continuar.';return;}
         var despues=POIMat.lista(POIMat.proponer(raiz,n.key,v)), cambios=[];
         rows.forEach(function(q,i){var z=despues[i]; if(q.valores.some(function(m,j){return m!==z.valores[j];})) cambios.push({nivel:q.tipo,codigo:q.id,nombre:q.nombre,um:q.um,antes:q.valores,propuesta:z.valores,totalAntes:q.anual,totalPropuesta:z.anual});});
@@ -372,7 +378,7 @@ function pintarSm2() {
           '<p class="sm2-aviso">'+(costo?'Costo medio PA3 de la secuencia (referencial): S/ '+fmtS(costo.antes)+' → S/ '+fmtS(costo.propuesta)+'. '+(costo.propuesta>costo.antes*1.2?'Alerta: incremento superior al 20 %. ':''):
             finAntes>0 && a1===0?'Alerta: la secuencia conserva presupuesto PA3 con meta física anual cero. ':
             'No hay base financiera validada para estimar el costo unitario de este nivel. ')+'La programación financiera no cambia. Presupuesto debe revisar cualquier impacto.</p>';
-        reporte={tipo:'SIMULACION_SM2_NO_REMITIDA',anio:anio,actividad:st.act,centroCosto:ambito,fechaSimulada:st.fecha,modalidad:modo.value,sustento:sust.value.trim(),cambios:cambios,financiero:{pa3:finAntes,costoMedio:costo,modificaPresupuesto:false}};
+        reporte={tipo:'SIMULACION_SM2_NO_REMITIDA',anio:anio,actividad:st.act,centroCosto:ambito,fechaSimulada:st.fecha,mesReprogramado:mes+1,modalidad:'ajuste',sustento:sust.value.trim(),cambios:cambios,financiero:{pa3:finAntes,costoMedio:costo,modificaPresupuesto:false}};
         boton.disabled=false;
       };
       boton.onclick=function(){
