@@ -51,11 +51,104 @@ var POIGerencial = (() => {
       cab.map(t=>'<th scope="col">'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+filas.join('')+'</tbody></table></div>';
   }
   function panel(id,nombre,periodo,tarjetas,extras){
-    return '<section class="rg-bloque" aria-labelledby="'+id+'"><div class="rg-titulo"><h3 id="'+id+'">'+esc(nombre)+'</h3><span>'+esc(periodo)+'</span></div>'+
+    return '<section class="rg-bloque" aria-labelledby="'+id+'"><div class="rg-titulo"><h3 tabindex="-1" id="'+id+'">'+esc(nombre)+'</h3><span>'+esc(periodo)+'</span></div>'+
       '<div class="rg-kpis">'+tarjetas.join('')+'</div>'+extras+'</section>';
   }
+  const colores=['#095fa4','#9a4c12','#18765e'];
+  const compac=new Intl.NumberFormat('es-PE',{notation:'compact',maximumFractionDigits:1});
+  function semaforo(tasa){
+    return tasa===null?{c:'gris',t:'Sin base suficiente'}:tasa>=100?{c:'verde',t:'En meta'}:
+      tasa>=80?{c:'ambar',t:'En riesgo'}:{c:'rojo',t:'Rezagado'};
+  }
+  function chip(tasa){
+    const s=semaforo(tasa);
+    return '<span class="rg-chip rg-'+s.c+'">'+s.t+'</span>';
+  }
+  function grafico(titulo,detalle,total,filas,lineas,tipo,mesMax){
+    const lista=Array.from({length:Math.max(1,mesMax)},(_,i)=>{
+      const f=filas.find(x=>x.m===i+1);
+      return {m:i+1,parcial:!!f?.parcial,v:lineas.map(l=>f?numero(l.valor(f)):null)};
+    });
+    const datos=lista.flatMap(r=>r.v).filter(x=>x!==null);
+    const leyenda='<div class="rg-leyenda">'+lineas.map((l,i)=>'<span><b aria-hidden="true" style="background:'+colores[i]+'"></b>'+esc(l.nom)+'</span>').join('')+'</div>';
+    const fmt=tipo==='moneda'?moneda:porcentaje;
+    let visual='<p class="rg-nota">No hay valores para graficar en el ámbito y corte seleccionados.</p>';
+    if(datos.length){
+      const lo=tipo==='moneda'?Math.min(0,...datos):0, hi=tipo==='moneda'?Math.max(1,...datos):100;
+      const left=75,right=710,top=25,bot=205, paso=(right-left)/Math.max(1,lista.length-1);
+      const x=i=>lista.length>1?left+i*paso:(left+right)/2;
+      const y=v=>bot-(bot-top)*(v-lo)/(hi-lo);
+      const marca=v=>tipo==='moneda'?esc(compac.format(v)):esc(Math.round(v)+' %');
+      const grid=Array.from({length:5},(_,i)=>lo+(hi-lo)*i/4).map(v=>'<line x1="'+left+'" x2="'+right+'" y1="'+y(v)+'" y2="'+y(v)+'" class="rg-grid"/>'+
+        '<text x="'+(left-9)+'" y="'+(y(v)+4)+'" text-anchor="end">'+marca(v)+'</text>').join('');
+      const labels=lista.map((r,i)=>'<text x="'+x(i)+'" y="229" text-anchor="middle">'+meses[i].slice(0,3)+(r.parcial?'*':'')+'</text>').join('');
+      const paths=lineas.map((l,k)=>{
+        let path='', anterior=false, markers='';
+        lista.forEach((r,i)=>{
+          const v=r.v[k];
+          if(v===null){anterior=false;return;}
+          path+=(anterior?' L':' M')+x(i)+' '+y(v);anterior=true;
+          markers+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4.5" fill="'+colores[k]+'"><title>'+esc(meses[i]+' · '+l.nom+': '+fmt(v)+(r.parcial?' · corte parcial':''))+'</title></circle>';
+        });
+        return '<path d="'+path+'" stroke="'+colores[k]+'" fill="none" stroke-width="3"/>'+markers;
+      }).join('');
+      visual='<div class="rg-graf-wrap" tabindex="0" role="region" aria-label="'+esc(titulo)+'"><svg viewBox="0 0 730 244" role="img" aria-label="'+esc(titulo+'. Consulta la tabla de datos para ver los valores.')+'">'+grid+labels+paths+'</svg></div>';
+    }
+    const accesible=tabla(['Mes',...lineas.map(l=>l.nom),total],lista.map((r,i)=>{
+      const dato=filas.find(f=>f.m===r.m);
+      const base=!dato?'Sin datos':tipo==='moneda'?cantidad(dato.comparadas||0,'partida comparable','partidas comparables'):
+        dato.evaluadas+' de '+dato.esperadas+' fichas evaluadas';
+      return '<tr><th scope="row">'+meses[i]+(r.parcial?' · parcial':'')+'</th>'+r.v.map(v=>'<td>'+esc(fmt(v))+'</td>').join('')+'<td>'+esc(base)+'</td></tr>';
+    }),titulo+' · Datos');
+    return '<section class="rg-grafico"><h4>'+titulo+'</h4><p class="rg-nota">'+esc(detalle)+'</p>'+leyenda+visual+
+      '<details class="rg-detalle"><summary>Ver datos de la evolución</summary>'+accesible+'</details></section>';
+  }
+  function evolucion(d){
+    const fis=d.evolucion?.fisica, fin=d.evolucion?.financiera;
+    if(!fis||!fin)return {fin:'',fis:'',aviso:'Las series mensuales requieren la actualización del dashboard en Supabase de pruebas.'};
+    return {fin:grafico('Evolución financiera mensual','Montos mensuales en soles según el extracto disponible. PA3 y devengado comparable comparten las partidas del mes; el extracto no conserva un PIM histórico. * Corte parcial.',
+      'Base de comparación',fin,[{nom:'Devengado SIAF',valor:r=>r.devengado},{nom:'Devengado comparable',valor:r=>r.dev_par},{nom:'Programado PA3 comparable',valor:r=>r.prg_par}],'moneda',d.mes),
+      fis:grafico('Evolución del cumplimiento físico','Avance validado: porcentaje de actividades que alcanzan su meta del mes. La cobertura muestra qué tan representativa es esa lectura. Histórico recalculado con PA2 vigente.',
+        'Base de cumplimiento',fis,[{nom:'Cumplimiento de metas',valor:r=>razon(r.cumplen,r.evaluadas)},{nom:'Cobertura validada',valor:r=>razon(r.validadas,r.esperadas)}],'pct',d.mes)};
+  }
+  function tablaUnidades(d){
+    const rows=(d.financiera.unidades||[]).filter(x=>x.cc).map(r=>{
+      const cumplimiento=razon(r.dev_par,r.prg_par);
+      return {...r,pimPct:razon(r.dev,r.pim),cumplimiento,senal:r.comparadas>0&&r.partidas===r.comparadas && r.solo_pa3===0?cumplimiento:null};
+    });
+    if(!rows.length)return '';
+    function vista(orden,solo,todo=false){
+      const l=rows.filter(r=>!solo||['rojo','ambar'].includes(semaforo(r.senal).c)).sort((a,b)=>
+        (orden==='alto'?(b.pimPct??-Infinity)-(a.pimPct??-Infinity):orden==='plan'?(a.senal??Infinity)-(b.senal??Infinity):(a.pimPct??Infinity)-(b.pimPct??Infinity))
+        || a.cc.localeCompare(b.cc));
+      if(!l.length)return '<p class="rg-nota">Ninguna unidad cumple este filtro.</p>';
+      return tabla(['Unidad orgánica','PIM devengado','Devengado / PIM','Logro vs PA3','Semáforo vs PA3','Partidas comparables'],(todo?l:l.slice(0,10)).map(r=>
+        '<tr><th scope="row">'+esc(r.cc)+'</th><td class="rg-barras"><strong>'+esc(porcentaje(r.pimPct))+'</strong>'+
+        (r.pimPct===null?'':'<div aria-hidden="true"><b style="width:'+Math.max(0,Math.min(100,r.pimPct))+'%"></b></div>')+
+        '</td><td>'+esc(moneda(r.dev)+' de '+moneda(r.pim))+'</td><td>'+esc(porcentaje(r.cumplimiento))+'</td><td>'+chip(r.senal)+'</td><td>'+r.comparadas+' de '+r.partidas+(r.solo_pa3?' · '+r.solo_pa3+' solo PA3':'')+'</td></tr>'),'Comparativo por unidad orgánica')+(l.length>10?'<button type="button" class="btn sec sm rg-mas" data-rg-mas aria-expanded="'+todo+'">'+(todo?'Mostrar solo 10':'Mostrar '+l.length+' unidades')+'</button>':'');
+    }
+    return {html:'<section class="rg-grafico" id="rgComparativo" aria-labelledby="rgCompTit"><h4 id="rgCompTit" tabindex="-1">Comparativo de ejecución financiera por unidad orgánica</h4>'+
+      '<p class="rg-nota">La barra muestra uso del PIM. La alerta se basa en devengado frente al PA3 y queda gris si el corte es parcial, falta una base positiva o quedan partidas SIAF o PA3 sin correspondencia en la unidad.</p>'+
+      '<div class="rg-orden"><label>Ordenar<select data-rg-orden class="inp"><option value="bajo">Menor % del PIM</option><option value="alto">Mayor % del PIM</option><option value="plan">Menor logro vs PA3</option></select></label>'+
+      '<label><input type="checkbox" data-rg-alertas> Solo unidades en riesgo o rezago</label></div><div data-rg-ranking>'+vista('bajo',false)+'</div></section>',vista};
+  }
+  function alertas(d,p,q){
+    const cob=razon(p.validas,p.total), fis=cob!==null&&cob>=80?razon(p.cumple,p.medibles):null;
+    const fin=q.comparadas>0&&q.comparadas===q.partidas && d.financiera.soloPA3===0?razon(q.devPar,q.prgPar):null;
+    const alertas=[];
+    if(d.financiera.simulado)alertas.push('El extracto SIAF es simulado: úsalo para pruebas, no para decisiones institucionales.');
+    if(d.financiera.estado!=='disponible')alertas.push('No hay un extracto SIAF del mes seleccionado para los indicadores de corte.');
+    else if(!d.financiera.finMes)alertas.push('Corte financiero parcial: la brecha de fin de mes queda sin evaluar.');
+    else if(q.comparadas<q.partidas||d.financiera.soloPA3)alertas.push('Revisar partidas sin correspondencia completa entre SIAF y PA3 antes de interpretar la brecha.');
+    if(cob!==null&&cob<80)alertas.push('Cobertura física menor a 80 %. Completar o validar las fichas pendientes antes de calificar el desempeño.');
+    if(p.sinMeta)alertas.push(cantidad(p.sinMeta,'actividad sin meta informada','actividades sin meta informada')+'. Revisar PA2.');
+    if(p.rezagos.some(r=>r.persistente))alertas.push(cantidad(p.rezagos.filter(r=>r.persistente).length,'actividad con rezago persistente','actividades con rezago persistente')+'. Revisar las medidas del SM4.');
+    return '<section class="rg-bloque rg-alertas-panel"><h3>Semáforo y alertas del corte</h3><div class="rg-sem"><span>Ejecución vs PA3 '+chip(fin)+'</span><span>Cumplimiento físico '+chip(fis)+'</span></div>'+
+      '<p class="rg-nota">Umbrales de referencia para pruebas: verde ≥100 %, ámbar 80–&lt;100 %, rojo &lt;80 %. En físico se exige al menos 80 % de cobertura para calificar. Gris indica que la base no permite emitir juicio.</p>'+
+      (alertas.length?'<ul>'+alertas.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul>':'<p class="rg-nota">No se detectaron alertas con las reglas de este tablero.</p>')+'</section>';
+  }
   function render(d){
-    const f=d.financiera, p=fisica(d.fisica,d.mes), q=financiera(f);
+    const f=d.financiera, p=fisica(d.fisica,d.mes), q=financiera(f), ev=evolucion(d);
     const mes=meses[d.mes-1]+' '+d.periodo, inst=d.ambito===null;
     const problema=f.estado==='otro_mes'?'No hay extracto para el mes seleccionado. Último corte: '+fecha(f.fecha)+'.':
       f.estado!=='disponible'?'No hay un corte del SIAF del mismo año.':'No hay partidas del SIAF para el ámbito.';
@@ -74,7 +167,7 @@ var POIGerencial = (() => {
         q.pendiente<0?'Compromiso menor al devengado. Revisar el extracto.':'Compromiso acumulado menos devengado.'),
       tarjeta(titulos.financiero[3],inst?porcentaje(q.concentracion):'—',!inst?'Se evalúa en el consolidado institucional.':
         q.tres.length?q.tres.map(r=>r.cc).join(', ')+' · '+moneda(q.tres.reduce((s,r)=>s-r.brecha,0))+' de brecha negativa':(!finV?problema:'Sin rezagos financieros comparables.'))
-    ],'<p class="rg-nota">'+esc(obsFin)+'</p>'+(q.rank.length?'<details class="rg-detalle"><summary>Ver unidades con brecha financiera</summary>'+
+    ],'<p class="rg-nota">'+esc(obsFin)+'</p>'+ev.fin+(tablaUnidades(d)?.html||'')+(q.rank.length?'<details class="rg-detalle"><summary>Ver unidades con brecha financiera</summary>'+
       tabla(['Unidad','Devengado comparable','Programado comparable','Brecha','Partidas comparadas'],
         q.rank.map(r=>'<tr><th scope="row">'+esc(r.cc)+'</th>'+[moneda(r.dev_par),moneda(r.prg_par),'−'+moneda(-r.brecha),r.comparadas+' de '+r.partidas].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>'),'Brecha financiera por unidad')+'</details>':''));
     const fisHtml=panel('rgFis','Ejecución física','Meta mensual · '+mes,[
@@ -83,7 +176,7 @@ var POIGerencial = (() => {
       tarjeta(titulos.fisico[2],porcentaje(razon(p.validas,p.total)),p.total?p.validas+' de '+p.total+' fichas esperadas, incluidas las de meta cero.':'Sin fichas esperadas en este ámbito.'),
       tarjeta(titulos.fisico[3],p.previoComparable?String(p.rezagos.filter(r=>r.persistente).length):'—',
         d.mes===1?'Enero no tiene un mes previo en este POI.':p.previoComparable?cantidad(p.previoComparable,'actividad comparable','actividades comparables')+' en ambos meses.':'Sin dos meses comparables con avance validado.')
-    ],'<p class="rg-nota">'+esc('Pendientes: '+p.sinRegistro+' sin registro · '+p.borrador+' en borrador · '+p.revisar+' por revisar · '+p.subsanar+' por subsanar'+(p.otros?' · '+p.otros+' en otro estado':'')+'. Metas: '+p.metaCero+' en cero · '+p.sinMeta+' no informadas'+(p.validadoSinAvance?' · '+cantidad(p.validadoSinAvance,'ficha validada sin avance calculable','fichas validadas sin avance calculable'):'')+'.')+'</p>'+
+    ],'<p class="rg-nota">'+esc('Pendientes: '+p.sinRegistro+' sin registro · '+p.borrador+' en borrador · '+p.revisar+' por revisar · '+p.subsanar+' por subsanar'+(p.otros?' · '+p.otros+' en otro estado':'')+'. Metas: '+p.metaCero+' en cero · '+p.sinMeta+' no informadas'+(p.validadoSinAvance?' · '+cantidad(p.validadoSinAvance,'ficha validada sin avance calculable','fichas validadas sin avance calculable'):'')+'.')+'</p>'+ev.fis+
       (p.rezagos.length?'<details class="rg-detalle"><summary>Ver actividades rezagadas y sustento SM4</summary>'+
       tabla(['Actividad operativa','Unidad','Meta del mes','Validado','Avance','Análisis y medidas SM4'],
         p.rezagos.map(r=>'<tr><th scope="row"><small>'+esc(r.aoi)+'</small>'+esc(r.nombre||r.aoi)+(r.persistente?'<small class="rg-alerta">Rezago persistente</small>':'')+'</th>'+
@@ -99,11 +192,14 @@ var POIGerencial = (() => {
           cruce.map(r=>'<tr><th scope="row">'+esc(r.cc)+'</th><td>−'+esc(moneda(-r.brecha))+'</td><td>'+físicos.get(r.cc)+'</td></tr>'),'Unidades con ambos rezagos')+'</section>';
     }
     const arch=d.poi?.versionArchivada;
-    return '<dl class="rg-meta"><div><dt>Mes de corte</dt><dd>'+esc(mes)+'</dd></div><div><dt>Extracto SIAF</dt><dd>'+esc(fecha(f.fecha))+
+    return '<div class="rg-at-jump" aria-label="Secciones del tablero"><button type="button" class="btn sec sm" data-rg-jump="rgFin">Ejecución financiera</button>'+
+      '<button type="button" class="btn sec sm" data-rg-jump="rgFis">Ejecución física</button>'+
+      ((f.unidades||[]).some(r=>r.cc)?'<button type="button" class="btn sec sm" data-rg-jump="rgCompTit">Comparativo por unidad</button>':'')+'</div>'+
+      '<dl class="rg-meta"><div><dt>Mes de corte</dt><dd>'+esc(mes)+'</dd></div><div><dt>Extracto SIAF</dt><dd>'+esc(fecha(f.fecha))+
       (f.simulado?' <span class="rg-aviso">Simulado</span>':'')+'</dd><dd class="rg-subfecha">Carga: '+esc(hora(f.cargado))+'</dd></div>'+
       '<div><dt>Programación consultada</dt><dd>'+esc((d.poi?.nombre||'POI '+d.periodo)+(d.poi?.estado?' · '+d.poi.estado:''))+'</dd><dd class="rg-subfecha">Último cambio de ficha AO: '+esc(hora(d.poi?.ultimaAO))+'</dd></div></dl>'+
       (arch?'<p class="rg-nota">Última versión archivada: '+esc(arch.nombre)+(arch.etapa?' · '+esc(arch.etapa):'')+' ('+esc(hora(arch.fecha))+'). No se usa como base histórica de este reporte.</p>':'')+
-      cruceHtml+finHtml+fisHtml+'<p class="rg-fuentes">'+esc(notas.join(' '))+'</p>';
+      (ev.aviso?'<p class="rg-nota">'+esc(ev.aviso)+'</p>':'')+alertas(d,p,q)+cruceHtml+finHtml+fisHtml+'<p class="rg-fuentes">'+esc(notas.join(' '))+'</p>';
   }
   let estado, actualiza=0;
   function pintar(root){
@@ -122,6 +218,20 @@ var POIGerencial = (() => {
     const btn=root.querySelector('[data-rg-actualiza]');
     select.value=st.mes;
     if(ambito)ambito.value=st.global?'I':'U';
+    function presentar(d) {
+      cont.innerHTML=render(d);
+      const tabla=tablaUnidades(d), orden=cont.querySelector('[data-rg-orden]'), filtro=cont.querySelector('[data-rg-alertas]');
+      cont.querySelectorAll('[data-rg-jump]').forEach(b=>b.onclick=()=>{
+        const h=document.getElementById(b.dataset.rgJump);if(h){h.focus({preventScroll:true});h.scrollIntoView({block:'start'});}
+      });
+      if(tabla&&orden&&filtro){
+        let todo=false;
+        const ranking=cont.querySelector('[data-rg-ranking]');
+        const pintarRanking=()=>{ranking.innerHTML=tabla.vista(orden.value,filtro.checked,todo);};
+        orden.onchange=filtro.onchange=()=>{todo=false;pintarRanking();};
+        ranking.onclick=e=>{if(e.target.closest('[data-rg-mas]')){todo=!todo;pintarRanking();ranking.querySelector('[data-rg-mas]')?.focus();}};
+      }
+    }
     async function carga(){
       if(!esGlobal&&!S.cc){cont.textContent='Selecciona un centro de costo autorizado.';return;}
       const turno=++actualiza;
@@ -131,7 +241,7 @@ var POIGerencial = (() => {
         const d=await api('reporteGerencial',{periodo:anio,mes:st.mes,institucional:st.global});
         if(!root.isConnected||turno!==actualiza||estado!==st||S.token!==token)return;
         if(!d?.ok)throw Error(d?.error||'No se obtuvo el reporte.');
-        st.datos=d;cont.innerHTML=render(d);
+        st.datos=d;presentar(d);
       }catch(e){
         if(root.isConnected&&turno===actualiza&&estado===st){
           st.datos=null;
@@ -143,7 +253,7 @@ var POIGerencial = (() => {
     select.onchange=()=>{st.mes=select.value;st.datos=null;carga();};
     if(ambito)ambito.onchange=()=>{st.global=ambito.value==='I';st.datos=null;carga();};
     btn.onclick=carga;
-    if(st.datos)cont.innerHTML=render(st.datos);else carga();
+    if(st.datos)presentar(st.datos);else carga();
   }
-  return {fisica,financiera,render,pintar};
+  return {fisica,financiera,render,pintar,semaforo};
 })();
