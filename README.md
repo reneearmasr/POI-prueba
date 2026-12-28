@@ -146,3 +146,19 @@ roles → Crear usuario**.
 
 Pruebas locales: `node tests/alta-usuarios-ui.test.cjs` y
 `node supabase/roles/alta-usuarios.test.mjs`.
+
+### Metas de Seguimiento Físico (SM1)
+
+Después de la instalación de Seguimiento Físico, ejecuta
+[`Instalacion_metas_contribucion_sm1.sql`](Instalacion_metas_contribucion_sm1.sql)
+en la base de pruebas. No vuelve a instalar SM1 ni modifica sus datos. La API
+anuncia el cambio con `metas_contribucion: true` en `sm1Datos`.
+
+Las acciones con **Contribuye = Sí** suman a su tarea; las tareas con **Sí**,
+a su secuencia y a la actividad. Una secuencia no aporta su meta directa a la
+actividad. Se suman únicamente unidades de medida compatibles, y una meta
+mensual faltante no vale cero. Si no hay hijos que aporten, se mantiene el
+registro directo; si las unidades son incompatibles se muestra el aviso
+«Revisar UM». Las metas PA2, reprogramaciones e historial almacenado no se
+reescriben. El avance calculado usa la misma jerarquía; reabre los borradores
+para consultar sus cálculos antes de remitirlos.
