@@ -3,7 +3,7 @@ create or replace function poi_prueba.reporte_gerencial(per int, centro text, in
 returns jsonb language plpgsql stable set search_path to pg_catalog as $ger$
 declare
   v_mes int; corte poi_prueba.siaf_corte; fecha date; mes_siaf int;
-  fis jsonb; fin jsonb; version_arch jsonb; metadata jsonb;
+  fis jsonb; fin jsonb; fis_serie jsonb; fin_serie jsonb; version_arch jsonb; metadata jsonb;
 begin
   if per is null or not exists(select 1 from poi_prueba.periodo p where p.anio_ini=per) then
     perform poi_prueba.falla('Selecciona un periodo del POI disponible.');
@@ -56,12 +56,61 @@ begin
       case when prev.estado='VALIDADO' then poi_prueba.sm1_ejecutado(n.js,n.d,prev.validado,'aoi:'||n.ficha) end avance_anterior
     from directo n left join poi_prueba.sm1_ficha f on f.periodo=per and f.cc=n.cc and f.aoi=n.ficha and f.mes=v_mes
     left join poi_prueba.sm1_ficha prev on prev.periodo=per and prev.cc=n.cc and prev.aoi=n.ficha and prev.mes=v_mes-1
+  ), mes_fisico as (
+    select i.m, count(n.ficha) esperadas, count(*) filter(where f.estado='VALIDADO') validadas,
+      count(*) filter(where f.estado='VALIDADO' and q.meta>0 and q.avance is not null) evaluadas,
+      count(*) filter(where f.estado='VALIDADO' and q.meta>0 and q.avance>=q.meta) cumplen
+    from generate_series(1,v_mes) i(m) left join directo n on true
+    left join poi_prueba.sm1_ficha f on f.periodo=per and f.cc=n.cc and f.aoi=n.ficha and f.mes=i.m
+    left join lateral (
+      select poi_prueba.sm1_meta_mes(n.js,n.d,'aoi:'||n.ficha,i.m-1) meta,
+             poi_prueba.sm1_ejecutado(n.js,n.d,f.validado,'aoi:'||n.ficha) avance
+      where f.estado='VALIDADO'
+    ) q on true
+    group by i.m
   )
   select coalesce(jsonb_agg(jsonb_build_object('cc',r.cc,'aoi',r.ficha,'nombre',r.nombre,'um',r.um,'estado',r.estado,
     'meta',r.meta,'avance',r.avance,'metaAnterior',r.meta_anterior,'avanceAnterior',r.avance_anterior,
     'sustento',case when r.avance<r.meta and r.meta>0 then r.sustento end,
     'medidas',case when r.avance<r.meta and r.meta>0 then r.medidas end) order by r.cc,r.ficha),'[]')
-  into fis from fila r;
+  ,(select jsonb_agg(to_jsonb(a) order by a.m) from mes_fisico a)
+  into fis,fis_serie from fila r;
+
+  -- La serie usa solo el desglose mensual del extracto, no aplica el PIM actual a meses anteriores.
+  if mes_siaf is not null then
+    with mapa as materialized (
+      select ltrim(a.sec_func_2027,'0') sf,
+        case when count(distinct nullif(a.centro_costo,''))=1 and bool_and(coalesce(a.centro_costo,'')<>'')
+          then min(a.centro_costo) end cc
+      from poi_prueba.ao a where a.periodo=per and a.sec_func_2027 ~ '^[0-9]+$' group by 1
+    ), siaf as materialized (
+      select s.sec_func,s.rubro,s.clasificador,s.dev,m.cc
+      from poi_prueba.siaf s left join mapa m on m.sf=s.sec_func
+      where s.anio=per and (institucional or m.cc=centro)
+    ), pai as materialized (
+      select s.sec_func,s.rubro,s.clasificador,r.m_a1
+      from siaf s join poi_prueba.ao a on a.periodo=per and a.centro_costo=s.cc and ltrim(a.sec_func_2027,'0')=s.sec_func
+      join poi_prueba.pm3_recurso r on r.id_ao=a.id_ao and r.periodo=per and r.centro_costo=s.cc and r.estado='ACTIVA' and r.clasificador=s.clasificador
+      and s.rubro=case when coalesce(r.rubro,'')='' then 0 when r.rubro ~ '^[0-9]{1,6}$' then r.rubro::int end
+    ), mes_fin as (
+      select i.m,d.total devengado,d.partidas,
+        case when i.m<mes_siaf or fecha=(date_trunc('month',fecha::timestamp)+interval '1 month - 1 day')::date then e.dev_par end dev_par,
+        case when i.m<mes_siaf or fecha=(date_trunc('month',fecha::timestamp)+interval '1 month - 1 day')::date then e.prg_par end prg_par,
+        case when i.m<mes_siaf or fecha=(date_trunc('month',fecha::timestamp)+interval '1 month - 1 day')::date then e.comparadas else 0 end comparadas,
+        (i.m=mes_siaf and fecha<>(date_trunc('month',fecha::timestamp)+interval '1 month - 1 day')::date) parcial
+      from generate_series(1,least(v_mes,mes_siaf)) i(m)
+      cross join lateral (
+        select case when count(*)=count(s.dev[i.m]) then sum(s.dev[i.m]) end total,count(*) partidas from siaf s
+      ) d
+      cross join lateral (
+        select sum(s.dev[i.m]) dev_par,sum(p.prg) prg_par,count(*) comparadas
+        from (
+          select a.sec_func,a.rubro,a.clasificador,sum(a.m_a1[i.m]) prg from pai a
+          group by a.sec_func,a.rubro,a.clasificador having count(*)=count(a.m_a1[i.m])
+        ) p join siaf s using(sec_func,rubro,clasificador) where s.dev[i.m] is not null
+      ) e
+    ) select coalesce(jsonb_agg(to_jsonb(y) order by y.m),'[]') into fin_serie from mes_fin y;
+  end if;
 
   if mes_siaf is null then
     fin:=jsonb_build_object('estado','sin_corte','unidades','[]'::jsonb);
@@ -75,7 +124,7 @@ begin
       from poi_prueba.ao a where a.periodo=per and a.sec_func_2027 ~ '^[0-9]+$'
       group by 1
     ), program as (
-      select ltrim(a.sec_func_2027,'0') sf,
+      select ltrim(a.sec_func_2027,'0') sf,m.cc,
         case when coalesce(r.rubro,'')='' then 0 when r.rubro ~ '^[0-9]{1,6}$' then r.rubro::int end rb,
         r.clasificador cl,
         case when count(*)=count(z.valor) and bool_and(r.centro_costo is not distinct from a.centro_costo)
@@ -87,7 +136,7 @@ begin
         from generate_series(1,v_mes) i
       ) z
       where r.periodo=per and r.estado='ACTIVA' and (institucional or a.centro_costo=centro)
-      group by 1,2,3
+      group by 1,2,3,4
     ), serie as (
       select m.cc,s.pim,s.comp,z.dev,p.prg,
         fecha=(date_trunc('month',fecha::timestamp)+interval '1 month - 1 day')::date
@@ -98,24 +147,27 @@ begin
         select case when count(*)=count(s.dev[i]) then sum(s.dev[i]) end dev from generate_series(1,v_mes) i
       ) z
       where s.anio=per and (institucional or m.cc=centro)
+    ), solo as (
+      select p.cc,count(*) cantidad from program p where not exists(
+        select 1 from poi_prueba.siaf f where f.anio=per and f.sec_func=p.sf and f.rubro=p.rb and f.clasificador=p.cl)
+      group by p.cc
     ), uo as (
-      select s.cc,count(*) partidas,count(*) filter(where s.pareada) comparadas,
+      select s.cc,coalesce(max(a.cantidad),0) solo_pa3,count(*) partidas,count(*) filter(where s.pareada) comparadas,
         case when count(s.pim)=count(*) and count(s.dev)=count(*) then sum(s.pim) end pim,
         case when count(s.dev)=count(*) then sum(s.dev) end dev,
         case when count(s.comp)=count(*) and count(s.dev)=count(*) then sum(s.comp)-sum(s.dev) end pendiente,
         sum(s.dev) filter(where s.pareada) dev_par,
         sum(s.prg) filter(where s.pareada) prg_par
-      from serie s group by s.cc
+      from serie s left join solo a on a.cc=s.cc group by s.cc
     )
     select jsonb_build_object('estado','disponible',
       'finMes',fecha=(date_trunc('month',fecha::timestamp)+interval '1 month - 1 day')::date,
       'unidades',coalesce(jsonb_agg(to_jsonb(u) order by u.cc),'[]'),
-      'soloPA3',(select count(*) from program p where not exists(
-        select 1 from poi_prueba.siaf f where f.anio=per and f.sec_func=p.sf and f.rubro=p.rb and f.clasificador=p.cl)))
+      'soloPA3',(select coalesce(sum(a.cantidad),0) from solo a))
     into fin from uo u;
   end if;
   return jsonb_build_object('ok',true,'periodo',per,'mes',v_mes,'ambito',case when institucional then null else centro end,
-    'poi',metadata,'fisica',fis,'financiera',fin || jsonb_build_object('fecha',fecha,'cargado',corte.cargado,
+    'poi',metadata,'fisica',fis,'evolucion',jsonb_build_object('fisica',coalesce(fis_serie,'[]'),'financiera',coalesce(fin_serie,'[]')),'financiera',fin || jsonb_build_object('fecha',fecha,'cargado',corte.cargado,
       'mesSiaf',mes_siaf,'simulado',corte.simulado));
 end $ger$;
 revoke all on function poi_prueba.reporte_gerencial(int,text,boolean,text) from public;
