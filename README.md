@@ -162,3 +162,11 @@ registro directo; si las unidades son incompatibles se muestra el aviso
 «Revisar UM». Las metas PA2, reprogramaciones e historial almacenado no se
 reescriben. El avance calculado usa la misma jerarquía; reabre los borradores
 para consultar sus cálculos antes de remitirlos.
+
+### Altas múltiples de programación física (PA2)
+
+- Desde **Programación → Actividad operativa → PA 2**, las unidades pueden agregar en un lote hasta 60 filas: secuencias a la actividad, tareas a una secuencia y acciones bajo una tarea. Una fila puede ir sola o con varios hijos. Las secuencias temporales no generan asignación presupuestal; para el alta directa requieren una secuencia base de la AOI y el periodo activo principal.
+- **En registro / Observado:** las nuevas filas se guardan juntas en PA2. La operación no reescribe las filas originales ni incorpora recursos de PA3. La programación cerrada es de solo consulta.
+- **Enviado / Validado:** el lote se remite a UPO sin incorporar filas al PA2 vigente. **Altas PA2 · Revisión UPO**, en esa actividad, permite al sectorista UPO de un centro asignado dar conformidad u observar (con motivo). La conformidad queda registrada; no sustituye el procedimiento de incorporación al POI vigente. La unidad consulta el resultado en **Mis solicitudes**.
+- La instalación en **Supabase de POI-prueba** requiere ejecutar `Instalacion_altas_multiples_pa2.sql`, con las migraciones de roles, seguimiento y contribuciones ya instaladas. Conserva cambios del router ajenos a esta función y no cambia metas al instalar. Si arroja incompatibilidad, no reemplaces el router; revisa el primer error. Las nuevas opciones se habilitan al recargar tras instalar la migración.
+- Pruebas locales: `node tests/pa2-lotes-bd.test.mjs` y `node tests/pa2-lotes-ui.test.cjs`.

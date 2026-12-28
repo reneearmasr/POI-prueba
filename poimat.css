@@ -57,3 +57,9 @@
 @media(max-width:640px){.mat-alta-grid{grid-template-columns:1fr}}
 
 .sm2-val .sm2-fijo{background:#edf2f5;color:#335164}
+
+.mat-alta .mat-lote-lista:not(:empty){display:grid;gap:10px}
+.mat-alta fieldset>.mat-lote-lista:not(:empty){margin:10px 0 0 12px;padding-left:10px;border-left:2px solid #c4d8ee}
+.mat-alta .mat-lote-revision{margin:8px 0;padding:8px 12px;border:1px solid #c4d8ee;border-radius:8px}
+.mat-lote-revision summary{cursor:pointer;font-weight:650}
+.mat-lote-revision ul{padding-left:20px}

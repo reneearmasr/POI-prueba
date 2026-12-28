@@ -40,7 +40,7 @@ begin
     ) then raise exception using errcode='PT401', message='La sesión cambió. Vuelve a ingresar.'; end if;
     perfil := poi_prueba.roles_perfil(s->>'u');
     rol_poi := perfil->>'rol_poi';
-    if accion not in ('sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
+    if accion not in ('sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
       perform poi_prueba.falla('Tu rol no permite esta operación.');
     end if;
     cc := poi_prueba.roles_centro(perfil, p->>'cc');
@@ -67,6 +67,14 @@ begin
     if not v2 then perform poi_prueba.falla('Contribuciones requieren una cuenta nominal con rol activo.'); end if;
     return poi_prueba.contribucion_api(s,rol_poi,cc,per,p);
   end if;
+  if accion in ('pa2AltaLote','pa2AltasRevision','pa2ResolverLote') then
+    if not v2 then perform poi_prueba.falla('Las altas PA2 requieren una cuenta nominal.'); end if;
+    perform set_config('poi_prueba.usuario',coalesce(s->>'u',''),true), set_config('poi_prueba.accion',accion,true);
+    return poi_prueba.pa2_lote_api(s,rol_poi,cc,per,p);
+  end if;
+  if accion='enviarAlta' and upper(poi_prueba.t(p->>'tipo',10))='TAREA' then
+    perform poi_prueba.falla('Usa el alta múltiple del PA2; si ya fue remitido, UPO revisará la solicitud.');
+  end if;
   perform set_config('poi_prueba.usuario', coalesce(s ->> 'u', ''), true), set_config('poi_prueba.accion', accion, true);
   if accion in ('guardarAO', 'guardarAOI', 'enviarNMP', 'enviarCert', 'enviarAlta') and coalesce(cc, '') = '' then perform poi_prueba.falla('Selecciona un centro de costo.'); end if;
   if accion = 'guardarAO' and s ->> 'r' <> 'OPP' then
@@ -84,7 +92,7 @@ begin
         if rol_poi<>'ADMIN' then r := r - 'cert_visto'; end if;
         r := r || jsonb_build_object('sesion',(r->'sesion') || jsonb_build_object('rol',rol_poi),
             'centros',perfil->'centros_poi','roles_v2',true,'sm1_disponible',true,'contribucion_disponible',true,'restablecer_disponible',rol_poi='ADMIN',
-            'crear_usuario_disponible',rol_poi='ADMIN');
+            'crear_usuario_disponible',rol_poi='ADMIN','pa2_lotes',true);
       end if;
       -- Solo etiquetas de vínculo en la matriz PA2, sin los datos del Plan.
       if v2 then
