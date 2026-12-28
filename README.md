@@ -185,3 +185,7 @@ El menú **Reporte Gerencial** abre un tablero independiente. Las descargas sigu
 - La tendencia financiera muestra montos mensuales del desglose SIAF. La comparación PA3 se grafica solo para partidas coincidentes; el mes parcial no se compara. El ranking ordena unidades por porcentaje del PIM o por logro frente a PA3; las partidas sin centro inequívoco no se atribuyen a una unidad.
 - La tendencia física muestra cumplimiento y cobertura validada por mes. El semáforo de prueba cruza un umbral de cobertura del 80 % para la lectura física. Para una base comparable, verde ≥100 %, ámbar 80 % a menos de 100 %, rojo <80 %; sin base suficiente, gris. Los umbrales son referenciales, no institucionales.
 - No se proyectan resultados con un extracto simulado o sin una serie oficial de cierres mensuales. Las series no imputan faltantes ni usan PIM histórico no disponible.
+
+### Solicitud de certificación por pasos
+- Primero se elige actividad operativa, sec_func, tarea y recursos; luego el asunto y el detalle. Botones: Enviar, Guardar avance, Descargar borrador (Excel) y Cancelar solicitud. Es la misma pantalla del POI real.
+- `Instalacion_avance_certificacion.sql` crea el guardado de avances (`poi_prueba.cert_borrador`, acción `borradorCert`). **Ya está instalada** en la base de pruebas (28/12/2026). Guarda quien puede enviar la solicitud. Si después se reemplaza completa la función `poi_prueba.api`, hay que volver a ejecutarla; sin ella la pantalla funciona, pero oculta «Guardar avance».
