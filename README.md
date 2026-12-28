@@ -186,6 +186,12 @@ El menú **Reporte Gerencial** abre un tablero independiente. Las descargas sigu
 - La tendencia física muestra cumplimiento y cobertura validada por mes. El semáforo de prueba cruza un umbral de cobertura del 80 % para la lectura física. Para una base comparable, verde ≥100 %, ámbar 80 % a menos de 100 %, rojo <80 %; sin base suficiente, gris. Los umbrales son referenciales, no institucionales.
 - No se proyectan resultados con un extracto simulado o sin una serie oficial de cierres mensuales. Las series no imputan faltantes ni usan PIM histórico no disponible.
 
+### Los montos solo cambian con nota de modificación
+- Circuito: el recurso, la tarea o el sec_func nuevo se crea en Programación con S/ 0; una nota de modificación le da crédito; después se solicita su certificación. Es el mismo cambio del POI real.
+- PA 3: montos bloqueados en los tres años; «Otro clasificador…» permite elegir fuente y clasificador que la meta aún no tiene. La nota ya no tiene «+ Recurso nuevo».
+- Se repuso la función del botón «+ recurso» del PA 3 (`nuevoRec`), que se había perdido en el rediseño de la matriz PA 2.
+- `Instalacion_montos_solo_con_nota.sql` cambia `guardar_ao`, `enviar_nmp` y `alta_fila`, y crea `partida_nueva`. **Ya está instalada** en la base de pruebas (28/12/2026). La importación de formatos no cambia.
+
 ### Solicitud de certificación por pasos
 - Primero se elige actividad operativa, sec_func, tarea y recursos; luego el asunto y el detalle. Botones: Enviar, Guardar avance, Descargar borrador (Excel) y Cancelar solicitud. Es la misma pantalla del POI real.
 - `Instalacion_avance_certificacion.sql` crea el guardado de avances (`poi_prueba.cert_borrador`, acción `borradorCert`). **Ya está instalada** en la base de pruebas (28/12/2026). Guarda quien puede enviar la solicitud. Si después se reemplaza completa la función `poi_prueba.api`, hay que volver a ejecutarla; sin ella la pantalla funciona, pero oculta «Guardar avance».
