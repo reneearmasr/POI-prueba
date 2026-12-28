@@ -45,12 +45,34 @@ const html=readFileSync('index.html','utf8');
  await new Promise(resolve=>setImmediate(resolve));
  for(const nivel of [0,1,2]){
    const row=root.querySelector('.sm1-n'+nivel);
-   assert.equal(row.cells[4].textContent,'39');
-   assert.equal(row.cells[5].textContent,'33');
+   assert.equal(row.cells[3].textContent,'39');
+   assert.equal(row.cells[4].textContent,'33');
    assert.equal(row.querySelector('input'),null);
  }
  assert.equal(root.querySelectorAll('[data-sm1-valor]').length,4);
  assert.ok(root.querySelector('.sm1-n3 input').value==='0');
+
+ assert.ok(!Array.from(root.querySelectorAll('thead th')).some(x=>x.textContent==='Método'));
+ assert.deepEqual(Array.from(root.querySelectorAll('h3.sm1-seccion')).map(x=>x.textContent),['SM1 · Avance físico','SM4 · Sustento','Historial de la ficha']);
+ d.getElementById('sm1Volver').click();
+ assert.equal(root.querySelector('tbody .sm1-e-BORRADOR').textContent,'Borrador');
+ w.eval(`
+   const regular=window.api;
+   window.api=(accion,req)=>req?.historialFicha ? new Promise(resolve=>{
+     window.resolverHist=()=>resolve({ok:true,historial:[
+       {evento:'remitir',estado:'REMITIDO',actor:'unidad',fecha:'2027-04-05T13:00:00Z'},
+       {evento:'observar',estado:'OBSERVADO',actor:'revisor',fecha:'2027-04-06T14:00:00Z'}
+     ]});
+   }):regular(accion,req);
+ `);
+ root.querySelector('[data-sm1-abrir]').click();
+ assert.match(d.getElementById('sm1Historial').textContent,/Consultando historial/);
+ const textarea=d.getElementById('sm1Sustento'); textarea.value='No se debe perder este texto';
+ w.resolverHist();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(d.getElementById('sm1Sustento').value,'No se debe perder este texto');
+ assert.match(root.querySelector('.sm1-eventos').textContent,/Registro · unidad.*Revisión · revisor/);
+ assert.equal(root.querySelector('.sm1-eventos .sm1-e-OBSERVADO').textContent,'Por subsanar');
  dom.window.close();
  console.log('SM1/SM2: navegación, mes editable, aviso de consulta y captura autorizada conformes en DOM local.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

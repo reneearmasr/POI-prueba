@@ -82,6 +82,22 @@ assert.equal((await rpc({...base,accion:'sm1Descargar',token:b})).ok,false);
 assert.equal(f.puede_editar,false);
 assert.equal((await guardar(a,5,'guardar',{valores})).ok,false);
 assert.equal((await db.query('select count(*)::int as n from poi_prueba.sm1_historial')).rows[0].n,5);
+// La migración también muestra movimientos guardados antes de instalarla.
+await db.exec(readFileSync(new URL('../Instalacion_historial_sm1.sql',import.meta.url),'utf8'));
+const hist=await datos(a,{historialFicha:'ACT-A'});
+assert.deepEqual(hist.historial.map(x=>[x.evento,x.estado,x.actor]),[
+ ['guardar','BORRADOR','uno'],['remitir','REMITIDO','uno'],['observar','OBSERVADO','sector'],
+ ['remitir','SUBSANADO','uno'],['validar','VALIDADO','sector']]);
+for(const ev of hist.historial){
+ assert.ok(Number.isFinite(Date.parse(ev.fecha)));
+ assert.deepEqual(Object.keys(ev).sort(),['actor','estado','evento','fecha']);
+}
+assert.deepEqual((await datos(s,{historialFicha:'ACT-A'})).historial,hist.historial);
+assert.equal((await datos(b,{cc:'B',historialFicha:'ACT-A'})).ok,false);
+assert.equal((await datos(b,{cc:'A',historialFicha:'ACT-A'})).ok,false);
+assert.deepEqual((await datos(a,{mes:3,historialFicha:'ACT-A'})).historial,[]);
+assert.equal((await datos(a)).metas_contribucion,true);
+
 await db.exec("update poi_prueba.periodo set estado='CERRADO';");
 assert.equal((await datos(a)).abierto,false);
 await db.close();
