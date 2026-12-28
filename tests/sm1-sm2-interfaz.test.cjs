@@ -29,6 +29,28 @@ const html=readFileSync('index.html','utf8');
  assert.equal(root.querySelectorAll('[data-sm1-valor]').length,1);
  assert.ok(d.getElementById('sm1Pdf'));
  assert.ok(root.querySelector('[data-sm1-op=guardar]'));
+
+ w.eval(`
+   S.data.aos[0].sec_func='0089';
+   S.data.aoi[0].pa_m=undefined;
+   S.data.tareas[0].propio=true;
+   S.data.tareas[0].y['2027'][3]=42;
+   for(const [i,meta,contribuye,um] of [[1,0,true,'DOCUMENTO'],[2,35,true,'DOCUMENTO'],[3,4,true,'DOCUMENTO'],[4,1,false,'ACCION']]) {
+     S.data.tareas.push({id_ao:'A1',codigo:'1.'+i,nombre:'Acción '+i,um,contribuye,acum:true,y:{2027:[0,0,0,meta]}});
+   }
+   SM1.mes=3;
+   window.api=async()=>({ok:true,abierto:true,metas_contribucion:true,fichas:[{aoi:'AOI-A',estado:'BORRADOR',version:1,puede_editar:true,reportado:{4:{'tar:A1:1':42,'tar:A1:1.1':0,'tar:A1:1.2':30,'tar:A1:1.3':3,'tar:A1:1.4':1}},validado:{}}]});
+   pintarSeguimientoFisico();
+ `);
+ await new Promise(resolve=>setImmediate(resolve));
+ for(const nivel of [0,1,2]){
+   const row=root.querySelector('.sm1-n'+nivel);
+   assert.equal(row.cells[4].textContent,'39');
+   assert.equal(row.cells[5].textContent,'33');
+   assert.equal(row.querySelector('input'),null);
+ }
+ assert.equal(root.querySelectorAll('[data-sm1-valor]').length,4);
+ assert.ok(root.querySelector('.sm1-n3 input').value==='0');
  dom.window.close();
  console.log('SM1/SM2: navegación, mes editable, aviso de consulta y captura autorizada conformes en DOM local.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
