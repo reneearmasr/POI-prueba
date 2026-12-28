@@ -38,7 +38,8 @@ await db.exec(`
       ('j_uo','A','AREA'),('j_opp','A','AREA'),('j_upo','A','AREA'),('j_up','A','AREA')) q(u,c,r);
 `);
 await db.exec(readFileSync(new URL('./control.sql',import.meta.url),'utf8'));
-for(const name of ['falla','cfg','token','login','sesion','api','poi_api_prueba']) await db.exec(f(name));
+for(const name of ['falla','cfg','token','login','sesion','poi_api_prueba']) await db.exec(f(name));
+await db.exec(readFileSync(new URL('../../Instalacion_restablecer_claves.sql',import.meta.url),'utf8'));
 const rpc = async p => (await db.query('select public.poi_api_prueba($1::jsonb) as j',[JSON.stringify(p)])).rows[0].j;
 const login = async usuario => rpc({accion:'login',usuario,clave:'nominal'});
 const {token: anterior} = await login('admin');
@@ -70,9 +71,24 @@ for(const [u,r,centros,lee] of [['sector_u','SEC_UPO',['A','B'],'B'],['sector_p'
    !(await rpc({accion:'enviarAlta',token,cc:lee})).ok && !(await rpc({accion:'guardarRol',token,usuario:u,rol:'ADMIN',centros:[],activo:true})).ok);
   if (centros.length) assert.equal((await rpc({accion:'datos',token,cc:'C'})).ok,false);
 }
+const claveNueva='clave-ficticia-pruebas-locales';
+const reinicio=(token,usuario,nueva=claveNueva)=>rpc({accion:'restablecerClave',token,usuario,nueva});
+test('El reinicio se anuncia solo al administrador', (await rpc({accion:'datos',token:admin})).restablecer_disponible===true &&
+  (await rpc({accion:'datos',token:unidad})).restablecer_disponible===false);
+test('Unidad no puede restablecer claves', (await reinicio(unidad,'unidad')).ok===false);
+test('No restablece a otro administrador ni acepta clave corta', (await reinicio(admin,'admin')).ok===false &&
+  (await reinicio(admin,'unidad','corta')).ok===false);
+test('El administrador restablece una cuenta activa', (await reinicio(admin,'j_uo')).ok===true);
+const {token:previoReset}=await login('unidad');
+test('Restablecer invalida la sesión previa', (await reinicio(admin,'unidad')).ok===true &&
+  (await rpc({accion:'datos',token:previoReset})).relogin===true);
+test('Clave anterior rechazada; nueva autentica', !(await login('unidad')).ok &&
+  (await rpc({accion:'login',usuario:'unidad',clave:claveNueva})).ok);
+test('Auditoría sin credenciales', (await db.query("select nuevo from poi_prueba.rol_poi_auditoria where usuario='unidad' and nuevo->>'evento'='restablecer_clave'")).rows[0].nuevo.evento==='restablecer_clave');
+const loginModificado=()=>rpc({accion:'login',usuario:'unidad',clave:claveNueva});
 test('El cambio de asignación invalida la sesión anterior', (await asignar('unidad','UNIDAD',['B'])).ok &&
-  (await rpc({accion:'datos',token:unidad})).relogin && (await rpc({accion:'datos',token:(await login('unidad')).token})).sesion.cc==='B');
-test('Cuenta desactivada no inicia sesión', (await asignar('unidad','UNIDAD',['B'],false)).ok && (await login('unidad')).ok===false);
+  (await rpc({accion:'datos',token:unidad})).relogin && (await rpc({accion:'datos',token:(await loginModificado()).token})).sesion.cc==='B');
+test('Cuenta desactivada no inicia sesión', (await asignar('unidad','UNIDAD',['B'],false)).ok && (await loginModificado()).ok===false);
 test('Quedó rastro de los cambios sin hashes', (await db.query('select count(*) n from poi_prueba.rol_poi_auditoria')).rows[0].n>=9);
 test('La descarga completa se conserva sólo para ADMIN', (await rpc({accion:'exportar',token:admin})).ok);
 await db.exec('grant usage on schema poi_prueba to anon; set role anon');

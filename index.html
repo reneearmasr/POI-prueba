@@ -642,12 +642,6 @@ table.pm-t{font-size:12.5px}
     <label for="cN">Nueva contraseña (mínimo 8 caracteres)</label><input class="inp" id="cN" type="password" autocomplete="new-password">
     <label for="cR">Repite la nueva contraseña</label><input class="inp" id="cR" type="password" autocomplete="new-password">
     <div class="acts"><button class="btn" id="bCl" type="button">Cambiar</button><span class="msg" id="cMsg"></span></div>
-    <div id="rstBox" class="hidden">
-      <h3>Restablecer la contraseña de un área (OPP)</h3>
-      <label for="rU">Usuario</label><input class="inp" id="rU" placeholder="ej. oci">
-      <label for="rN">Nueva contraseña temporal</label><input class="inp" id="rN" autocomplete="off">
-      <div class="acts"><button class="btn sec" id="bRst" type="button">Restablecer</button><span class="msg" id="rMsg"></span></div>
-    </div>
     <div class="acts" style="justify-content:flex-end"><button class="btn sec sm" id="bClX" type="button">Cerrar</button></div>
   </div>
 </div>
@@ -665,6 +659,17 @@ table.pm-t{font-size:12.5px}
   <button id="rolGuardarPoi" class="btn" type="submit">Guardar permisos</button>
   <button id="rolCancelarPoi" class="btn sec" type="button">Cancelar</button>
   <span id="rolMsgPoi" class="msg" role="status"></span>
+</form>
+<form id="formRestablecerPoi" class="panel hidden" style="margin-top:12px">
+  <h3 id="rstTituloPoi">Restablecer contraseña</h3>
+  <p>La sesión abierta de esta cuenta se cerrará. Comparte la nueva contraseña únicamente por un canal seguro.</p>
+  <label for="rstNuevaPoi">Nueva contraseña (16 a 128 caracteres)</label>
+  <input class="inp" id="rstNuevaPoi" type="password" autocomplete="new-password" minlength="16" maxlength="128" required>
+  <label for="rstRepitePoi">Confirma la nueva contraseña</label>
+  <input class="inp" id="rstRepitePoi" type="password" autocomplete="new-password" minlength="16" maxlength="128" required>
+  <button class="btn" type="submit" id="rstGuardarPoi">Restablecer contraseña</button>
+  <button class="btn sec" type="button" id="rstCancelarPoi">Cancelar</button>
+  <span id="rstMsgPoi" class="msg" role="status" aria-live="polite"></span>
 </form>
   </div>
 </div>
@@ -4368,18 +4373,53 @@ function pintarUsuarios() {
   $('uList').innerHTML = l.length ? l.map(function (u) {
     return '<tr><td class="l mono">' + esc(u.usuario) + '</td><td class="l">' + esc(u.nombre) + '</td><td>' + esc((u.centros || []).join(', ') || (S.data.roles_v2 ? (['ADMIN','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(u.rol) ? 'Todas' : '—') : u.cc || '—')) + '</td><td>' + esc(u.rol) + '</td>' +
       '<td>' + (u.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip neu">Inactivo</span>') + '</td><td>' + esc(u.creado || '') + '</td>' +
-      '<td>' + (S.data.roles_v2 ? '<button class="btn sec sm" type="button" data-rol-usuario="' + esc(u.usuario) + '">Editar permisos</button>' :
-      '<button class="btn sec sm" type="button" data-u="' + esc(u.usuario) + '">Restablecer contraseña</button>') + '</td></tr>';
+      '<td>' + (S.data.roles_v2 ? '<button class="btn sec sm" type="button" data-rol-usuario="' + esc(u.usuario) + '">Editar permisos</button>' : '') +
+      (puedeRestablecerPoi(u) ? ' <button class="btn sec sm" type="button" data-reset-usuario="' + esc(u.usuario) + '">Restablecer contraseña</button>' : '') + '</td></tr>';
   }).join('') : '<tr><td class="l" colspan="7" style="color:var(--mut)">Ningún usuario coincide.</td></tr>';
   $('uList').querySelectorAll('[data-rol-usuario]').forEach(function (b) { b.onclick = function () { editarRolPoi(b.dataset.rolUsuario); }; });
-  $('uList').querySelectorAll('button[data-u]').forEach(function (b) {
-    b.onclick = function () { $('dlgUsr').classList.add('hidden'); $('bClave').onclick(); $('rU').value = b.dataset.u; $('rN').focus(); };
-  });
+  $('uList').querySelectorAll('[data-reset-usuario]').forEach(function (b) { b.onclick = function () { abrirRestablecerPoi(b.dataset.resetUsuario); }; });
 }
+function puedeRestablecerPoi(u) {
+  return !!(esAdminPoi() && S.sesion.rol==='ADMIN' && S.data.restablecer_disponible===true &&
+     u && u.activo && u.rol!=='ADMIN' && u.usuario!==S.sesion.usuario);
+}
+function cerrarRestablecerPoi() {
+  var f=$('formRestablecerPoi');
+  f.classList.add('hidden'); f.reset(); delete f.dataset.usuario; $('rstMsgPoi').textContent='';
+}
+function abrirRestablecerPoi(cuenta) {
+  var u=(S.usuarios || []).find(function(x){return x.usuario===cuenta;});
+  if(!puedeRestablecerPoi(u) || $('rstGuardarPoi').disabled) return;
+  $('formRolPoi').classList.add('hidden');
+  cerrarRestablecerPoi();
+  var f=$('formRestablecerPoi');
+  f.dataset.usuario=cuenta; $('rstTituloPoi').textContent='Restablecer contraseña de '+cuenta;
+  f.classList.remove('hidden'); $('rstNuevaPoi').focus();
+}
+$('rstCancelarPoi').onclick=function(){cerrarRestablecerPoi();$('uQ').focus();};
+$('formRestablecerPoi').onsubmit=async function(ev){
+  ev.preventDefault();
+  var f=this, cuenta=f.dataset.usuario, msg=$('rstMsgPoi'), b=$('rstGuardarPoi');
+  var u=(S.usuarios || []).find(function(x){return x.usuario===cuenta;});
+  if(b.disabled || !puedeRestablecerPoi(u)) return;
+  var nueva=$('rstNuevaPoi').value;
+  if(Array.from(nueva).length<16 || Array.from(nueva).length>128 || !nueva.trim()) {msg.textContent='Usa entre 16 y 128 caracteres.';return;}
+  if(nueva!==$('rstRepitePoi').value){msg.textContent='Las contraseñas no coinciden.';return;}
+  if(!confirm('¿Restablecer la contraseña de '+cuenta+'? Sus sesiones anteriores quedarán invalidadas.')) return;
+  b.disabled=true; msg.textContent='Guardando…';
+  $('rstNuevaPoi').value=''; $('rstRepitePoi').value='';
+  try {
+    var j=await api('restablecerClave',{usuario:cuenta,nueva:nueva}); nueva='';
+    if(f.dataset.usuario!==cuenta)return;
+    if(j.ok){cerrarRestablecerPoi();$('uSub').textContent='Contraseña actualizada para '+cuenta+'. Debe volver a iniciar sesión.';$('uQ').focus();}
+    else msg.textContent=j.error || 'No se pudo restablecer.';
+  } catch(e){if(f.dataset.usuario===cuenta)msg.textContent='No se pudo confirmar el cambio. Verifica antes de repetir.';}
+  finally{nueva='';b.disabled=false;}
+};
 $('bUsr').onclick = function () {
   if (!S.token || !S.sesion || !esAdminPoi()) return;
   var token = S.token;
-  $('formRolPoi').classList.add('hidden');
+  $('formRolPoi').classList.add('hidden'); cerrarRestablecerPoi();
   $('dlgUsr').classList.remove('hidden'); $('uQ').value = ''; $('uSub').textContent = 'Cargando…'; $('uList').innerHTML = '';
   $('uQ').focus();
   api('usuarios').then(function (j) {
@@ -4396,6 +4436,7 @@ function editarRolPoi(cuenta) {
   if (!esAdminPoi() || !S.data.roles_v2) return;
   var u = (S.usuarios || []).find(function (x) { return x.usuario === cuenta; });
   if (!u) return;
+  cerrarRestablecerPoi();
   var f = $('formRolPoi');
   f.classList.remove('hidden'); f.dataset.usuario = cuenta;
   $('rolTituloPoi').textContent = 'Permisos de ' + cuenta;
@@ -4433,14 +4474,13 @@ $('formRolPoi').onsubmit = async function (ev) {
   finally { b.disabled = false; }
 };
 $('uQ').oninput = pintarUsuarios;
-$('bUsrX').onclick = function () { $('dlgUsr').classList.add('hidden'); $('bUsr').focus(); };
+$('bUsrX').onclick = function () { cerrarRestablecerPoi(); $('dlgUsr').classList.add('hidden'); $('bUsr').focus(); };
 $('dlgUsr').onkeydown = function (ev) { if (ev.key === 'Escape') $('bUsrX').click(); };
 
 // ---------- Contraseñas ----------
 $('bClave').onclick = function () {
-  ['cA', 'cN', 'cR', 'rU', 'rN'].forEach(function (k) { $(k).value = ''; });
-  $('cMsg').textContent = ''; $('rMsg').textContent = '';
-  $('rstBox').classList.toggle('hidden', !(esAdminPoi()));
+  ['cA', 'cN', 'cR'].forEach(function (k) { $(k).value = ''; });
+  $('cMsg').textContent = '';
   $('dlgClave').classList.remove('hidden'); $('cA').focus();
 };
 $('bClX').onclick = function () { $('dlgClave').classList.add('hidden'); };
@@ -4454,13 +4494,6 @@ $('bCl').onclick = function () {
     if (j.ok) ['cA', 'cN', 'cR'].forEach(function (k) { $(k).value = ''; });
   });
 };
-$('bRst').onclick = function () {
-  var m = $('rMsg'); m.className = 'msg';  m.textContent = 'Guardando…';
-  api('restablecerClave', { usuario: $('rU').value, nueva: $('rN').value }).then(function (j) {
-    m.className = j.ok ? 'msg ok' : 'msg bad'; m.textContent = j.ok ? 'Listo: ' + j.usuario + ' ya puede ingresar con la nueva contraseña.' : (j.error || 'No se pudo restablecer.');
-  });
-};
-
 if (S.token) { $('bLogin').disabled = true; cargar(); }
 </script>
 <script src="seguimiento.js?v=9"></script>

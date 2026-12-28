@@ -88,3 +88,10 @@ Sin la API, la pestaña muestra la programación en consulta y no simula registr
 - `node tests/sm2-mes.test.cjs`
 - Instalar `@electric-sql/pglite@0.6.4` para desarrollo y ejecutar `node tests/sm1-bd.test.mjs`; usa funciones de negocio simuladas y datos ficticios.
 - `npm install --no-save --package-lock=false jsdom` y `node tests/sm1-sm2-interfaz.test.cjs` valida navegación y controles en DOM local.
+
+## Restablecimiento de contraseñas (base de pruebas)
+En **Gestión de usuarios y roles**, un ADMIN puede establecer una contraseña nueva para otra cuenta activa no administradora. Se exige confirmar la contraseña y la acción. La clave se ingresa en campos enmascarados, no se muestra después de guardar y no se envía por correo. Entregarla al titular por el canal seguro acordado para la prueba. Esta opción no cambia la contraseña del administrador ni activa cuentas.
+
+El servidor comprueba el rol vigente y deja constancia del cambio sin guardar la contraseña en la auditoría. Después de un restablecimiento, la cuenta debe iniciar sesión nuevamente.
+
+La opción aparece cuando la API anuncia que está disponible. **Publicar en GitHub no instala la migración:** en la base de pruebas con PR #6 y PR #7 ya instalados, respaldar las definiciones actuales de `poi_prueba.api(jsonb)` y `poi_prueba.restablecer_clave(jsonb,jsonb)` y ejecutar `Instalacion_restablecer_claves.sql` completo. No reaplicar migraciones anteriores. Validar primero con una cuenta de prueba no administradora y no restablecer todas las claves en un solo paso.
