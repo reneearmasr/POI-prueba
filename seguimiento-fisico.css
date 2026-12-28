@@ -6,6 +6,7 @@
 #poiFisico{container-type:inline-size}
 #poiFisico .sm1-filtros{display:grid;gap:10px;align-items:end;grid-template-columns:minmax(0,1fr)}
 #poiFisico .sm1-filtros>*{min-width:0}
+#poiFisico .sm1-filtros label{margin:0}
 #poiFisico .sm1-filtros :is(select,input,button,strong){
   box-sizing:border-box;width:100%;height:38px
 }
@@ -40,6 +41,7 @@
   display:flex;flex-direction:column;justify-content:flex-start;text-align:left;
   min-width:0;padding:9px 12px;overflow-wrap:anywhere
 }
+#poiFisico .sm1-kpis>div{border-top:1px solid transparent;border-inline:1px solid transparent}
 #poiFisico .sm1-kpis strong{line-height:1.2;min-height:2.4em}
 @container (width >= 1540px){
   #poiFisico .sm1-kpis strong{min-height:0}
