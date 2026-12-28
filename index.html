@@ -539,6 +539,43 @@ table.pnl tbody tr:not([class]):hover td{background:var(--acc2)}
 .kpi .v{font-size:27px;white-space:nowrap}
 .reg-h .sub{max-width:76ch}
 table.pm-t{font-size:12.5px}
+/* Gestión de usuarios: diálogo ancho, acciones a la vista y listado paginado. */
+#dlgUsr{padding:clamp(8px,2vw,24px);align-items:center}
+#dlgUsr > .usr-p{width:100%;max-width:1320px;max-height:calc(100dvh - clamp(16px,4vw,48px));margin:0;overflow:auto;padding:clamp(12px,2vw,24px)}
+#dlgUsr .usr-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#dlgUsr .usr-heading .sub{margin:4px 0 0}
+#dlgUsr .usr-toolbar{display:grid;grid-template-columns:minmax(180px,2fr) minmax(140px,1fr) auto;align-items:center}
+#dlgUsr .usr-toolbar .inp{margin:0;min-width:0}
+#dlgUsr .usr-create,#dlgUsr #formRolPoi,#dlgUsr #formRestablecerPoi{max-width:none}
+#dlgUsr .usr-table-scroll{margin-top:12px;max-height:54vh;overflow:auto}
+#dlgUsr table.usr-table{width:100%;table-layout:fixed}
+#dlgUsr .usr-table th,#dlgUsr .usr-table td{white-space:normal;text-align:left;overflow-wrap:anywhere}
+#dlgUsr .usr-table thead th{position:sticky;top:0;z-index:1}
+#dlgUsr .usr-table th:nth-child(1){width:15%}
+#dlgUsr .usr-table th:nth-child(2){width:21%}
+#dlgUsr .usr-table th:nth-child(3){width:13%}
+#dlgUsr .usr-table th:nth-child(4){width:10%}
+#dlgUsr .usr-table th:nth-child(5){width:8%}
+#dlgUsr .usr-table th:nth-child(6){width:10%}
+#dlgUsr .usr-table th:nth-child(7){width:23%}
+#dlgUsr .usr-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#dlgUsr .usr-actions button{white-space:normal;line-height:1.25;text-align:center}
+#dlgUsr .usr-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+#dlgUsr .usr-pager-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#dlgUsr .usr-pager-buttons button:disabled{opacity:.55;cursor:not-allowed}
+#dlgUsr #altaResultadoPoi:empty{display:none}
+@media(max-width:740px){
+  #dlgUsr .usr-toolbar{grid-template-columns:1fr}
+  #dlgUsr .usr-toolbar button{justify-self:start}
+  #dlgUsr .usr-table-scroll{border:0;max-height:48vh}
+  #dlgUsr .usr-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #dlgUsr .usr-table,#dlgUsr .usr-table tbody{display:block}
+  #dlgUsr .usr-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px;border:1px solid var(--line);border-radius:8px;margin:0 0 8px;padding:8px;background:#f4f8ff}
+  #dlgUsr .usr-table tbody td{display:block;border:0;background:transparent;padding:3px}
+  #dlgUsr .usr-table td[data-label]::before{content:attr(data-label);display:block;color:var(--mut);font-size:11px}
+  #dlgUsr .usr-table .usr-actions-cell,#dlgUsr .usr-table .usr-empty{grid-column:1/-1}
+  #dlgUsr .usr-actions{padding-top:4px}
+}
 </style>
 <link rel="stylesheet" href="inicio-poi.css?v=2">
 <link rel="stylesheet" href="poimat.css?v=4">
@@ -662,9 +699,9 @@ table.pm-t{font-size:12.5px}
     <div class="acts" style="justify-content:flex-end"><button class="btn sec sm" id="bClX" type="button">Cerrar</button></div>
   </div>
 </div>
-<div class="dlg hidden" id="dlgUsr" role="dialog" aria-labelledby="usrTit">
+<div class="dlg hidden" id="dlgUsr" role="dialog" aria-modal="true" aria-labelledby="usrTit">
   <div class="panel usr-p">
-    <div class="h-top"><div><h2 id="usrTit">Gestión de usuarios y roles</h2><p class="sub" id="uSub"></p></div><button class="btn sec sm" id="bUsrX" type="button">Cerrar</button></div>
+    <div class="usr-heading"><div><h2 id="usrTit">Gestión de usuarios y roles</h2><p class="sub" id="uSub"></p></div><button class="btn sec sm" id="bUsrX" type="button">Cerrar</button></div>
     <div class="usr-toolbar">
       <input class="inp" type="search" id="uQ" aria-label="Buscar por usuario o nombre" placeholder="Buscar usuario, nombre o centro de costo">
       <select class="inp" id="uRolFiltro" aria-label="Filtrar por rol"></select>
@@ -690,7 +727,7 @@ table.pm-t{font-size:12.5px}
       <div class="acts"><button id="altaGuardarPoi" class="btn" type="submit">Crear cuenta</button><button id="altaCancelarPoi" class="btn sec" type="button">Cancelar</button></div>
       <p id="altaMsgPoi" class="msg" role="status" aria-live="polite"></p>
     </form>
-    <div class="tw" style="margin-top:10px"><table class="pnl"><thead><tr><th class="l">Usuario</th><th class="l">Nombre</th><th>Centro de costo</th><th>Rol</th><th>Estado</th><th>Creado</th><th></th></tr></thead><tbody id="uList"></tbody></table></div>
+
 <form id="formRolPoi" class="panel hidden" style="margin-top:12px">
   <h3 id="rolTituloPoi"></h3>
   <label for="rolCuentaPoi">Rol</label> <select id="rolCuentaPoi" required></select>
@@ -712,6 +749,20 @@ table.pm-t{font-size:12.5px}
   <button class="btn sec" type="button" id="rstCancelarPoi">Cancelar</button>
   <span id="rstMsgPoi" class="msg" role="status" aria-live="polite"></span>
 </form>
+    <div class="tw usr-table-scroll" id="usrTablaPoi" tabindex="0" role="region" aria-label="Listado de usuarios">
+      <table class="pnl usr-table" aria-label="Usuarios y permisos">
+        <thead><tr><th scope="col">Usuario</th><th scope="col">Nombre</th><th scope="col">Centro de costo</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Creado</th><th scope="col">Acciones</th></tr></thead>
+        <tbody id="uList"></tbody>
+      </table>
+    </div>
+    <div class="usr-pager" role="navigation" aria-label="Paginación de usuarios">
+      <span id="uRangoPoi" role="status" aria-live="polite"></span>
+      <div class="usr-pager-buttons">
+        <button id="uAnteriorPoi" class="btn sec sm" type="button" aria-controls="uList" disabled>Anterior</button>
+        <span id="uPaginaPoi"></span>
+        <button id="uSiguientePoi" class="btn sec sm" type="button" aria-controls="uList" disabled>Siguiente</button>
+      </div>
+    </div>
   </div>
 </div>
 <div class="loading hidden" id="load">Cargando…</div>
@@ -4435,20 +4486,37 @@ function pintarRep() {
 
 // ---------- Cabecera: panel general y usuarios (OPP) ----------
 $('bPanel').onclick = function () { if (!esAdminPoi()) return; irTab('prog'); elegirCentroPoi(''); };
+var USUARIOS_POR_PAGINA = 20;
 function pintarUsuarios() {
   var q = norm($('uQ').value), filtroRol = $('uRolFiltro').value;
   var l = (S.usuarios || []).filter(function (u) {
     return (!filtroRol || u.rol === filtroRol) && (!q || norm([u.usuario,u.nombre,u.cc,u.organo,(u.centros||[]).join(' ')].join(' ')).includes(q));
   });
-  $('uSub').textContent = (S.usuarios || []).length + ' usuarios · ' + (S.usuarios || []).filter(function (u) { return u.activo; }).length + (S.data.roles_v2 ? ' activos. Administra roles, centros y estado.' : ' activos. Consulta de roles asignados en el servidor.');
-  $('uList').innerHTML = l.length ? l.map(function (u) {
-    return '<tr><td class="l mono">' + esc(u.usuario) + '</td><td class="l">' + esc(u.nombre) + '</td><td>' + esc((u.centros || []).join(', ') || (S.data.roles_v2 ? (['ADMIN','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(u.rol) ? 'Todas' : '—') : u.cc || '—')) + '</td><td>' + esc(u.rol) + '</td>' +
-      '<td>' + (u.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip neu">Inactivo</span>') + '</td><td>' + esc(u.creado || '') + '</td>' +
-      '<td>' + (S.data.roles_v2 ? '<button class="btn sec sm" type="button" data-rol-usuario="' + esc(u.usuario) + '">Editar permisos</button>' : '') +
-      (puedeRestablecerPoi(u) ? ' <button class="btn sec sm" type="button" data-reset-usuario="' + esc(u.usuario) + '">Restablecer contraseña</button>' : '') + '</td></tr>';
-  }).join('') : '<tr><td class="l" colspan="7" style="color:var(--mut)">Ningún usuario coincide.</td></tr>';
+  var total = (S.usuarios || []).length;
+  var paginas = Math.max(1, Math.ceil(l.length / USUARIOS_POR_PAGINA));
+  S.paginaUsuarios = Math.max(1, Math.min(S.paginaUsuarios || 1, paginas));
+  var desde = (S.paginaUsuarios - 1) * USUARIOS_POR_PAGINA, hasta = Math.min(desde + USUARIOS_POR_PAGINA, l.length);
+  $('uSub').textContent = total + ' usuarios · ' + (S.usuarios || []).filter(function(u){return u.activo;}).length + ' activos. Administra roles, centros y estado.';
+  $('uRangoPoi').textContent = l.length ? 'Mostrando ' + (desde+1) + '–' + hasta + ' de ' + l.length + ' usuarios' + (l.length !== total ? ' filtrados' : '') : '0 usuarios coinciden';
+  $('uPaginaPoi').textContent = l.length ? 'Página ' + S.paginaUsuarios + ' de ' + paginas : '';
+  $('uAnteriorPoi').disabled = S.paginaUsuarios <= 1;
+  $('uSiguientePoi').disabled = S.paginaUsuarios >= paginas;
+  $('uList').innerHTML = l.length ? l.slice(desde,hasta).map(function (u) {
+    var centros = (u.centros || []).join(', ') || (['ADMIN','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(u.rol) ? 'Todas' : '—');
+    return '<tr><td class="mono" data-label="Usuario">' + esc(u.usuario) + '</td><td data-label="Nombre">' + esc(u.nombre) +
+      '</td><td data-label="Centro de costo">' + esc(centros) + '</td><td data-label="Rol">' + esc(u.rol) + '</td><td data-label="Estado">' +
+      (u.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip neu">Inactivo</span>') + '</td><td data-label="Creado">' + esc(u.creado || '—') + '</td>' +
+      '<td class="usr-actions-cell"><div class="usr-actions">' + (S.data.roles_v2 ? '<button class="btn sec sm" type="button" data-rol-usuario="' + esc(u.usuario) + '" aria-label="Editar permisos de ' + esc(u.usuario) + '">Editar permisos</button>' : '') +
+      (puedeRestablecerPoi(u) ? '<button class="btn sec sm" type="button" data-reset-usuario="' + esc(u.usuario) + '" aria-label="Restablecer contraseña de ' + esc(u.usuario) + '">Restablecer contraseña</button>' : '') + '</div></td></tr>';
+  }).join('') : '<tr><td class="usr-empty" colspan="7">Ningún usuario coincide con la búsqueda o el filtro.</td></tr>';
+  $('usrTablaPoi').scrollTop = 0;
   $('uList').querySelectorAll('[data-rol-usuario]').forEach(function (b) { b.onclick = function () { editarRolPoi(b.dataset.rolUsuario); }; });
   $('uList').querySelectorAll('[data-reset-usuario]').forEach(function (b) { b.onclick = function () { abrirRestablecerPoi(b.dataset.resetUsuario); }; });
+}
+function filtrarUsuariosPoi() { S.paginaUsuarios=1; pintarUsuarios(); }
+function paginarUsuariosPoi(delta) {
+  S.paginaUsuarios = Math.max(1,(S.paginaUsuarios || 1)+delta);
+  pintarUsuarios();
 }
 function puedeRestablecerPoi(u) {
   return !!(esAdminPoi() && S.sesion.rol==='ADMIN' && S.data.restablecer_disponible===true &&
@@ -4509,6 +4577,8 @@ $('bUsr').onclick = function () {
   $('formRolPoi').classList.add('hidden'); cerrarRestablecerPoi(); POIAltaUsuario.cerrar();
   $('dlgUsr').classList.remove('hidden'); $('uQ').value = ''; $('uSub').textContent = 'Cargando…'; $('uList').innerHTML = '';
   $('altaResultadoPoi').textContent = ''; S.usuarios = []; S.centrosRoles = [];
+  S.paginaUsuarios=1; $('uRangoPoi').textContent=''; $('uPaginaPoi').textContent='';
+  $('uAnteriorPoi').disabled=true; $('uSiguientePoi').disabled=true;
   POIAltaUsuario.disponibilidad(false);
   if (!Number.isSafeInteger(S.turnoUsuariosPoi)) S.turnoUsuariosPoi=0;
   $('uRolFiltro').innerHTML = '<option value="">Todos los roles</option>' + Object.keys(rolesPoi).map(function (r) {
@@ -4558,15 +4628,26 @@ $('formRolPoi').onsubmit = async function (ev) {
   try {
     var j = await api('guardarRol', {usuario:f.dataset.usuario,rol:rol,centros:centros,activo:$('rolActivoPoi').checked});
     if (!j.ok) { $('rolMsgPoi').textContent = j.error || 'No se guardaron los permisos.'; return; }
-    $('bUsr').onclick();
+    f.classList.add('hidden'); await listarUsuariosPoi(); $('uQ').focus();
   } catch (e) { $('rolMsgPoi').textContent = 'No se confirmó el guardado. Vuelve a consultar antes de repetirlo.'; }
   finally { b.disabled = false; }
 };
-$('uQ').oninput = pintarUsuarios;
-$('uRolFiltro').onchange = pintarUsuarios;
+$('uQ').oninput = filtrarUsuariosPoi;
+$('uRolFiltro').onchange = filtrarUsuariosPoi;
+$('uAnteriorPoi').onclick = function(){paginarUsuariosPoi(-1);};
+$('uSiguientePoi').onclick = function(){paginarUsuariosPoi(1);};
 POIAltaUsuario.conectar();
 $('bUsrX').onclick = function () { POIAltaUsuario.cerrar(); cerrarRestablecerPoi(); $('dlgUsr').classList.add('hidden'); $('bUsr').focus(); };
-$('dlgUsr').onkeydown = function (ev) { if (ev.key === 'Escape') $('bUsrX').click(); };
+$('dlgUsr').onkeydown = function (ev) {
+  if (ev.key === 'Escape') { ev.preventDefault(); $('bUsrX').click(); return; }
+  if (ev.key !== 'Tab') return;
+  var items=Array.from(this.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]'))
+    .filter(function(el){return !el.closest('.hidden') && el.getClientRects().length > 0;});
+  var first=items[0], last=items[items.length-1];
+  if (first && (ev.shiftKey ? document.activeElement===first : document.activeElement===last)) {
+    ev.preventDefault(); (ev.shiftKey ? last : first).focus();
+  }
+};
 
 // ---------- Contraseñas ----------
 $('bClave').onclick = function () {
