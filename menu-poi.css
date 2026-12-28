@@ -1,0 +1,37 @@
+/* Navegación lateral del portal. No altera los permisos ni las pantallas. */
+#app .poi-layout{
+  display:grid;grid-template-columns:clamp(192px,16.5vw,242px) minmax(0,1fr);
+  align-items:start;min-height:calc(100dvh - 68px)
+}
+#app .poi-layout>main{margin:0;min-width:0;width:100%}
+#app .poi-layout>main:focus{outline:none}
+#app .poi-menu-movil{display:none}
+#poiMenu{
+  position:sticky;top:0;min-height:calc(100dvh - 85px);max-height:100dvh;
+  display:flex;flex-direction:column;gap:12px;overflow-y:auto;overflow-x:hidden;
+  padding:16px 11px 19px;background:#103568;white-space:normal;scrollbar-width:thin;
+  scrollbar-color:#6e92b9 #103568
+}
+#poiMenu .poi-menu-grupo{display:grid;gap:3px}
+#poiMenu .poi-menu-grupo+.poi-menu-grupo{padding-top:10px;border-top:1px solid #44608a}
+#poiMenu .poi-menu-titulo{
+  margin:0 9px 3px;color:#c1d9f1;font-size:.68rem;font-weight:720;
+  letter-spacing:.06em;text-transform:uppercase;line-height:1.3
+}
+#poiMenu button{
+  display:block;min-height:36px;width:100%;padding:7px 10px;border-radius:7px;
+  color:#eef6ff;font-size:.91rem;line-height:1.25;text-align:left;white-space:normal;overflow-wrap:anywhere;
+  box-shadow:none
+}
+#poiMenu button.on{color:#0c3564;background:#e8f3ff;font-weight:700;box-shadow:inset 3px 0 0 #00a3e0}
+#poiMenu button:not(.on):hover{background:#285485}
+#poiMenu button:focus-visible,#bMenuModulos:focus-visible{outline:2px solid #90e3ff;outline-offset:-3px}
+@media(max-width:850px){
+  #app .poi-layout{grid-template-columns:minmax(0,1fr);min-height:auto}
+  #app .poi-menu-movil{display:block;background:#103568;padding:7px 12px}
+  #bMenuModulos{color:#fff;background:#254f82;border:1px solid #739dc9;border-radius:7px;padding:7px 11px;font-weight:650}
+  #bMenuModulos span{margin-right:5px}
+  #poiMenu{position:static;max-height:min(70dvh,680px);min-height:0;display:none}
+  #app[data-menu-abierto="true"] #poiMenu{display:flex}
+  #app .poi-layout>main{padding-inline:12px}
+}

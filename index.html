@@ -586,6 +586,7 @@ table.pm-t{font-size:12.5px}
 <link rel="stylesheet" href="poimat.css?v=5">
 <link rel="stylesheet" href="seguimiento-fisico.css?v=5">
 <link rel="stylesheet" href="reporte-gerencial.css?v=2">
+<link rel="stylesheet" href="menu-poi.css?v=1">
 </head>
 <body>
 <div class="poi-test-notice">COPIA DE PRUEBA <span>·</span> Lo que hagas aquí no cambia el POI real</div>
@@ -650,22 +651,38 @@ table.pm-t{font-size:12.5px}
     <button id="bClave" type="button">Contraseñas</button>
     <button id="bOut">Salir</button>
   </header>
-  <nav aria-label="Módulos del POI">
-    <button data-t="inicio" class="on" aria-current="page">Inicio</button>
-    <button data-t="nmp">Bandeja</button>
-    <button data-t="prog">Programación</button>
-    <button data-t="sm2">Reprogramación</button>
-    <button data-t="seg">Ejecución</button>
-    <button data-t="sgm">Seguimiento</button>
-    <button data-t="cmn" title="Cuadro Multianual de Necesidades (CMN)">CNM</button>
-    <button data-t="plan" class="hidden">Plan de Gestión</button>
-    <button data-t="pei">Articulación al PEI</button>
-    <button data-t="ger">Reporte Gerencial</button>
-    <button data-t="rep">Reportes</button>
-    <button data-t="asistente">Asistente POI</button>
-    <button id="bUsr" class="hidden" type="button" aria-haspopup="dialog" aria-controls="dlgUsr">Gestión de usuarios y roles</button>
-  </nav>
-  <main>
+  <div class="poi-menu-movil">
+    <button id="bMenuModulos" type="button" aria-expanded="false" aria-controls="poiMenu"><span aria-hidden="true">☰</span> Menú de módulos</button>
+  </div>
+  <div class="poi-layout">
+    <nav id="poiMenu" aria-label="Módulos del POI">
+      <div class="poi-menu-grupo" role="group" aria-labelledby="poiMenuPrincipal">
+        <p id="poiMenuPrincipal" class="poi-menu-titulo">Principal</p>
+        <button type="button" data-t="inicio" class="on" aria-current="page">Inicio</button>
+        <button type="button" data-t="nmp">Bandeja</button>
+      </div>
+      <div class="poi-menu-grupo" role="group" aria-labelledby="poiMenuGestion">
+        <p id="poiMenuGestion" class="poi-menu-titulo">Gestión del POI</p>
+        <button type="button" data-t="prog">Programación</button>
+        <button type="button" data-t="sm2">Reprogramación</button>
+        <button type="button" data-t="seg">Ejecución financiera</button>
+        <button type="button" data-t="sgm">Seguimiento físico</button>
+        <button type="button" data-t="cmn" title="Cuadro Multianual de Necesidades (CMN)">CNM</button>
+      </div>
+      <div class="poi-menu-grupo" role="group" aria-labelledby="poiMenuAnalisis">
+        <p id="poiMenuAnalisis" class="poi-menu-titulo">Análisis y reportes</p>
+        <button type="button" data-t="plan" class="hidden">Plan de Gestión</button>
+        <button type="button" data-t="pei">Articulación al PEI</button>
+        <button type="button" data-t="ger">Reporte Gerencial</button>
+        <button type="button" data-t="rep">Reportes y descargas</button>
+      </div>
+      <div class="poi-menu-grupo" id="poiMenuSoporteGrupo" role="group" aria-labelledby="poiMenuSoporte">
+        <p id="poiMenuSoporte" class="poi-menu-titulo">Soporte y administración</p>
+        <button type="button" data-t="asistente">Asistente POI</button>
+        <button id="bUsr" class="hidden" type="button" aria-haspopup="dialog" aria-controls="dlgUsr">Gestión de usuarios y roles</button>
+      </div>
+    </nav>
+    <main id="poiContenido" tabindex="-1">
     <div id="tInicio" aria-labelledby="inicio-titulo"></div>
     <div id="tProg" class="hidden">
       <div class="kpis" id="kpis"></div>
@@ -729,7 +746,8 @@ table.pm-t{font-size:12.5px}
     <div id="tGer" class="hidden"><section id="rgPoi" aria-label="Reporte gerencial"></section></div>
     <div id="tRep" class="hidden"></div>
     <div id="tSgm" class="hidden"><section id="poiFisico"></section></div>
-  </main>
+    </main>
+  </div>
 </section>
 <div class="dlg hidden" id="dlgClave">
   <div class="panel">
@@ -1844,6 +1862,23 @@ function soloLectura() {
 }
 var TABS = [['inicio', 'tInicio'], ['sm2', 'tSm2'], ['prog', 'tProg'], ['nmp', 'tNmp'], ['cmn', 'tCmn'], ['pei', 'tPei'], ['plan', 'tPlan'], ['seg', 'tSeg'], ['sgm', 'tSgm'], ['ger', 'tGer'], ['rep', 'tRep'], ['asistente', 'tAsistente']];
 function irTab(t) { document.querySelector('nav button[data-t="' + t + '"]').click(); }
+function menuModulos(abierto) {
+  $('app').dataset.menuAbierto = String(abierto);
+  $('bMenuModulos').setAttribute('aria-expanded', String(abierto));
+}
+$('bMenuModulos').onclick = function () {
+  menuModulos($('app').dataset.menuAbierto !== 'true');
+};
+$('poiMenu').addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape' && $('app').dataset.menuAbierto === 'true' && $('bMenuModulos').getClientRects().length) {
+    ev.preventDefault(); menuModulos(false); $('bMenuModulos').focus();
+  }
+});
+function cerrarMenuModulosTrasSeleccion() {
+  if ($('app').dataset.menuAbierto === 'true' && $('bMenuModulos').getClientRects().length) {
+    menuModulos(false); $('poiContenido').focus({preventScroll:true});
+  }
+}
 document.querySelectorAll('.subt button').forEach(function (b) {
   b.onclick = function () { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); $(x.dataset.s).classList.toggle('hidden', x !== b); }); };
 });
@@ -1864,6 +1899,7 @@ document.querySelectorAll('nav button[data-t]').forEach(function (b) {
     if (b.dataset.t === 'asistente') pintarAsistentePoi();
     if (b.dataset.t === 'ger') pintarGerencial();
     if (b.dataset.t === 'rep') pintarRep();
+    cerrarMenuModulosTrasSeleccion();
     $('tHist').classList.add('hidden'); $('bHist').setAttribute('aria-pressed', 'false');
   };
 });
@@ -1907,6 +1943,7 @@ function cargar() {
     ['bExp','bPanel'].forEach(function (k) { $(k).classList.toggle('hidden', !admin); });
     $('bUsr').classList.toggle('hidden', !puedeGestionarUsuariosPoi());
     document.querySelector('nav button[data-t="asistente"]').classList.toggle('hidden', !puedeVerAsistentePoi());
+    $('poiMenuSoporteGrupo').classList.toggle('hidden', !puedeVerAsistentePoi() && !puedeGestionarUsuariosPoi());
     document.querySelector('nav button[data-t="plan"]').classList.toggle('hidden', !puedeVerPlanPoi());
     if ((!puedeVerPlanPoi() && !$('tPlan').classList.contains('hidden')) ||
         (!puedeVerAsistentePoi() && !$('tAsistente').classList.contains('hidden'))) irTab('inicio');
@@ -4586,7 +4623,7 @@ var REP = [
 function pintarGerencial() { if(window.POIGerencial) POIGerencial.pintar($('rgPoi')); }
 function pintarRep() {
   var opp = esAdminPoi();
-  $('tRep').innerHTML = '<div class="panel"><h2>Reportes' + (S.cc ? ' · ' + esc(S.cc) : '') + '</h2><p class="sub">Descargas ' + (S.cc ? 'de ' + esc(S.cc) : 'de todas las unidades orgánicas') + ', con lo último guardado en el portal.</p><span class="msg" role="status"></span>' +
+  $('tRep').innerHTML = '<div class="panel"><h2>Reportes y descargas' + (S.cc ? ' · ' + esc(S.cc) : '') + '</h2><p class="sub">Descargas ' + (S.cc ? 'de ' + esc(S.cc) : 'de todas las unidades orgánicas') + ', con lo último guardado en el portal.</p><span class="msg" role="status"></span>' +
     REP.map(function (g, i) {
       return '<h3>' + g[0] + '</h3>' + (g[1].length ? '<div class="rep">' + g[1].map(function (r, k) { return ((r[4] && !opp) || (r[3] === repPlan && !puedeVerPlanPoi())) ? '' : '<div><b>' + r[0] + '</b><span>' + r[1] + '</span><button class="btn sec sm" type="button" data-r="' + i + '.' + k + '" aria-label="' + r[2] + ': ' + r[0] + '">' + r[2] + '</button></div>'; }).join('') + '</div>' : '<p class="empty">Por definir.</p>');
     }).join('') + '</div>';
