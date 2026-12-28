@@ -1,0 +1,37 @@
+.poi-test-notice{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.35em;min-height:34px;padding:6px 14px;text-align:center;background:#822c2e;color:#fff;font-size:.8rem;font-weight:600}
+#login{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);width:100%;min-height:calc(100vh - 34px);min-height:calc(100svh - 34px);background:#f6f9fd;color:#143252}
+#login .poi-login-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:clamp(32px,8vh,100px);padding:clamp(32px,5vw,98px) clamp(32px,7vw,136px) clamp(160px,25vh,270px);background:radial-gradient(ellipse at 94% 100%,#165880 0%,transparent 55%),linear-gradient(148deg,#071f42,#103b66 70%);color:#fff}
+#login .poi-login-identidad{display:flex;align-items:center;gap:14px}
+#login .poi-login-identidad strong{font-size:2.25rem;letter-spacing:-.06em;line-height:1;font-weight:700}
+#login .poi-login-identidad span{border-left:1px solid #80a6c5;padding-left:14px;color:#ecf5ff;font-size:.83rem}
+#login .poi-login-kicker{margin:0 0 12px;color:#95f2f2;font-size:.78rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}
+#login h1{margin:0;color:#fff;font-size:clamp(3rem,6.15vw,6.5rem);line-height:.98;letter-spacing:-.045em;font-family:inherit;font-weight:700}
+#login .poi-login-sigla{margin:18px 0 6px;font-size:clamp(1.1rem,1.5vw,1.45rem);font-weight:600;color:#eef9ff}
+#login .poi-login-texto{margin:0;max-width:35ch;font-size:1rem;color:#d1e3f4}
+#login .poi-login-rutas{position:absolute;z-index:-1;bottom:0;left:0;width:100%;height:clamp(140px,22vh,260px)}
+#login .poi-login-panel{display:grid;align-items:center;justify-items:center;min-width:0;padding:clamp(32px,6vw,96px);background:linear-gradient(145deg,#fff,#f6f9fd)}
+#login .login-card{width:100%;max-width:450px;min-width:0}
+#login .login-card .poi-login-kicker{color:#075083}
+#login .login-card h2{margin:0 0 10px;color:#0b2a4c;font-size:clamp(2rem,3.25vw,3.15rem);line-height:1.05;letter-spacing:-.035em;font-family:inherit;font-weight:700}
+#login .poi-login-lead{margin:0 0 24px;color:#415a73;max-width:38ch}
+#login label{margin:16px 0 6px;color:#173653;font-size:.89rem;font-weight:600}
+#login .inp{min-height:48px;padding:10px 13px;border-color:#8099b4;background:#fff;font-size:1rem}
+#login .inp:focus-visible,#login button:focus-visible,#login summary:focus-visible{outline:2px solid #1c66ba;outline-offset:3px}
+#login #luAyuda{display:block;margin-top:5px;color:#435c75;font-size:.82rem}
+#login #bLogin{display:flex;justify-content:center;gap:10px;align-items:center;width:100%;min-height:48px;margin:20px 0 0;background:#1056a0;border-color:#1056a0;color:#fff;font-weight:700}
+#login #bLogin:not(:disabled):hover{background:#0a417d}
+#login #lErr:empty{display:none}
+#login #lErr:not(:empty){min-height:0;padding:10px 12px;background:#fff3e3;color:#762e17;border:1px solid #efc59b;border-radius:8px}
+#login .poi-login-ayuda{margin-top:16px;color:#164b7a}
+#login .poi-login-ayuda summary{padding:4px 0;cursor:pointer;font-weight:600}
+#login .poi-login-ayuda p{margin:6px 0 0;color:#415a73}
+#login .poi-login-nota{border-top:1px solid #cadbed;margin:18px 0 0;padding-top:12px;color:#435c75;font-size:.82rem}
+@media(max-width:800px){
+  #login{grid-template-columns:minmax(0,1fr)}
+  #login .poi-login-hero{padding:26px clamp(20px,6vw,52px) 76px;gap:25px}
+  #login h1{font-size:clamp(2.45rem,8vw,4rem)}
+  #login h1 br{display:none}
+  #login .poi-login-sigla{margin:9px 0 4px}
+  #login .poi-login-rutas{height:69px}
+  #login .poi-login-panel{padding:28px clamp(20px,6vw,52px) 38px}
+}
