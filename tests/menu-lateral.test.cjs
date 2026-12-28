@@ -13,7 +13,7 @@ for(const s of d.scripts){
 const $=sel=>d.querySelector(sel);
 d.getElementById('app').classList.remove('hidden');
 const botones=[...d.querySelectorAll('#poiMenu button')].map(b=>b.textContent.trim());
-assert.deepEqual(botones,['Inicio','Bandeja','Programación','Reprogramación','Ejecución financiera','Seguimiento físico','CNM',
+assert.deepEqual(botones,['Inicio','Bandeja','Programación','Reprogramación','Ejecución financiera','Seguimiento físico','CMN',
   'Plan de Gestión','Articulación al PEI','Reporte Gerencial','Reportes y descargas','Asistente POI','Descargar Excel','Historial','Cambiar mi contraseña','Gestión de usuarios y roles']);
 assert.deepEqual([...d.querySelectorAll('#poiMenu [role=group]')].map(g=>d.getElementById(g.getAttribute('aria-labelledby')).textContent),
   ['Principal','Gestión del POI','Análisis y reportes','Soporte y administración']);
