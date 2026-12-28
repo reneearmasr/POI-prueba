@@ -283,7 +283,6 @@ table.pnl tbody tr:hover td{background:var(--acc2)}
 @media(max-width:640px){.rl{grid-template-columns:1fr;gap:8px}.kpi .v{font-size:24px}}
 @media(prefers-reduced-motion:no-preference){.rl-bar i{transition:width .5s ease}}
 /* Historial */
-#bHist[aria-pressed="true"]{background:#fff;color:var(--ink);border-color:#fff}
 .h-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .h-f{display:grid;grid-template-columns:repeat(3,minmax(120px,170px)) minmax(180px,1fr) auto;gap:10px;align-items:end;margin:14px 0 18px}
 .h-f label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:4px;margin:0}
@@ -645,11 +644,7 @@ table.pm-t{font-size:12.5px}
     <span class="sp"></span>
     <select id="selPer" class="hidden" aria-label="Periodo"></select>
     <select id="selCc" class="hidden" aria-label="Centro de costo"></select>
-    <button id="bPanel" class="hidden" type="button">Panel general</button>
-    <button id="bHist" type="button" aria-pressed="false">Historial</button>
-    <button id="bExp" class="hidden" type="button">Descargar Excel</button>
-    <button id="bClave" type="button">Contraseñas</button>
-    <button id="bOut">Salir</button>
+    <button type="button" id="bOut">Salir</button>
   </header>
   <div class="poi-menu-movil">
     <button id="bMenuModulos" type="button" aria-expanded="false" aria-controls="poiMenu"><span aria-hidden="true">☰</span> Menú de módulos</button>
@@ -679,6 +674,9 @@ table.pm-t{font-size:12.5px}
       <div class="poi-menu-grupo" id="poiMenuSoporteGrupo" role="group" aria-labelledby="poiMenuSoporte">
         <p id="poiMenuSoporte" class="poi-menu-titulo">Soporte y administración</p>
         <button type="button" data-t="asistente">Asistente POI</button>
+        <button id="bExp" class="hidden" type="button">Descargar Excel</button>
+        <button id="bHist" type="button" aria-pressed="false">Historial</button>
+        <button id="bClave" type="button" aria-haspopup="dialog" aria-controls="dlgClave">Cambiar mi contraseña</button>
         <button id="bUsr" class="hidden" type="button" aria-haspopup="dialog" aria-controls="dlgUsr">Gestión de usuarios y roles</button>
       </div>
     </nav>
@@ -953,7 +951,8 @@ function hVal(v, cls) { if (v == null || v === '') return '<span class="' + cls 
 function abrirHist() {
   document.querySelectorAll('nav button[data-t]').forEach(function (x) { x.classList.remove('on'); x.removeAttribute('aria-current'); });
   TABS.forEach(function (t) { $(t[1]).classList.add('hidden'); }); $('tHist').classList.remove('hidden');
-  $('bHist').setAttribute('aria-pressed', 'true'); cargarHist(false);
+  $('bHist').setAttribute('aria-pressed', 'true'); $('bHist').classList.add('on');
+  cerrarMenuModulosTrasSeleccion(); cargarHist(false);
 }
 function cerrarHist() { document.querySelector('nav button[data-t="prog"]').click(); }
 function cargarHist(mas) {
@@ -1900,7 +1899,7 @@ document.querySelectorAll('nav button[data-t]').forEach(function (b) {
     if (b.dataset.t === 'ger') pintarGerencial();
     if (b.dataset.t === 'rep') pintarRep();
     cerrarMenuModulosTrasSeleccion();
-    $('tHist').classList.add('hidden'); $('bHist').setAttribute('aria-pressed', 'false');
+    $('tHist').classList.add('hidden'); $('bHist').setAttribute('aria-pressed', 'false'); $('bHist').classList.remove('on');
   };
 });
 
@@ -1927,7 +1926,7 @@ function cargar() {
     (S.data.tareas = S.data.tareas || []).forEach(function (t) { t.k = 's' + (++S.seq); }); (S.data.recursos = S.data.recursos || []).forEach(function (r) { r.k = 's' + (++S.seq); });
     normSinTecho(S.data.recursos);
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-    $('hArea').textContent = esAdminPoi() ? j.sesion.rol + ' · ' + (j.sesion.cc || 'Panel general') : j.sesion.rol + ' · ' + j.sesion.cc + ' · ' + j.sesion.nombre;
+    $('hArea').textContent = esAdminPoi() ? j.sesion.rol + ' · ' + (j.sesion.cc || 'Todas las unidades') : j.sesion.rol + ' · ' + j.sesion.cc + ' · ' + j.sesion.nombre;
     if (j.anios) YS = j.anios;
     S.periodo = j.periodo || { anio_ini: +YS[0], estado: 'ACTIVO' }; S.per = S.periodo.anio_ini;
     $('hTit').textContent = 'POI ' + YS[0] + '–' + YS[2] + ' · ATU';
@@ -1937,10 +1936,10 @@ function cargar() {
     var sel = $('selCc'), admin = esAdminPoi(), elegir = puedeElegirPoi();
     sel.classList.toggle('hidden', !elegir);
     sel.disabled = !elegir;
-    sel.innerHTML = elegir ? (admin ? '<option value="">Panel general</option>' : '') +
+    sel.innerHTML = elegir ? (admin ? '<option value="">Todas las unidades</option>' : '') +
       (j.centros || []).map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') : '';
     if (elegir) sel.value = S.cc;
-    ['bExp','bPanel'].forEach(function (k) { $(k).classList.toggle('hidden', !admin); });
+    $('bExp').classList.toggle('hidden', !admin);
     $('bUsr').classList.toggle('hidden', !puedeGestionarUsuariosPoi());
     document.querySelector('nav button[data-t="asistente"]').classList.toggle('hidden', !puedeVerAsistentePoi());
     $('poiMenuSoporteGrupo').classList.toggle('hidden', !puedeVerAsistentePoi() && !puedeGestionarUsuariosPoi());
@@ -4508,6 +4507,10 @@ function pintarBandeja() {
 
 // ---------- OPP: descarga de toda la base en Excel ----------
 $('bExp').onclick = function () {
+  if (!esAdminPoi()) return;
+  if ($('app').dataset.menuAbierto === 'true' && $('bMenuModulos').getClientRects().length) {
+    menuModulos(false); $('bMenuModulos').focus();
+  }
   var btn = this; btn.disabled = true; btn.textContent = 'Preparando…';
   api('exportar').then(function (j) {
     if (!j.ok) { btn.disabled = false; btn.textContent = 'Descargar Excel'; alert(j.error || 'No se pudo descargar.'); return; }
@@ -4631,7 +4634,6 @@ function pintarRep() {
 }
 
 // ---------- Cabecera: panel general y usuarios (OPP) ----------
-$('bPanel').onclick = function () { if (!esAdminPoi()) return; irTab('prog'); elegirCentroPoi(''); };
 var USUARIOS_POR_PAGINA = 20;
 function pintarUsuarios() {
   var q = norm($('uQ').value), filtroRol = $('uRolFiltro').value;
@@ -4799,9 +4801,12 @@ $('dlgUsr').onkeydown = function (ev) {
 $('bClave').onclick = function () {
   ['cA', 'cN', 'cR'].forEach(function (k) { $(k).value = ''; });
   $('cMsg').textContent = '';
-  $('dlgClave').classList.remove('hidden'); $('cA').focus();
+  cerrarMenuModulosTrasSeleccion(); $('dlgClave').classList.remove('hidden'); $('cA').focus();
 };
-$('bClX').onclick = function () { $('dlgClave').classList.add('hidden'); };
+$('bClX').onclick = function () {
+  $('dlgClave').classList.add('hidden');
+  ($('bMenuModulos').getClientRects().length ? $('bMenuModulos') : $('bClave')).focus();
+};
 $('bCl').onclick = function () {
   var m = $('cMsg'); m.className = 'msg bad';
   if ($('cN').value.length < 8) { m.textContent = 'Mínimo 8 caracteres.'; return; }
