@@ -7,7 +7,13 @@ AS $function$
 declare accion text := coalesce(p ->> 'accion', ''); s jsonb; cc text; det text; r jsonb; per int; nue int; est text; perfil jsonb; rol_poi text; v2 boolean := poi_prueba.roles_habilitados();
 begin
   if accion = 'ping' then insert into poi_prueba.latido(aos) select count(*) from poi_prueba.ao; return jsonb_build_object('ok', true, 'hora', now(), 'aos', (select count(*) from poi_prueba.ao)); end if;
-  if accion = 'login' then return poi_prueba.login(p); end if;
+  if accion = 'login' then
+    if not v2 and exists (select 1 from poi_prueba.rol_poi_auditoria a
+      where a.usuario=lower(btrim(coalesce(p->>'usuario',''))) and a.nuevo->>'evento'='crear_usuario') then
+      return jsonb_build_object('ok', false, 'error', 'Usuario o contraseña incorrectos.');
+    end if;
+    return poi_prueba.login(p);
+  end if;
   if accion = 'claveUnica' then
     if v2 then perform poi_prueba.falla('Usa una cuenta nominal.'); end if;
     if not exists (select 1 from poi_prueba.usuario where usuario = 'prueba.admin' and hash = poi_prueba.hash(usuario, coalesce(p ->> 'maestra', ''))) then return jsonb_build_object('ok', false, 'error', 'No autorizado.'); end if;
@@ -16,8 +22,12 @@ begin
     return jsonb_build_object('ok', true);
   end if;
   s := poi_prueba.sesion(p ->> 'token');
-  if not v2 and accion in ('usuarios','guardarRol','restablecerClave') then
+  if not v2 and accion in ('usuarios','guardarRol','restablecerClave','crearUsuario') then
     perform poi_prueba.falla('Gestión reservada a ADMIN nominal.');
+  end if;
+  if not v2 and exists (select 1 from poi_prueba.rol_poi_auditoria a
+     where a.usuario=s->>'u' and a.nuevo->>'evento'='crear_usuario') then
+    raise exception using errcode='PT401', message='Sesión no disponible. Vuelve a ingresar.';
   end if;
   if accion in ('cambiarClave', 'nuevoPeriodo') then return jsonb_build_object('ok', false, 'error', 'No disponible en la copia de prueba.'); end if;
   if v2 then
@@ -38,6 +48,7 @@ begin
     s := s || jsonb_build_object('r',case when rol_poi='ADMIN' then 'OPP' else 'AREA' end,'cc',cc);
     if accion='usuarios' then return poi_prueba.roles_listar(); end if;
     if accion='guardarRol' then return poi_prueba.roles_guardar(s->>'u',p); end if;
+    if accion='crearUsuario' then return poi_prueba.crear_usuario(s,p); end if;
     if accion='nmpAnexos' and rol_poi<>'ADMIN' and
        (not exists (select 1 from poi_prueba.nmp n where n.numero=p->>'numero' and n.centro_costo=cc)
         or exists (select 1 from poi_prueba.nmp n where n.numero=p->>'numero' and n.centro_costo is distinct from cc)) then
@@ -72,7 +83,8 @@ begin
       if v2 then
         if rol_poi<>'ADMIN' then r := r - 'cert_visto'; end if;
         r := r || jsonb_build_object('sesion',(r->'sesion') || jsonb_build_object('rol',rol_poi),
-            'centros',perfil->'centros_poi','roles_v2',true,'sm1_disponible',true,'contribucion_disponible',true,'restablecer_disponible',rol_poi='ADMIN');
+            'centros',perfil->'centros_poi','roles_v2',true,'sm1_disponible',true,'contribucion_disponible',true,'restablecer_disponible',rol_poi='ADMIN',
+            'crear_usuario_disponible',rol_poi='ADMIN');
       end if;
       -- Solo etiquetas de vínculo en la matriz PA2, sin los datos del Plan.
       if v2 then

@@ -5,7 +5,7 @@ const {JSDOM}=require('jsdom');
  const dom=new JSDOM(readFileSync('index.html','utf8'),{url:'https://poi.test',runScripts:'outside-only'});
  const {window:w}=dom,d=w.document;
  for(const s of d.scripts){
-  if(s.src){const path=new URL(s.src).pathname.slice(1); if(['inicio-poi.js','poimat.js','seguimiento-fisico.js','seguimiento.js','asistente-poi.js'].includes(path))w.eval(readFileSync(path,'utf8'));}
+  if(s.src){const path=new URL(s.src).pathname.slice(1); if(['inicio-poi.js','poimat.js','seguimiento-fisico.js','seguimiento.js','asistente-poi.js','alta-usuarios-poi.js'].includes(path))w.eval(readFileSync(path,'utf8'));}
   else if(!s.type||s.type==='text/javascript')w.eval(s.textContent);
  }
  w.eval(`S.token='fixture'; S.sesion={rol:'UNIDAD',cc:'A'}; S.cc='A'; S.per=2027; S.data={roles_v2:true,sm1_disponible:true,accesos_poi:{plan_gestion:true},plan:[{numero:'1',estado:'OK'}]};

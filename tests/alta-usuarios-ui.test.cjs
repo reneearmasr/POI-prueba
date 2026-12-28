@@ -1,0 +1,68 @@
+const {JSDOM}=require('jsdom');
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+(async()=>{
+  const dom=new JSDOM(readFileSync('index.html','utf8'),{url:'https://poi.test/',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  for(const s of d.scripts){
+    if(s.src && new URL(s.src).pathname!=='/config.js'){
+      vm.runInContext(readFileSync(new URL(s.src).pathname.slice(1),'utf8'),dom.getInternalVMContext());
+    } else if(!s.src && (!s.type || s.type==='text/javascript')) w.eval(s.textContent);
+  }
+  w.eval(`S.token='fixture'; S.sesion={rol:'ADMIN',cc:''}; S.cc=''; S.data={roles_v2:true,crear_usuario_disponible:false};`);
+  const by=id=>d.getElementById(id), tick=()=>new Promise(r=>setImmediate(r));
+  const post=[];
+  const centros=['DAAS','UPO','UP'];
+  const usuarios=[{usuario:'otro',nombre:'Otro perfil',rol:'UNIDAD',centros:['DAAS'],activo:true}];
+  w.api=async (accion,p)=>{
+    if (accion==='usuarios') return {ok:true,centros,usuarios:usuarios.slice()};
+    post.push({accion,usuario:p.usuario,nombre:p.nombre,rol:p.rol,centros:Array.from(p.centros),claveValida:p.clave.length===27});
+    usuarios.push({usuario:p.usuario,nombre:p.nombre,rol:p.rol,centros:Array.from(p.centros),activo:true});
+    return {ok:true,usuario:p.usuario};
+  };
+  const open=async()=>{by('bUsr').onclick();await tick();};
+  await open();
+  assert.ok(by('uAltaPoi').classList.contains('hidden'));
+  w.eval('S.data.crear_usuario_disponible=true');
+  await open();
+  assert.ok(!by('uAltaPoi').classList.contains('hidden'));
+  assert.equal(by('uAltaPoi').disabled,false);
+  by('uAltaPoi').click();
+  assert.deepEqual(Array.from(by('altaRolPoi').options).map(o=>o.value),['','JEFE_OPP','JEFE_UPO','JEFE_UP','SEC_UPO','SEC_UP']);
+  const rol=r=>{by('altaRolPoi').value=r; by('altaRolPoi').dispatchEvent(new w.Event('change'));};
+  const cred=()=>{by('altaClavePoi').value='credencial-ficticia-pruebas';by('altaRepitePoi').value=by('altaClavePoi').value;};
+  const submit=()=>by('formAltaUsuarioPoi').onsubmit(new w.Event('submit',{cancelable:true}));
+  rol('SEC_UP');
+  assert.ok(!by('altaAmbitoPoi').classList.contains('hidden'));
+  by('altaUsuarioPoi').value='sector.prueba'; by('altaNombrePoi').value='Sectorista de prueba'; cred();
+  await submit(); assert.equal(post.length,0); assert.match(by('altaMsgPoi').textContent,/Selecciona uno o más centros/);
+  by('altaCentrosPoi').querySelector('input').checked=true;
+  rol('JEFE_UPO');
+  assert.ok(by('altaAmbitoPoi').classList.contains('hidden'));
+  assert.equal(by('altaCentrosPoi').querySelector('input').checked,false);
+  by('altaUsuarioPoi').value='jefatura.prueba';
+  by('altaRepitePoi').value='no coincide';
+  await submit(); assert.equal(post.length,0); assert.match(by('altaMsgPoi').textContent,/no coinciden/);
+  cred();await submit();
+  assert.deepEqual(post[0].centros,[]);
+  assert.equal(post[0].accion,'crearUsuario');
+  assert.equal(by('altaClavePoi').value,'');
+  assert.match(by('altaResultadoPoi').textContent,/jefatura.prueba creada y activa/);
+  assert.match(by('uList').textContent,/jefatura.prueba.*Todas.*JEFE_UPO.*Activo/);
+  by('uAltaPoi').click();
+  rol('SEC_UPO');
+  by('altaUsuarioPoi').value='sector.prueba';by('altaNombrePoi').value='Sectorista de prueba';cred();
+  by('altaCentrosPoi').querySelector('input[value=DAAS]').checked=true;
+  by('altaCentrosPoi').querySelector('input[value=UP]').checked=true;
+  await submit();
+  assert.deepEqual(post[1].centros,['DAAS','UP']);
+  assert.equal(by('altaRepitePoi').value,'');
+  by('uAltaPoi').click();cred();by('bUsrX').onclick();
+  assert.equal(by('altaClavePoi').value,'');
+  w.eval("S.sesion.rol='UNIDAD'");
+  await open();
+  assert.ok(by('dlgUsr').classList.contains('hidden'));
+  w.close();
+  console.log('Alta: cinco roles, alcance, confirmación, asignaciones y no exposición de la clave conformes en DOM local.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

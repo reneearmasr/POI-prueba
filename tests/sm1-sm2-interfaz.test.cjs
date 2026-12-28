@@ -6,7 +6,7 @@ const html=readFileSync('index.html','utf8');
 (async()=>{
  const dom=new JSDOM(html,{url:'https://poi.test/',runScripts:'outside-only'});
  const w=dom.window,d=w.document;
- for(const s of d.scripts){if(s.src){const path=new URL(s.src);if(!['inicio-poi.js','poimat.js','seguimiento-fisico.js','seguimiento.js'].includes(path.pathname.slice(1)))continue;vm.runInContext(readFileSync(path.pathname.slice(1),"utf8"),dom.getInternalVMContext());}else if(!s.type||s.type==='text/javascript'){w.eval(s.textContent);}}
+ for(const s of d.scripts){if(s.src){const path=new URL(s.src);if(!['inicio-poi.js','poimat.js','seguimiento-fisico.js','alta-usuarios-poi.js','seguimiento.js'].includes(path.pathname.slice(1)))continue;vm.runInContext(readFileSync(path.pathname.slice(1),"utf8"),dom.getInternalVMContext());}else if(!s.type||s.type==='text/javascript'){w.eval(s.textContent);}}
  w.eval(`
    const m=Array(12).fill(1);
    S.sesion={usuario:'fixture',rol:'UNIDAD',cc:'A'};S.cc='A';S.per=2027;S.token='fixture';S.periodo={estado:'ACTIVO'};YS=['2027','2028','2029'];

@@ -126,3 +126,23 @@ ejecutar migraciones anteriores sobre este router. No cambia contraseñas, perfi
 Pruebas con datos ficticios: `node supabase/roles/roles-poi.test.mjs`,
 `node tests/modulos-roles.test.cjs`, `node tests/contribucion-bd.test.mjs` y
 `node tests/contribucion-ui.test.cjs`.
+
+## Alta nominal de jefaturas y sectoristas
+
+Tras aplicar `Instalacion_permisos_contribucion.sql`, respalda el router de la
+base de pruebas y ejecuta `Instalacion_alta_usuarios.sql` completo. No crea
+cuentas ni cambia claves al instalar. No reapliques migraciones anteriores sobre
+este router. Tras volver a entrar como ADMIN, abre **Gestión de usuarios y
+roles → Crear usuario**.
+
+- **Jefaturas:** JEFE_OPP, JEFE_UPO y JEFE_UP consultan todas las unidades,
+  sin asignarles centros manualmente. Se mantiene la excepción ya aprobada
+  para las tres validaciones del JEFE_UPO.
+- **Sectoristas:** SEC_UPO y SEC_UP requieren uno o más centros del catálogo.
+  El servidor verifica el rol de ADMIN, centros y usuario nominal único.
+- Ingresa el usuario, nombre de la persona y contraseña inicial. La pantalla no
+  recupera ni envía claves por correo. La auditoría registra quién creó la cuenta
+  y su alcance, sin contraseña. No compartas la contraseña en el repositorio.
+
+Pruebas locales: `node tests/alta-usuarios-ui.test.cjs` y
+`node supabase/roles/alta-usuarios.test.mjs`.
