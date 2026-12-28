@@ -40,7 +40,7 @@ begin
     ) then raise exception using errcode='PT401', message='La sesión cambió. Vuelve a ingresar.'; end if;
     perfil := poi_prueba.roles_perfil(s->>'u');
     rol_poi := perfil->>'rol_poi';
-    if accion not in ('sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
+    if accion not in ('reporteGerencial','sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
       perform poi_prueba.falla('Tu rol no permite esta operación.');
     end if;
     cc := poi_prueba.roles_centro(perfil, p->>'cc');
@@ -59,6 +59,13 @@ begin
     if s ->> 'r' = 'OPP' then cc := poi_prueba.t(p ->> 'cc'); end if;
   end if;
   per := case when coalesce(p ->> 'periodo', '') ~ '^\d{4}$' then (p ->> 'periodo')::int else null end;
+  if accion='reporteGerencial' then
+    if not v2 then perform poi_prueba.falla('El Reporte Gerencial requiere una cuenta nominal.'); end if;
+    if (p->'institucional')='true'::jsonb and coalesce(rol_poi,'') not in ('ADMIN','JEFE_OPP','JEFE_UPO','JEFE_UP') then
+      perform poi_prueba.falla('El consolidado institucional corresponde a los perfiles autorizados.');
+    end if;
+    return poi_prueba.reporte_gerencial(per,cc,coalesce((p->'institucional')='true'::jsonb,false),p->>'mes');
+  end if;
   if accion in ('sm1Datos','sm1Guardar','sm1Descargar') then
     if not v2 then perform poi_prueba.falla('Seguimiento físico no habilitado en la base.'); end if;
     return poi_prueba.sm1_api(s,rol_poi,cc,per,p);
