@@ -858,7 +858,7 @@ function cabeceras() {
 // Estos controles protegen la navegación, no reemplazan la autorización en la API.
 function esAdminPoi() { return !!(S.token && S.sesion && ['OPP', 'ADMIN'].includes(S.sesion.rol)); }
 function puedeVerPlanPoi() {
-  return !!(S.data && S.data.accesos_poi?.plan_gestion === true && ['JEFE_OPP','JEFE_UPO'].includes(S.sesion?.rol));
+  return !!(S.data && S.data.accesos_poi?.plan_gestion === true && ['ADMIN','JEFE_OPP','JEFE_UPO'].includes(S.sesion?.rol));
 }
 function puedeVerAsistentePoi() {
   return !!(S.data?.roles_v2 && ['ADMIN','UNIDAD','SEC_UPO','SEC_UP','JEFE_UO','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(S.sesion?.rol));
