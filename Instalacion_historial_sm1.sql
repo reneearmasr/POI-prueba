@@ -1,4 +1,5 @@
 -- Solo POI-prueba. Ejecutar después de Instalacion_metas_contribucion_sm1.sql.
+-- Si ya instalaste la versión anterior del historial, vuelve a ejecutar este archivo actualizado.
 begin;
 do $$ begin
   if to_regprocedure('poi_prueba.sm1_meta_mes(jsonb,text[],text,integer)') is null then
@@ -27,7 +28,9 @@ begin
     end if;
     return jsonb_build_object('ok',true,'historial',coalesce((
       select jsonb_agg(jsonb_build_object('evento',h.evento,'estado',h.registro->>'estado',
-         'actor',h.registro->>'actor','fecha',h.registro->>'actualizado') order by h.version)
+         'actor',h.registro->>'actor','fecha',h.registro->>'actualizado')
+         || case when h.evento='observar' then jsonb_build_object('motivo',h.registro->>'observacion')
+                 else '{}'::jsonb end order by h.version)
       from poi_prueba.sm1_historial h where h.periodo=per and h.mes=m and h.cc=ambito and h.aoi=a
     ),'[]'::jsonb));
   end if;
