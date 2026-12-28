@@ -1,0 +1,22 @@
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const sandbox = vm.createContext({});
+vm.runInContext(fs.readFileSync(require.resolve('../poimat.js'),'utf8'),sandbox);
+const p = sandbox.POIMat, metas=Array(12).fill(1), n={acum:true,valores:metas,anual:12};
+function cambio(mes, v){ return metas.map((x,i)=>i===mes ? v:x); }
+assert.equal(p.mesEditable('2027-01-21',2027,20,25,false),0);
+assert.equal(p.mesEditable('2027-04-25',2027,20,25,false),3);
+assert.equal(p.mesEditable('2027-02-29',2027,20,31,false),-1);
+assert.equal(p.mesEditable('2027-01-19',2027,20,25,false),-1);
+assert.equal(p.mesEditable('2027-01-26',2027,20,25,false),-1);
+assert.equal(p.mesEditable('2028-01-21',2027,20,25,false),-1);
+assert.equal(p.mesEditable('2027-01-21',2027,20,25,true),-1);
+assert.equal(p.validar(n,cambio(0,3),'2027-01-21',2027,20,25,false),'');
+assert.match(p.validar(n,cambio(1,3),'2027-01-21',2027,20,25,false),/Solo se puede/);
+assert.match(p.validar(n,cambio(2,3),'2027-04-20',2027,20,25,false),/Solo se puede/);
+assert.match(p.validar(n,cambio(3,3),'2027-04-20',2027,20,25,true),/periodo cerrado/);
+assert.match(p.validar(n,cambio(3,1.001),'2027-04-20',2027,20,25,false),/dos decimales/);
+assert.equal(p.anual(cambio(3,3),true),14);
+assert.equal(p.anual(cambio(3,3),false),3);
+console.log('14 controles SM2 conformes');

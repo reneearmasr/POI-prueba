@@ -57,9 +57,9 @@ conexión original de la copia de prueba.
   suma los meses para una fila acumulable; para una no acumulable muestra
   el mayor valor. Si no hay regla disponible muestra «—».
 - **Reprogramación:** la fecha y la ventana son de simulación (20–25 de
-  forma predeterminada). Los meses anteriores y periodos cerrados se
-  mantienen bloqueados. Se puede ajustar al alza o a la baja, o trasladar
-  metas sin variar el total. El sustento es obligatorio para ver el impacto
+  forma predeterminada). Solo se puede ajustar el mes de la fecha
+  simulada en Lima. Los otros once meses quedan bloqueados. Los periodos
+  cerrados son de solo consulta. No se permite trasladar metas entre meses. El sustento es obligatorio para ver el impacto
   y descargar la propuesta de prueba. Las alertas PA3 son referenciales.
 - **Pendiente para SM2 operativo:** la API de este repositorio no incluye
   servicio SM2. Para habilitar remisión, revisión, devolución y aprobación
@@ -71,3 +71,20 @@ conexión original de la copia de prueba.
 
 ## Acceso por usuario y unidad
 La interfaz distingue roles y centros autorizados por el servidor. La pantalla permite administrar permisos de cuentas existentes cuando se activa el nuevo modelo en la base de pruebas. Mientras tanto, conserva el funcionamiento anterior. Consulta [instalación, activación y pruebas de roles](supabase/roles/README.md).
+
+## Seguimiento físico SM1 (portal de prueba)
+
+Bandeja por mes, estado y centro autorizado; cobertura, ficha, matriz PA2, avance mensual y acumulado SUMA, histórico, sustento y evidencia PDF. Diferencia la cantidad reportada por la unidad de la validada por Planeamiento. Cero es un registro; sin registro no se convierte en cero. Si el denominador es cero, el porcentaje no aplica.
+
+Solo es editable un corte habilitado por periodo. UNIDAD guarda y remite fichas de su centro; SEC_UPO observa o valida fichas de los centros asignados; ADMIN administra su ámbito y también puede operar, sin autorrevisión. La validación conserva la cantidad remitida, no la reemplaza con un valor ingresado por el revisor. Estado, evidencia y versiones quedan registrados. En SM4 el análisis y las medidas son obligatorios si la ejecución difiere de la meta. La revisión en esta entrega admite una observación general y su respuesta.
+
+### Activación separada (solo base de pruebas)
+
+No se ejecuta al publicar los archivos. El propietario debe tener instalado y activo el modelo de roles de PR #6, corroborar el catálogo y cuenta ADMIN, revisar permisos y respaldar la función API anterior. Aplicar `Instalacion_seguimiento_fisico.sql` en una transacción desde una cuenta propietaria. No se abre ningún corte al instalar; el propietario habilita explícitamente un mes del periodo y deja cerrados los demás. Revisar cuotas y retención de evidencia de prueba antes de habilitar escrituras. Máximo 4 MiB por PDF, sólo descarga autenticada. No cargar evidencia institucional en este portal de pruebas.
+
+Sin la API, la pestaña muestra la programación en consulta y no simula registros ni porcentajes de cobertura. El PA2 exportado por este portal no trae los metadatos de acumulación `PROMEDIO`, `ULTIMO` o `HITO` de Apps Script, ni un catálogo de hitos verificable; no se inventa su acumulado. La numeración y las reglas de agregación deben contrastarse con el PA2 real antes de activar. SM2 sigue siendo un simulador separado; este cambio no incorpora conciliación de SIAF (SM3), adjudicación de múltiples observaciones estructuradas ni aprobación de reprogramaciones.
+
+### Pruebas locales
+- `node tests/sm2-mes.test.cjs`
+- Instalar `@electric-sql/pglite@0.6.4` para desarrollo y ejecutar `node tests/sm1-bd.test.mjs`; usa funciones de negocio simuladas y datos ficticios.
+- `npm install --no-save --package-lock=false jsdom` y `node tests/sm1-sm2-interfaz.test.cjs` valida navegación y controles en DOM local.

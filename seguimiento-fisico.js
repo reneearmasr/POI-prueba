@@ -1,0 +1,134 @@
+/* SM1: programación en lectura; ejecución siempre desde el servicio autorizado. */
+'use strict';
+var POIFisico = (() => {
+  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'];
+  const estados = {SIN_REGISTRO:'Sin registro',BORRADOR:'Borrador',REMITIDO:'Por revisar',OBSERVADO:'Por subsanar',EN_CORRECCION:'En corrección',SUBSANADO:'Subsanado y reenviado',VALIDADO:'Validado'};
+  const num = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null;
+  const red = x => Math.round(x*100)/100;
+  function acumulado(v,mes,acum) {
+    const r=Array.from({length:mes+1},(_,i)=>num(v[i]));
+    // El PA2 de esta copia no distingue PROMEDIO, ÚLTIMO y otros métodos.
+    return acum !== true || r.includes(null) ? null : red(r.reduce((a,b)=>a+b,0));
+  }
+  function avance(e,m){return e==null || m==null ? null : m===0 ? 'No aplica' : red(e*100/m);}
+  function ejecutar(n,v) {
+    const hijos=n.hijos.map(k=>ejecutar(k,v));
+    const positivos=hijos.filter(k=>/^(s[ií]|true|1|x)$/i.test(String(k.representativa).trim()));
+    const aplican=n.tipo==='Actividad' ? (positivos.length?positivos:hijos) : hijos.filter(k=>k.contribuye&&!k.huerfano);
+    return {...n,hijos,ejecutado:n.automatico ? (aplican.length && aplican.every(k=>k.ejecutado!=null) ? red(aplican.reduce((a,k)=>a+k.ejecutado,0)) : null) : num(v[n.key])};
+  }
+  function arboles(datos,anio) {
+    const g=new Map();
+    for(const a of datos.aos||[]){const id=a.aoi||a.id_ao;if(!id)continue;if(!g.has(id))g.set(id,[]);g.get(id).push(a);}
+    return Array.from(g,([id,aos])=>POIMat.calcular(POIMat.arbol((datos.aoi||[]).find(x=>x.codigo===id),aos,datos.tareas||[],anio,anio)));
+  }
+  return {meses,estados,acumulado,avance,ejecutar,arboles};
+})();
+var SM1 = {mes:null,busca:'',estado:'',ficha:'',datos:null,alcance:'',seq:0,cargando:false,error:''};
+function pintarSeguimientoFisico(){
+  const root=$('poiFisico'); if(!root||!S.data||!S.sesion)return;
+  const {meses,estados,acumulado,avance,ejecutar,arboles}=POIFisico;
+  const anio=String(YS[0]); if(SM1.mes===null)SM1.mes=+matHoy().slice(5,7)-1;
+  const mes=SM1.mes, k=JSON.stringify([S.sesion.usuario,S.cc,anio,mes,S.token]);
+  if(SM1.alcance!==k){SM1.alcance=k;SM1.datos=null;SM1.error='';SM1.seq++;SM1.cargando=false;}
+  if(!S.cc){root.innerHTML='<div class="sm1-card"><h2>Seguimiento físico</h2><p>Selecciona un centro de costo autorizado en la cabecera.</p></div>';return;}
+  const conectado=S.data.sm1_disponible===true;
+  if(!conectado)SM1.datos=null;
+  if(conectado&&!SM1.datos&&!SM1.cargando&&!SM1.error){
+    const turno=++SM1.seq;SM1.cargando=true;
+    api('sm1Datos',{mes:mes+1}).then(j=>{
+      if(turno!==SM1.seq)return;SM1.cargando=false;
+      if(j?.ok)SM1.datos=j;else SM1.error=j?.error||'No se pudo consultar.';
+      pintarSeguimientoFisico();
+    }).catch(()=>{if(turno!==SM1.seq)return;SM1.cargando=false;SM1.error='No se pudo consultar.';pintarSeguimientoFisico();});
+  }
+  const fmt=(v,vacio='Sin registro')=>v==null?vacio:typeof v==='number'?fmt2(v):esc(v);
+  const pct=v=>v==null?'Sin registro':typeof v==='number'?fmt2(v)+' %':esc(v);
+  const trees=arboles(S.data,anio), fichas=new Map((SM1.datos?.fichas||[]).map(f=>[f.aoi,f]));
+  const estado=a=>fichas.get(a.id)?.estado||'SIN_REGISTRO';
+  const estadoTxt=a=>SM1.datos?(estados[estado(a)]||'Estado no reconocido'):'Sin datos de seguimiento';
+  const ejec=(a,f,i,validado)=>ejecutar(a,((validado?f?.validado:f?.reportado)||{})[i+1]||{});
+  const tree=trees.find(a=>a.id===SM1.ficha);
+  const aviso=SM1.cargando?'Consultando ejecución…':SM1.error||(!conectado?'Solo consulta de la programación PA2. La API de seguimiento físico aún no está habilitada en esta base.':SM1.datos&&!SM1.datos.abierto?'Corte sin ventana de registro habilitada: solo consulta.':'');
+  const avisoHtml=aviso?'<p role="status" class="sm1-aviso">'+esc(aviso)+(SM1.error?' <button type="button" id="sm1Retry">Reintentar</button>':'')+'</p>':'';
+  function reintentar(){if($('sm1Retry'))$('sm1Retry').onclick=()=>{SM1.error='';pintarSeguimientoFisico();};}
+  if(!tree){
+    const total=trees.length, cnt=Object.fromEntries(Object.keys(estados).map(e=>[e,trees.filter(a=>estado(a)===e).length]));
+    const mostrar=trees.filter(a=>(!SM1.datos||!SM1.estado||estado(a)===SM1.estado)&&(a.id+' '+a.nombre).toLowerCase().includes(SM1.busca.toLowerCase()));
+    root.innerHTML='<div class="sm1-card"><h2>Bandeja de actividades · Seguimiento físico</h2><div class="sm1-filtros"><label>Mes<select id="sm1Mes">'+meses.map((m,i)=>'<option value="'+i+'" '+(i===mes?'selected':'')+'>'+m+' '+esc(anio)+'</option>').join('')+'</select></label><label>Centro de costo<strong>'+esc(S.cc)+'</strong></label><label>Estado<select id="sm1Estado" '+(!SM1.datos?'disabled':'')+'><option value="">Todos</option>'+Object.entries(estados).map(([e,t])=>'<option value="'+e+'" '+(SM1.estado===e?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Actividad o código<input id="sm1Buscar" value="'+esc(SM1.busca)+'"></label><button id="sm1Limpiar" type="button">Limpiar filtros</button></div>'+avisoHtml+'</div>'+
+      '<div class="sm1-kpis"><div><strong>Cobertura</strong><b>'+(SM1.datos&&total?pct(Math.round(cnt.VALIDADO*10000/total)/100):'—')+'</b>'+(SM1.datos?cnt.VALIDADO+' de '+total+' fichas esperadas':total+' fichas de programación')+'</div>'+Object.entries(estados).map(([e,t])=>'<button type="button" data-sm1-estado="'+e+'" '+(!SM1.datos?'disabled':'')+'><strong>'+t+'</strong><b>'+(SM1.datos?cnt[e]:'—')+'</b></button>').join('')+'</div>'+
+      '<div class="sm1-card"><p>Cobertura: fichas validadas entre las esperadas del mes, incluidas las de meta cero.</p><div class="sm1-tabla"><table><thead><tr><th>Actividad o inversión</th><th>Ficha</th><th>Meta</th><th>Avance físico</th><th>Estado</th><th>Unidad</th><th>UM</th><th>Reportado</th><th>Validado</th></tr></thead><tbody>'+mostrar.map(a=>{
+        const f=fichas.get(a.id), r=ejec(a,f,mes,false),v=ejec(a,f,mes,true);
+        return '<tr><td><strong>'+esc(a.nombre)+'</strong><br>'+esc(a.id)+'</td><td><button type="button" data-sm1-abrir="'+esc(a.id)+'">Abrir</button></td><td>'+fmt(a.valores[mes],'—')+'</td><td>'+pct(avance(v.ejecutado,a.valores[mes]))+'</td><td>'+esc(estadoTxt(a))+'</td><td>'+esc(a.unidad||S.cc)+'</td><td>'+esc(a.um)+'</td><td>'+fmt(r.ejecutado)+'</td><td>'+fmt(v.ejecutado)+'</td></tr>';
+      }).join('')+'</tbody></table></div>'+(!mostrar.length?'<p>No hay actividades para los filtros seleccionados.</p>':'')+'</div>';
+    $('sm1Mes').onchange=e=>{SM1.mes=+e.target.value;pintarSeguimientoFisico();};
+    $('sm1Estado').onchange=e=>{SM1.estado=e.target.value;pintarSeguimientoFisico();};
+    $('sm1Buscar').oninput=e=>{SM1.busca=e.target.value;const p=e.target.selectionStart;pintarSeguimientoFisico();$('sm1Buscar').focus();$('sm1Buscar').setSelectionRange(p,p);};
+    $('sm1Limpiar').onclick=()=>{SM1.busca='';SM1.estado='';pintarSeguimientoFisico();};
+    root.querySelectorAll('[data-sm1-estado]').forEach(b=>b.onclick=()=>{SM1.estado=b.dataset.sm1Estado;pintarSeguimientoFisico();});
+    root.querySelectorAll('[data-sm1-abrir]').forEach(b=>b.onclick=()=>{SM1.ficha=b.dataset.sm1Abrir;pintarSeguimientoFisico();$('sm1Volver').focus();});
+    reintentar(); return;
+  }
+  const f=fichas.get(tree.id), r=ejec(tree,f,mes,false),v=ejec(tree,f,mes,true);
+  const indices=validado=>Array.from({length:12},(_,i)=>new Map(POIMat.lista(ejec(tree,f,i,validado)).map(n=>[n.key,n.ejecutado])));
+  const idxR=indices(false), idxV=indices(true), serie=(idx,key)=>idx.map(m=>m.get(key));
+  const cr=serie(idxR,tree.key), cv=serie(idxV,tree.key);
+  const delta=(e,m)=>e==null||m==null?'Sin registro':fmt2(e-m);
+  const resumen=(titulo,meta,rep,val)=>'<div class="sm1-card"><h3>'+titulo+'</h3><p>Meta '+fmt(meta,'—')+' '+esc(tree.um)+'</p><div class="sm1-tabla"><table><thead><tr><th>Indicador</th><th>Reportado · UO</th><th>Validado · Planeamiento</th></tr></thead><tbody><tr><th>Ejecución</th><td>'+fmt(rep)+'</td><td>'+fmt(val)+'</td></tr><tr><th>Avance</th><td>'+pct(avance(rep,meta))+'</td><td>'+pct(avance(val,meta))+'</td></tr><tr><th>Desviación</th><td>'+delta(rep,meta)+'</td><td>'+delta(val,meta)+'</td></tr></tbody></table></div></div>';
+  const editable=f?.puede_editar===true, revisable=f?.puede_revisar===true;
+  const controles=(f?.observacion?'<p class="sm1-aviso">Observación: '+esc(f.observacion)+'</p>':'')+
+    ((editable||revisable||f?.estado)?'<div class="sm1-card" id="sm1SustentoPanel"><h3>SM4 · Sustento</h3>'+
+    [['sm1Sustento','Análisis y justificación','sustento'],['sm1Evidencia','Evidencia o referencia','evidencia'],['sm1Medidas','Medidas correctivas','medidas']].map(([id,l,key])=>'<label>'+l+'<textarea id="'+id+'" maxlength="2500" '+(!editable?'readonly':'')+'>'+esc(f?.[key]||'')+'</textarea></label>').join('')+
+    ((editable&&['OBSERVADO','EN_CORRECCION'].includes(f.estado))?'<label>Respuesta a la observación<textarea id="sm1Respuesta" maxlength="600">'+esc(f.respuesta||'')+'</textarea></label>':f?.respuesta?'<p>Respuesta: '+esc(f.respuesta)+'</p>':'')+(f?.tiene_pdf?'<button id="sm1PdfBajar" type="button">Descargar evidencia PDF</button> ':'')+(editable?'<label>Evidencia PDF (hasta 4 MiB)<input type="file" id="sm1Pdf" accept=".pdf,application/pdf"></label><button type="button" data-sm1-op="guardar">Guardar borrador</button> <button type="button" data-sm1-op="remitir">Remitir a Planeamiento</button>':revisable?'<label>Observación<textarea id="sm1Obs" maxlength="2500"></textarea></label><button type="button" data-sm1-op="observar">Observar</button> <button type="button" data-sm1-op="validar">Validar</button>':'')+' <span id="sm1Msg" role="status"></span></div>':'');
+  const historico=(l,s)=>'<tr><th>'+l+'</th>'+s.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>';
+  const val=(n)=>idxV[mes].get(n.key), acum=(n,idx)=>acumulado(serie(idx,n.key),mes,n.acum);
+  root.innerHTML='<div class="sm1-card"><button type="button" id="sm1Volver">← Bandeja</button><h2>'+esc(tree.nombre)+'</h2><p>'+esc(tree.id)+' · '+esc(tree.unidad||S.cc)+' · '+meses[mes]+' '+esc(anio)+' · '+esc(estadoTxt(tree))+'</p></div><div class="sm1-seccion">SM1 · Avance físico</div>'+avisoHtml+
+    '<div class="sm1-resumen">'+resumen('Mes · '+meses[mes],tree.valores[mes],r.ejecutado,v.ejecutado)+resumen('Acumulado · Enero a '+meses[mes],acumulado(tree.valores,mes,tree.acum),acumulado(cr,mes,tree.acum),acumulado(cv,mes,tree.acum))+'</div>'+
+    '<p>Sin registro: dato ausente. No aplica: meta cero. El acumulado SUMA requiere datos completos; otros métodos no se infieren.</p>'+
+    '<div class="sm1-card sm1-tabla"><table><thead><tr><th>Nivel y descripción</th><th>UM</th><th>Contribuye</th><th>Método</th><th>Meta</th><th>Reportado</th><th>Validado</th><th>Meta acum.</th><th>Validado acum.</th><th>% mes reportado</th><th>% mes validado</th><th>% acum. validado</th></tr></thead><tbody>'+
+    POIMat.lista(r).map(n=>{const niv=['Actividad','Secuencia','Tarea','Acción'].indexOf(n.tipo), va=val(n), ma=acumulado(n.valores,mes,n.acum), av=acum(n,idxV);
+      return '<tr class="sm1-n'+niv+'"><th><small>'+esc(n.tipo)+' '+esc(n.id)+'</small><br>'+esc(n.nombre)+'</th><td>'+esc(n.um)+'</td><td>'+(n.contribuye==null?'—':n.contribuye?'Sí':'No')+'</td><td>'+esc(n.metodo)+'</td><td>'+fmt(n.valores[mes],'—')+'</td><td>'+
+       (editable&&!n.automatico?'<input inputmode="decimal" size="7" data-sm1-valor="'+esc(n.key)+'" aria-label="Ejecución de '+esc(n.id)+'" value="'+(n.ejecutado==null?'':esc(n.ejecutado))+'">':fmt(n.ejecutado,'—'))+
+       '</td><td>'+fmt(va,'—')+'</td><td>'+fmt(ma,'—')+'</td><td>'+fmt(av,'—')+'</td><td>'+pct(avance(n.ejecutado,n.valores[mes]))+'</td><td>'+pct(avance(va,n.valores[mes]))+'</td><td>'+pct(avance(av,ma))+'</td></tr>';
+    }).join('')+'</tbody></table></div><div class="sm1-card"><h3>Histórico mensual</h3><div class="sm1-tabla"><table><thead><tr><th>Mes</th>'+meses.map(m=>'<th>'+m.slice(0,3)+'</th>').join('')+'</tr></thead><tbody>'+historico('Meta · '+esc(tree.um),tree.valores)+historico('Reportado',cr)+historico('Validado',cv)+'</tbody></table></div></div>'+controles;
+  $('sm1Volver').onclick=()=>{SM1.ficha='';pintarSeguimientoFisico();};
+  reintentar();
+  if($('sm1PdfBajar')) $('sm1PdfBajar').onclick=async function(){
+    const b=this,msg=$('sm1Msg'); b.disabled=true;
+    try {
+      const j=await api('sm1Descargar',{mes:mes+1,ficha:tree.id});
+      if(!j?.ok)throw new Error(j?.error||'No se obtuvo el PDF.');
+      const bytes=Uint8Array.from(atob(j.pdf),x=>x.charCodeAt(0));
+      const href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})), a=document.createElement('a');
+      a.href=href;a.download='Evidencia-SM1-'+String(tree.id).replace(/[^a-z0-9_-]/gi,'-')+'-'+(mes+1)+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
+    } catch(e){msg.textContent=e.message||'No se obtuvo el PDF.';}
+    finally{b.disabled=false;}
+  };
+  root.querySelectorAll('[data-sm1-op]').forEach(b=>b.onclick=async()=>{
+    const op=b.dataset.sm1Op,msg=$('sm1Msg'),valores={};
+    for(const el of root.querySelectorAll('[data-sm1-valor]')){
+      const raw=el.value.trim();if(!raw){if(op==='remitir'){msg.textContent='Completa todas las ejecuciones. Si no hubo ejecución, registra 0.';el.focus();return;}continue;}
+      const n=POIMat.monto(raw);if(n===null){msg.textContent='Ingresa un valor no negativo con hasta dos decimales.';el.focus();return;}
+      valores[el.dataset.sm1Valor]=n;
+    }
+    const obs=$('sm1Obs')?.value.trim()||'', sustento=$('sm1Sustento').value.trim(), evidencia=$('sm1Evidencia').value.trim(), medidas=$('sm1Medidas').value.trim();
+    if(op==='observar'&&!obs){msg.textContent='Escribe una observación antes de devolver la ficha.';return;}
+    if(op==='validar'&&obs){msg.textContent='Borra la observación o devuelve la ficha.';return;}
+    const archivo=$('sm1Pdf')?.files[0];
+    if(archivo && (!/\.pdf$/i.test(archivo.name) || archivo.size>4194304)){msg.textContent='Selecciona un PDF de hasta 4 MiB.';return;}
+    if(op==='remitir'&&!f?.tiene_pdf&&!archivo){msg.textContent='Adjunta el PDF de evidencia antes de remitir.';return;}
+    const respuesta=$('sm1Respuesta')?.value.trim()||'';
+    const seq=SM1.seq, botones=root.querySelectorAll('[data-sm1-op]');botones.forEach(x=>x.disabled=true);msg.textContent='Guardando…';
+    try {
+      const pdf=archivo ? await new Promise((ok,err)=>{
+        const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=err;fr.readAsDataURL(archivo);
+      }):undefined;
+      if(seq!==SM1.seq)return;
+      const j=await api('sm1Guardar',{op,mes:mes+1,ficha:tree.id,version:f?.version??0,valores,sustento,evidencia,medidas,observacion:obs,respuesta,pdf});
+      if(seq!==SM1.seq)return;
+      if(!j?.ok){msg.textContent=j?.error||'No se guardó.';return;}
+      SM1.datos=null;SM1.error='';pintarSeguimientoFisico();
+    } catch {if(seq===SM1.seq)msg.textContent='No se confirmó el cambio. Vuelve a consultar la ficha antes de repetir.';}
+    finally{if(seq===SM1.seq)botones.forEach(x=>x.disabled=false);}
+  });
+}
