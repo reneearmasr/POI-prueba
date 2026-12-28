@@ -535,8 +535,9 @@ table.pm-t{font-size:12.5px}
     <div class="brand">ATU · Planeamiento y Presupuesto</div>
     <h1>POI Multianual</h1>
     <p>Portal de programación y modificaciones de las áreas usuarias.</p>
-    <label for="lu">Cuenta de acceso</label>
-    <select class="inp" id="lu" required><option value="">Elige un área…</option><option value="prueba.admin">OPP (administrador: aprueba)</option><option value="prueba.daas">DAAS</option><option value="prueba.dfs">DFS</option><option value="prueba.dgc">DGC</option><option value="prueba.di">DI</option><option value="prueba.dir">DIR</option><option value="prueba.do">DO</option><option value="prueba.dsp">DSP</option><option value="prueba.ec">EC</option><option value="prueba.gg">GG</option><option value="prueba.oa">OA</option><option value="prueba.oaj">OAJ</option><option value="prueba.oci">OCI</option><option value="prueba.ogrh">OGRH</option><option value="prueba.oilc">OILC</option><option value="prueba.opgr">OPGR</option><option value="prueba.opp">OPP (como área usuaria)</option><option value="prueba.pe">PE</option><option value="prueba.pp">PP</option><option value="prueba.sapli">SAPLI</option><option value="prueba.sep">SEP</option><option value="prueba.sf">SF</option><option value="prueba.sigt">SIGT</option><option value="prueba.sitf">SITF</option><option value="prueba.sitt">SITT</option><option value="prueba.sp">SP</option><option value="prueba.sr">SR</option><option value="prueba.ss">SS</option><option value="prueba.sstec">SSTEC</option><option value="prueba.sstf">SSTF</option><option value="prueba.sstr">SSTR</option><option value="prueba.ua">UA</option><option value="prueba.uacgd">UACGD</option><option value="prueba.uc">UC</option><option value="prueba.ufcii">UFCII</option><option value="prueba.ufsc">UFSC</option><option value="prueba.up">UP</option><option value="prueba.upo">UPO</option><option value="prueba.ut">UT</option><option value="prueba.uti">UTI</option><option value="prueba.oppotros">OPP (Otros)</option></select>
+    <label for="lu">Usuario</label>
+    <input class="inp" id="lu" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="luAyuda" required>
+    <small id="luAyuda">Escribe el nombre de usuario completo de tu cuenta.</small>
     <label for="lp">Contraseña de la cuenta</label>
     <input class="inp" id="lp" type="password" autocomplete="current-password" required>
     <div style="margin-top:18px"><button class="btn" style="width:100%" id="bLogin">Ingresar</button></div>
@@ -749,9 +750,11 @@ try {
 } catch (e) {}
 $('fLogin').addEventListener('submit',function (ev) {
   ev.preventDefault(); $('lErr').textContent = ''; $('bLogin').disabled = true;
+  var usuario = $('lu').value.trim();
+  if (!usuario) { $('lErr').textContent = 'Escribe tu usuario.'; $('bLogin').disabled = false; $('lu').focus(); return; }
   var clave = $('lp').value;
   $('lp').value = '';
-  api('login',{usuario:$('lu').value,clave:clave}).then(function (j) {
+  api('login',{usuario:usuario,clave:clave}).then(function (j) {
     if (!j.ok || typeof j.token !== 'string' || !j.token) {
       $('bLogin').disabled = false; $('lErr').textContent = j.error || 'No se pudo ingresar.'; return;
     }
