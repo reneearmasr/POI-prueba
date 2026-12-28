@@ -14,9 +14,10 @@ const vm=require('node:vm');
   const demo={
     ok:true,periodo:2027,mes:2,ambito:null,poi:{nombre:'POI 2027–2029',estado:'ACTIVO'},
     financiera:{estado:'disponible',simulado:true,fecha:'2027-02-28',finMes:true,soloPA3:1,unidades:[
-      {cc:'DAAS',partidas:2,comparadas:2,pim:800,dev:300,pendiente:60,dev_par:300,prg_par:400},
-      {cc:'OTRA',partidas:1,comparadas:1,pim:200,dev:100,pendiente:10,dev_par:100,prg_par:150},
+      {cc:'DAAS',partidas:2,comparadas:2,solo_pa3:0,pim:800,dev:300,pendiente:60,dev_par:300,prg_par:400},
+      {cc:'OTRA',partidas:1,comparadas:1,solo_pa3:0,pim:200,dev:100,pendiente:10,dev_par:100,prg_par:150},
       {cc:null,partidas:1,comparadas:0,pim:50,dev:20,pendiente:5,dev_par:null,prg_par:null}]},
+    evolucion:{financiera:[{m:1,devengado:100,dev_par:60,prg_par:80,comparadas:2},{m:2,devengado:320,dev_par:310,prg_par:380,comparadas:3}],fisica:[{m:1,esperadas:5,validadas:0,evaluadas:0,cumplen:0},{m:2,esperadas:5,validadas:3,evaluadas:2,cumplen:1}]},
     fisica:[
       {cc:'DAAS',aoi:'A',nombre:'Mejoramiento',estado:'VALIDADO',meta:10,avance:0,metaAnterior:10,avanceAnterior:5,um:'Documento',
         sustento:'<img src=x onerror=alert(1)>',medidas:'Corregir'},
@@ -34,7 +35,7 @@ const vm=require('node:vm');
       financiera:p.mes==='1'?{estado:'otro_mes',unidades:[],fecha:'2027-02-28'}:demo.financiera})};
   };
   w.eval(`S.token='fixture';S.sesion={rol:'JEFE_OPP'};S.cc='DAAS';S.per=2027;S.periodo={anio_ini:2027};
-  S.data={roles_v2:true,centros:['DAAS'],plan:[]};CFG={url:'test',key:'fixture'};pintarRep();`);
+  S.data={roles_v2:true,centros:['DAAS'],plan:[]};CFG={url:'test',key:'fixture'};irTab('ger');pintarRep();`);
   await wait();
   assert.equal(calls[0].institucional,true);
   assert.equal(d.querySelectorAll('.rg-kpi').length,8);
@@ -46,6 +47,19 @@ const vm=require('node:vm');
   assert.equal($('#rgPoi img'),null);
   assert.match($('#rgPoi').textContent,/<img src=x/);
   assert.match($('#tRep').textContent,/Anexo B-4/);
+  assert.equal($('#tRep #rgPoi'),null);
+  assert.equal($('#tGer').classList.contains('hidden'),false);
+  assert.equal(d.querySelectorAll('#rgPoi svg').length,2);
+  assert.match($('#rgPoi').textContent,/Semáforo y alertas del corte/);
+  assert.match($('#rgPoi').textContent,/Cobertura física menor a 80 %/);
+  assert.equal(w.POIGerencial.semaforo(79.99).c,'rojo');
+  assert.equal(w.POIGerencial.semaforo(80).c,'ambar');
+  assert.equal(w.POIGerencial.semaforo(100).c,'verde');
+  assert.equal(w.POIGerencial.semaforo(null).c,'gris');
+  assert.match($('[data-rg-ranking]').textContent,/DAAS/);
+  $('[data-rg-orden]').value='alto';$('[data-rg-orden]').dispatchEvent(new w.Event('change'));
+  assert.equal($('[data-rg-ranking] tbody th').textContent,'OTRA');
+
   assert.equal(w.POIGerencial.financiera({...demo.financiera,unidades:[{...demo.financiera.unidades[0],pim:null}]}).pim,null);
   $('[data-rg-mes]').value='1';$('[data-rg-mes]').dispatchEvent(new w.Event('change'));await wait();
   assert.equal(calls[1].mes,'1');
@@ -54,7 +68,7 @@ const vm=require('node:vm');
   $('[data-rg-scope]').value='U';$('[data-rg-scope]').dispatchEvent(new w.Event('change'));await wait();
   assert.equal(calls[2].institucional,false);
   assert.match($('#rgPoi').textContent,/Se evalúa en el consolidado/);
-  w.eval("S.token='unidad';S.sesion={rol:'UNIDAD'};pintarRep();");
+  w.eval("S.token='unidad';S.sesion={rol:'UNIDAD'};pintarGerencial();");
   await wait();assert.equal(calls[3].institucional,false);assert.equal($('[data-rg-scope]'),null);
   dom.window.close();
   console.log('Ocho indicadores, lectura de corte, faltantes, filtros, alcance y descargas conservados.');
