@@ -87,7 +87,7 @@ Sin la API, la pestaña muestra la programación en consulta y no simula registr
 ### Pruebas locales
 - `node tests/sm2-mes.test.cjs`
 - Instalar `@electric-sql/pglite@0.6.4` para desarrollo y ejecutar `node tests/sm1-bd.test.mjs`; usa funciones de negocio simuladas y datos ficticios.
-- `npm install --no-save --package-lock=false jsdom` y `node tests/sm1-sm2-interfaz.test.cjs` valida navegación y controles en DOM local.
+- `npm install --no-save --package-lock=false jsdom exceljs@4.4.0` y `node tests/sm1-sm2-interfaz.test.cjs` valida navegación y controles en DOM local.
 
 ## Restablecimiento de contraseñas (base de pruebas)
 En **Gestión de usuarios y roles**, un ADMIN puede establecer una contraseña nueva para otra cuenta activa no administradora. Se exige confirmar la contraseña y la acción. La clave se ingresa en campos enmascarados, no se muestra después de guardar y no se envía por correo. Entregarla al titular por el canal seguro acordado para la prueba. Esta opción no cambia la contraseña del administrador ni activa cuentas.

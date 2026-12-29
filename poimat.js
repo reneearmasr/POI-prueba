@@ -243,10 +243,123 @@ function resolverFolioSm2(base,s){
   const v=n.valores.slice();v[m]=valor;
   return POIMat.anual(v,n.acum)===POIMat.monto(s.anual_propuesta)?{n:n,v:v}:null;
 }
+const sm2TituloAnexo='ANEXO SM2: REPROGRAMACIÓN FÍSICA';
+const sm2LeyendaAnexo='Repr.: representatividad registrada en PA2. Acum.: meta acumulable. Las metas superiores se calculan solo con los niveles que contribuyen y tienen unidades compatibles. Las celdas resaltadas muestran cambios. «—» indica un dato no disponible.';
+function marcaAnexoSm2(v){return v==null||v===''?'—':(/^(si|sí|true|1|x)$/i.test(String(v).trim())?'Sí':'No');}
+
+// La pantalla y el Excel comparten los mismos datos numéricos y reglas del Anexo.
+function armarExcelAnexoSm2(Biblioteca,base,cc,anio,opciones,campos){
+  const {key,v,mes,desde,cambios}=opciones||{};
+  const cmp=POIMat.comparacion(base,key,v,cambios), wb=new Biblioteca.Workbook();
+  const ws=wb.addWorksheet('Anexo SM2',{
+    pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,
+      margins:{left:0.25,right:0.25,top:0.3,bottom:0.3,header:0.15,footer:0.15}}
+  });
+  wb.creator='Portal POI · ATU';
+  wb.calcProperties.fullCalcOnLoad=true;
+  const C={azul:'FF18375E',foco:'FF174674',cab:'FFDCEAFA',borde:'FFCADCF0',pasado:'FFEDF1F6',
+    blanco:'FFFFFFFF',cambio:'FFFFE196',cambioTexto:'FF3A2907',aviso:'FFFFF8E7'};
+  const niveles=[C.azul,'FFC9DDF6',C.cab,'FFEFF5FC'];
+  const anchos=[52,7,7,18,19,...Array(12).fill(8.3),11];
+  anchos.forEach((w,i)=>ws.getColumn(i+1).width=w);
+  const lado={style:'thin',color:{argb:C.borde}};
+  const borde={top:lado,bottom:lado,left:lado,right:lado};
+  function pintar(c,fondo=C.blanco,color=C.azul,{negrita=false,tam=10,izq=false,indent=0,numero=false}={}){
+    c.font={name:'Aptos',size:tam,bold:negrita,color:{argb:color}};
+    c.fill={type:'pattern',pattern:'solid',fgColor:{argb:fondo}};
+    c.alignment={vertical:'middle',horizontal:izq?'left':'center',wrapText:true,indent};
+    c.border=borde;
+    if(numero)c.numFmt='General';
+  }
+  function linea(r,texto,fondo,color,estilo,alto){
+    ws.mergeCells(r,1,r,18);
+    const c=ws.getCell(r,1);
+    c.value=texto;pintar(c,fondo,color,estilo);
+    ws.getRow(r).height=alto;
+  }
+  linea(1,sm2TituloAnexo,C.azul,C.blanco,{negrita:true,tam:14},29);
+  linea(2,'Centro de costo: '+(cc||base.unidad||'—')+' · Año: '+anio,C.blanco,C.azul,{negrita:true,izq:true},21);
+  let r=3;
+  (campos||[]).forEach(([nombre,valor])=>{
+    const texto=nombre+': '+String(valor??'—');
+    const alto=Math.min(245,Math.max(20,texto.split(/\r?\n/).reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/135)),0)*15+5));
+    linea(r++,texto,C.blanco,C.azul,{izq:true},alto);
+  });
+  const encabezado=r, inicio=r+2;
+  ws.pageSetup.printTitlesRow=encabezado+':'+(encabezado+1);
+  ws.views=[{state:'frozen',xSplit:1,ySplit:encabezado+1,showGridLines:false}];
+  ['Actividad / Secuencias / Tareas / Acciones','Repr.','Acum.','Unidad de medida','Tipo de medida'].forEach((k,i)=>{
+    ws.mergeCells(r,i+1,r+1,i+1);
+    const c=ws.getCell(r,i+1);c.value=k;pintar(c,C.cab,C.azul,{negrita:true});
+  });
+  ws.mergeCells(r,6,r,18);
+  const meses=ws.getCell(r,6);meses.value='Programación y reprogramación física';
+  pintar(meses,C.cab,C.azul,{negrita:true});
+  [...POIMat.meses,'Total'].forEach((m,i)=>{
+    const c=ws.getCell(r+1,i+6),foco=i===(desde??mes),pasado=desde>=0&&i<desde;
+    c.value=m;pintar(c,foco?C.foco:pasado?C.pasado:C.cab,foco?C.blanco:C.azul,{negrita:true});
+  });
+  ws.getRow(r).height=21;ws.getRow(r+1).height=19;r=inicio;
+  function nivel(f,prof){
+    const n=f.n, d=Math.min(prof,3), fondo=niveles[d], texto=d?C.azul:C.blanco,
+      nombre=n.nombre||'Sin denominación';
+    const etiquetas=[n.tipo+' '+n.id+'\n'+nombre,marcaAnexoSm2(n.representativa),marcaAnexoSm2(n.acum),n.um||'—'];
+    etiquetas.forEach((k,i)=>{
+      ws.mergeCells(r,i+1,r+1,i+1);
+      const c=ws.getCell(r,i+1);c.value=k;pintar(c,fondo,texto,{negrita:i===0,izq:i===0,indent:i===0?d:0});
+    });
+    const alto=Math.min(105,Math.max(20,Math.ceil(nombre.length/(49-d*3))*8+10));
+    [f.antes,f.despues].forEach((metas,prop)=>{
+      const fila=r+prop, fondoFila=prop?C.blanco:fondo, textoFila=prop?C.azul:texto;
+      ws.getRow(fila).height=alto;
+      const tipo=ws.getCell(fila,5);tipo.value=prop?'Reprogramación':'Programación';
+      pintar(tipo,fondoFila,textoFila,{negrita:true,izq:true});
+      metas.forEach((q,i)=>{
+        const c=ws.getCell(fila,i+6), cambio=!!prop && q!==null && q!==f.antes[i];
+        c.value=q===null?'—':q;
+        pintar(c,cambio?C.cambio:prop && desde>=0 && i<desde?C.pasado:fondoFila,cambio?C.cambioTexto:textoFila,
+          {negrita:cambio,numero:q!==null});
+      });
+      const total=ws.getCell(fila,18), anual=POIMat.anual(metas,n.acum), rango='F'+fila+':Q'+fila;
+      total.value=n.acum==null?'—':{formula:'IF(COUNT('+rango+')=12,'+(n.acum?'ROUND(SUM('+rango+'),2)':'MAX('+rango+')')+',"—")',result:anual??'—'};
+      pintar(total,fondoFila,textoFila,{negrita:true,numero:true});
+    });
+    r+=2;
+    f.hijos.forEach(h=>nivel(h,prof+1));
+  }
+  nivel(cmp.raiz,0);
+  linea(r++,sm2LeyendaAnexo,C.blanco,C.azul,{izq:true},32);
+  cmp.avisos.forEach(a=>linea(r++,a,C.aviso,C.azul,{izq:true},30));
+  ws.pageSetup.printArea='A1:R'+(r-1);
+  return wb;
+}
+
+function descargarExcelAnexoSm2(btn,autoriza,id,base,cc,anio,opciones,campos){
+  if(!autoriza() || btn.disabled)return;
+  const etiqueta=btn.textContent;
+  btn.disabled=true;btn.textContent='Preparando Excel…';
+  const fin=e=>{
+    if(!btn.isConnected)return;
+    btn.disabled=false;btn.textContent=etiqueta;
+    if(e && autoriza())window.alert('No se pudo descargar el Anexo SM2. Revisa tu conexión e inténtalo de nuevo.');
+  };
+  cargarExcelJS(async()=>{
+    try{
+      if(!autoriza()){fin();return;}
+      const buffer=await armarExcelAnexoSm2(window.ExcelJS,base,cc,anio,opciones,campos).xlsx.writeBuffer();
+      if(!autoriza()){fin();return;}
+      const url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      const a=document.createElement('a');
+      a.href=url;a.download=(String(id).startsWith('SM2-')?'':'SM2-')+String(id).replace(/[^a-z0-9_-]/gi,'-')+'.xlsx';
+      document.body.appendChild(a);a.click();
+      setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},1000);
+    }catch(e){fin(e);return;}
+    fin();
+  },fin);
+}
 function anexoSm2(base,cc,anio,opciones){
   const {key,v,mes,desde,editables,cambios}=opciones || {};
   const cmp=POIMat.comparacion(base,key,v,cambios);
-  function marca(v){return v==null||v===''?'—':(/^(si|sí|true|1|x)$/i.test(String(v).trim())?'Sí':'No');}
   function filas(r,prof){
     const n=r.n, clase='sm2-n'+Math.min(prof,3);
     function celdas(vector,prop){
@@ -260,12 +373,12 @@ function anexoSm2(base,cc,anio,opciones){
     }
     return '<tr class="'+clase+'" data-sm2-nivel="'+esc(n.id)+'" data-sm2-tipo="'+esc(n.tipo)+'"><th scope="rowgroup" rowspan="2" class="sm2-jerarquia">'+
       '<small>'+esc(n.tipo+' '+n.id)+'</small><b>'+esc(n.nombre||'Sin denominación')+'</b></th>'+
-      '<td rowspan="2">'+marca(n.representativa)+'</td><td rowspan="2">'+marca(n.acum)+'</td><td rowspan="2">'+esc(n.um||'—')+'</td>'+
+      '<td rowspan="2">'+marcaAnexoSm2(n.representativa)+'</td><td rowspan="2">'+marcaAnexoSm2(n.acum)+'</td><td rowspan="2">'+esc(n.um||'—')+'</td>'+
       '<th scope="row">Programación</th>'+celdas(r.antes,false)+'</tr>'+
       '<tr class="'+clase+' sm2-propuesta" data-sm2-nivel="'+esc(n.id)+'" data-sm2-tipo="'+esc(n.tipo)+'"><th scope="row">Reprogramación</th>'+celdas(r.despues,true)+'</tr>'+
       r.hijos.map(h=>filas(h,prof+1)).join('');
   }
-  return '<div class="sm2-anexo"><div class="sm2-titulo">ANEXO SM2: REPROGRAMACIÓN FÍSICA</div>'+
+  return '<div class="sm2-anexo"><div class="sm2-titulo">'+sm2TituloAnexo+'</div>'+
     '<p class="sm2-centro"><strong>Centro de costo:</strong> '+esc(cc||base.unidad||'—')+' · <strong>Año:</strong> '+esc(anio)+'</p>'+
     '<div class="mat-desborde" role="region" tabindex="0" aria-label="Anexo SM2: programación y reprogramación por mes">'+
     '<table class="sm2-anexo-tabla"><thead><tr><th scope="col" rowspan="2">Actividad / Secuencias / Tareas / Acciones</th>'+
@@ -274,7 +387,7 @@ function anexoSm2(base,cc,anio,opciones){
     '<th scope="colgroup" colspan="13">Programación y reprogramación física</th></tr><tr>'+
     POIMat.meses.map((m,i)=>'<th scope="col"'+(i===(desde??mes)?' class="sm2-mes-foco"':desde>=0 && i<desde?' class="sm2-mes-pasado" title="Mes anterior: solo consulta"':'')+'>'+m+'</th>').join('')+
     '<th scope="col">Total</th></tr></thead><tbody>'+filas(cmp.raiz,0)+'</tbody></table></div>'+
-    '<p class="hint">Repr.: representatividad registrada en PA2. Acum.: meta acumulable. Las metas superiores se calculan solo con los niveles que contribuyen y tienen unidades compatibles. Las celdas resaltadas muestran cambios. «—» indica un dato no disponible.</p>'+
+    '<p class="hint">'+sm2LeyendaAnexo+'</p>'+
     '<ul class="sm2-anexo-avisos"'+(cmp.avisos.length?'':' hidden')+'>'+cmp.avisos.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul>'+'</div>';
 }
 const turnosAnexoSm2=new WeakMap();
@@ -295,17 +408,17 @@ async function mostrarFolioAnexoSm2(host,base,cc,anio,soloConforme,sinFolio){
     if(soloConforme && s.estado!=='CONFORME'){host.textContent='La simulación estará disponible aquí cuando UPO registre la conformidad técnica.';return;}
     const datosFolio=resolverFolioSm2(base,s);
     if(!datosFolio){host.textContent='La base vigente no coincide con la versión del folio. Revisa el historial en Bandeja.';return;}
-    const anexo=anexoSm2(base,cc,anio,{key:datosFolio.n.key,v:datosFolio.v,mes:casoSm2.mes});
+    const opciones={key:datosFolio.n.key,v:datosFolio.v,mes:casoSm2.mes};
+    const anexo=anexoSm2(base,cc,anio,opciones);
     host.innerHTML='<p class="sm2-aviso"><strong>'+esc(s.folio)+'</strong> · '+esc(etiquetaSm2Prueba(s))+
       '. Simulación de solo lectura; no modifica la programación vigente.</p>'+anexo+
       '<p><strong>Sustento del folio:</strong> '+esc(s.sustento)+'</p>'+
       '<button class="btn sec sm" type="button" data-sm2-exportar-folio>Descargar Anexo SM2 del folio</button>';
-    host.querySelector('[data-sm2-exportar-folio]').onclick=()=>{
-      if(vigente())descargarFormatoPoi('SM2',s.folio,[
-        ['Folio',s.folio],['Estado',etiquetaSm2Prueba(s)+' · prueba, sin aplicación al POI vigente'],
-        ['Sustento',s.sustento]
-      ],null,anexo);
-    };
+    const btn=host.querySelector('[data-sm2-exportar-folio]');
+    btn.onclick=()=>descargarExcelAnexoSm2(btn,vigente,s.folio,base,cc,anio,opciones,[
+      ['Folio',s.folio],['Estado',etiquetaSm2Prueba(s)+' · prueba, sin aplicación al POI vigente'],
+      ['Sustento',s.sustento]
+    ]);
   }catch(e){if(vigente()){if(sinFolio)sinFolio(false);else host.textContent='No se pudo consultar el folio SM2.';}}
 }
 function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
@@ -377,7 +490,8 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
       const bloqueHist=(j.historial||[]).map(h=>'<li><strong>'+esc(eventoSm2Prueba[h.evento] || 'Movimiento')+'</strong> · '+esc(h.actor)+' · '+esc(fechaSm2Prueba(h.fecha))+
         (h.comentario?'<p>'+esc(h.comentario)+'</p>':'')+(h.sustento?'<p>'+esc(h.sustento)+'</p>':'')+
         (h.cambios?.length?'<ul>'+h.cambios.map(c=>'<li>'+esc(c.codigo)+' · '+esc(POIMat.meses[c.mes-1])+': '+esc(c.base)+' → '+esc(c.meta)+'</li>').join('')+'</ul>':'')+'</li>').join('');
-      const anexo=cambioAnexo?anexoSm2(base,cc,anio,{cambios:cambioAnexo,desde:Number(f.fecha_sim.slice(5,7))-1}):'';
+      const opciones={cambios:cambioAnexo,desde:Number(f.fecha_sim.slice(5,7))-1};
+      const anexo=cambioAnexo?anexoSm2(base,cc,anio,opciones):'';
       slot.innerHTML='<h3>'+esc(etiqueta(f))+' · '+esc(etiquetaSm2Prueba(f))+'</h3><p>'+esc(f.aoi)+' · Fecha simulada: '+esc(f.fecha_sim)+
         '. No modifica la programación vigente.</p><p><strong>Sustento:</strong> '+esc(f.sustento)+'</p>'+
         (anexo?(unico?anexo:'<details open><summary>Ver Anexo SM2 del folio</summary>'+anexo+'</details>'):base?'<p class="hint">La base vigente ya no coincide con el folio; se muestran las metas registradas en el envío.</p>':'')+
@@ -391,7 +505,9 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
           '<button class="btn sec" type="button" data-op-sm2="loteObservar">Observar</button><button class="btn" type="button" data-op-sm2="loteConformar">Dar conformidad técnica</button>')+
           '</div><p class="msg" role="status"></p></div>':'');
       const descargar=slot.querySelector('[data-descarga-sm2]');
-      if(descargar)descargar.onclick=()=>{if(ver())descargarFormatoPoi('SM2',etiqueta(f),[['Folio',etiqueta(f)],['Estado',etiquetaSm2Prueba(f)],['Sustento',f.sustento]],null,anexo);};
+      if(descargar)descargar.onclick=()=>descargarExcelAnexoSm2(descargar,ver,etiqueta(f),base,cc,anio,opciones,[
+        ['Folio',etiqueta(f)],['Estado',etiquetaSm2Prueba(f)],['Fecha simulada (Lima)',f.fecha_sim],['Sustento',f.sustento]
+      ]);
       const area=slot.querySelector('[data-atencion-sm2]');
       if(!area)return;
       const nota=area.querySelector('textarea'), msg=area.querySelector('.msg'), botones=Array.from(area.querySelectorAll('button'));
@@ -639,10 +755,10 @@ function pintarSm2() {
     $('sm2-exportar').onclick=()=>{
       const actual=revisar();
       if(!actual)return;
-      descargarFormatoPoi('SM2',st.act+'-'+anio,[
-        ['Estado','Simulación no remitida. No modifica la programación vigente.'],['Año',anio],
-        ['Centro de costo',ambito],['Actividad',base.nombre],['Fecha simulada (Lima)',st.fecha],['Sustento',sust.value]
-      ],null,anexoSm2(base,ambito,anio,{desde:mes,cambios:actual.cambios}));
+      descargarExcelAnexoSm2($('sm2-exportar'),mismo,st.act+'-'+anio,base,ambito,anio,{desde:mes,cambios:actual.cambios},[
+        ['Estado','Simulación no remitida. No modifica la programación vigente.'],
+        ['Actividad',base.nombre],['Fecha simulada (Lima)',st.fecha],['Sustento',sust.value]
+      ]);
     };
 
     if(abierta && S.sesion.rol==='UNIDAD' && disponiblesLotesSm2(ambito,anio)){
