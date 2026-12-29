@@ -594,7 +594,7 @@ table.pm-t{font-size:12.5px}
 </style>
 <link rel="stylesheet" href="login-poi.css?v=1">
 <link rel="stylesheet" href="inicio-poi.css?v=2">
-<link rel="stylesheet" href="poimat.css?v=7">
+<link rel="stylesheet" href="poimat.css?v=8">
 <link rel="stylesheet" href="seguimiento-fisico.css?v=9">
 <link rel="stylesheet" href="reporte-gerencial.css?v=2">
 <link rel="stylesheet" href="menu-poi.css?v=2">
@@ -717,6 +717,7 @@ table.pm-t{font-size:12.5px}
     </div>
     <div id="tCmn" class="hidden"><div id="cmnBox"></div></div>
     <div id="tNmp" class="hidden">
+      <div id="poiBandejaLotesSm2" class="hidden"></div>
       <div id="poiBandejaSm2Prueba" class="hidden"></div>
       <div class="subt" role="tablist"><button type="button" data-s="sNmp" class="on">Modificaciones presupuestarias (NMP)</button><button type="button" data-s="sCert">Certificaciones solicitadas</button></div>
       <div id="sCert" class="hidden"><div id="certBox"></div></div>
@@ -840,7 +841,7 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="inicio-poi.js?v=3"></script>
-<script src="poimat.js?v=13"></script>
+<script src="poimat.js?v=14"></script>
 <script src="contribucion-poi.js?v=1"></script>
 <script src="seguimiento-fisico.js?v=9"></script>
 <script src="reporte-gerencial.js?v=2"></script>
@@ -893,7 +894,7 @@ function api(accion, extra) {
     (usr?.rol==='JEFE_UPO' && extra?.op==='validar') ||
     (usr?.rol==='SEC_UPO' && ['formular','validar','conformar'].includes(extra?.op)) ||
     (usr?.rol==='SEC_UP' && extra?.op==='conformar'));
-  var accesoSm2 = accion==='sm2Prueba' && (extra?.op==='consultar' || (usr?.rol==='SEC_UPO' && ['observar','conformar'].includes(extra?.op)));
+  var accesoSm2 = accion==='sm2Prueba' && (['consultar','loteEstado','loteListar','loteVer'].includes(extra?.op) || (usr?.rol==='SEC_UPO' && ['observar','conformar','loteObservar','loteConformar'].includes(extra?.op)));
   if (perfilConsultaPoi() && !accesoSm2 && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
   var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
   if (esLogin || !usr) { b.cc = ''; b.periodo = ''; }
