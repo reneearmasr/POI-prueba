@@ -55,7 +55,7 @@ function armarExcelSeguimientoFisico(Biblioteca,d){
   const formatoPapel={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,
     margins:{left:0.22,right:0.22,top:0.3,bottom:0.3,header:0.15,footer:0.15}};
   function estilo(c,fondo=blanco,{color=negro,bold=false,izq=false,tam=11,indent=0,sinBorde=false}={}){
-    c.font={name:'Calibri',size:tam,bold,color};
+    c.font={name:'Calibri',size:tam,bold,color:{argb:color}};
     c.alignment={vertical:'middle',horizontal:izq?'left':'center',wrapText:true,indent};
     c.fill={type:'pattern',pattern:'solid',fgColor:{argb:fondo}};
     if(!sinBorde)c.border=borde;
