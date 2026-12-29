@@ -455,13 +455,21 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
         sel.onchange=()=>abrir(slot,sel.value);
         if(sel.value)abrir(slot,sel.value);else slot.textContent='No hay más folios.';
       } else {
-        host.innerHTML='<div class="acts"><button class="btn sec sm" type="button" data-lista-sm2>Volver al inicio de la lista</button>'+
-          (j.solicitudes.length>20?'<button class="btn sec sm" type="button" data-pag-sm2>Solicitudes anteriores</button>':'')+'</div>'+
-          (filas.length?'<ul>'+filas.map(f=>'<li><button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+'">'+esc(etiqueta(f))+
-            '</button> '+esc(f.aoi)+' · '+esc(etiquetaSm2Prueba(f))+' · '+esc(f.celdas)+' '+(f.celdas===1?'cambio':'cambios')+'</li>').join('')+
-            '</ul><section data-detalle-sm2 aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
-        const slot=host.querySelector('[data-detalle-sm2]');
-        host.querySelectorAll('[data-folio-sm2]').forEach(b=>{b.onclick=()=>abrir(slot,b.dataset.folioSm2);});
+        host.innerHTML=(antes || j.solicitudes.length>20?'<div class="acts">'+
+          (antes?'<button class="btn sec sm" type="button" data-lista-sm2>Ver las más recientes</button>':'')+
+          (j.solicitudes.length>20?'<button class="btn sec sm" type="button" data-pag-sm2>Solicitudes anteriores</button>':'')+'</div>':'')+
+          (filas.length?'<ul class="sm2-lista-folios">'+filas.map(f=>'<li><div><strong>'+esc(etiqueta(f))+
+            '</strong><p>'+esc(f.aoi)+' · '+esc(etiquetaSm2Prueba(f))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
+            '</p></div><button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+'" aria-expanded="false" aria-label="Ver '+esc(etiqueta(f))+'">Ver detalle</button></li>').join('')+
+            '</ul><section class="sm2-bandeja-detalle" data-detalle-sm2 hidden aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
+        const slot=host.querySelector('[data-detalle-sm2]'), botones=host.querySelectorAll('[data-folio-sm2]');
+        botones.forEach(b=>{b.onclick=()=>{
+          const abrirDetalle=b.getAttribute('aria-expanded')!=='true';
+          botones.forEach(x=>{x.setAttribute('aria-expanded','false');x.textContent='Ver detalle';});
+          if(!abrirDetalle){++detalleTurno;slot.hidden=true;slot.replaceChildren();return;}
+          b.setAttribute('aria-expanded','true');b.textContent='Cerrar detalle';slot.hidden=false;
+          abrir(slot,b.dataset.folioSm2);
+        };});
       }
       const inicio=host.querySelector('[data-lista-sm2]');
       if(inicio)inicio.onclick=()=>pag();
@@ -566,16 +574,6 @@ function vistaLotesSm2(host,base,cc,anio,programacion){
     '</summary><div class="sm2-carga" role="status"></div>';
   d.ontoggle=()=>{if(d.open)consultarLotesSm2(d.lastElementChild,base,cc,anio,programacion);};
   host.append(d);
-}
-function cargarBandejaLotesSm2(){
-  const host=$('poiBandejaLotesSm2'),cc=String(S.cc || S.sesion?.cc || ''),anio=YS[0];
-  if(!host)return;
-  host.replaceChildren();host.classList.add('hidden');
-  if(!disponiblesLotesSm2(cc,anio))return;
-  host.classList.remove('hidden');
-  host.innerHTML='<section class="panel"><h2>'+(S.sesion.rol==='UNIDAD'?'Mis solicitudes · SM2 por varios meses':'Bandeja UPO · SM2 por varios meses')+
-    '</h2><p>Centro de costo: '+esc(cc)+' · Periodo '+esc(anio)+'</p><div role="status"></div></section>';
-  consultarLotesSm2(host.querySelector('[role=status]'),null,cc,anio,false);
 }
 function pintarSm2() {
   const box=$('tSm2'),anio=YS[0],ambito=String(S.cc || S.sesion.cc || ''),hoy=matHoy();
@@ -992,30 +990,35 @@ function fechaSm2Prueba(f){
 }
 // Bandeja separada del circuito presupuestario. No permite aplicar la reprogramación.
 let turnoBandejaSm2=0;
-function cargarBandejaSm2Prueba(){
-  cargarBandejaLotesSm2();
-  const host=$('poiBandejaSm2Prueba'), rol=S.sesion?.rol, token=S.token, cc=S.cc;
+function cargarBandejaSm2Prueba(abrirAnterior=false){
+  const host=$('poiBandejaLotesSm2'), rol=S.sesion?.rol, token=S.token, cc=String(S.cc || S.sesion?.cc || ''), anio=YS[0];
   const turno=++turnoBandejaSm2;
+  if(!host)return;
   host.classList.add('hidden');host.replaceChildren();
-  if(!S.data?.roles_v2 || !['ADMIN','UNIDAD','SEC_UPO','JEFE_OPP','JEFE_UPO'].includes(rol))return;
-  const centros=S.data.centros || [];
-  if(!centros.includes('DAAS') || (cc && cc!=='DAAS'))return;
-  host.innerHTML='<section class="panel"><h2>'+ (rol==='UNIDAD'?'Mis solicitudes · SM2':'Bandeja UPO · solicitudes SM2')+
-    '</h2><p class="sub">Caso de prueba · DAAS · Junio 2027. No modifica la programación vigente.</p>'+
-    '<div class="acts"><button class="btn sec sm" type="button">Actualizar</button></div><div role="status" id="poiSm2Lista">Consultando…</div></section>';
+  if(!disponiblesLotesSm2(cc,anio))return;
+  host.innerHTML='<section class="panel sm2-bandeja"><div class="sm2-cab"><div><h2>'+
+    (rol==='UNIDAD'?'Mis solicitudes · Reprogramación física (SM2)':'Bandeja · Reprogramación física (SM2)')+
+    '</h2><p class="sub">Centro de costo: '+esc(cc)+' · Periodo '+esc(anio)+'</p></div>'+
+    '<button class="btn sec sm" type="button" data-sm2-actualizar>Actualizar</button></div>'+
+    '<div data-sm2-folios></div><details class="sm2-bandeja-anterior" hidden>'+
+    '<summary>Folio piloto anterior</summary><div id="poiSm2Lista"></div></details></section>';
   host.classList.remove('hidden');
-  host.querySelector('button').onclick=cargarBandejaSm2Prueba;
-  const lista=$('poiSm2Lista'), vigente=()=>turno===turnoBandejaSm2 && S.token===token && S.cc===cc && lista.isConnected;
-  api('sm2Prueba',{op:'consultar',cc:'DAAS'}).then(j=>{
-    if(!vigente())return;
-    if(!j.ok){lista.textContent='El servicio de envío SM2 de prueba no está disponible.';return;}
-    if(!j.solicitud){lista.textContent='Aún no hay una solicitud SM2 enviada para este caso.';return;}
+  host.querySelector('[data-sm2-actualizar]').onclick=()=>cargarBandejaSm2Prueba(host.querySelector('.sm2-bandeja-anterior').open);
+  consultarLotesSm2(host.querySelector('[data-sm2-folios]'),null,cc,anio,false);
+  if(cc!=='DAAS')return;
+  const lista=$('poiSm2Lista'), anterior=lista.parentElement, datos=S.data, periodo=S.per,
+    vigente=()=>turno===turnoBandejaSm2 && S.token===token && String(S.cc || S.sesion?.cc || '')===cc &&
+      S.data===datos && S.per===periodo && lista.isConnected;
+  api('sm2Prueba',{op:'consultar',cc}).then(j=>{
+    if(!vigente() || !j.ok || !j.solicitud)return;
+    anterior.hidden=false;anterior.open=abrirAnterior;
+    anterior.querySelector('summary').textContent='Folio piloto anterior: '+j.solicitud.folio;
     const s=j.solicitud;
     const hist=j.historial || [{evento:'ENVIADA',actor:s.solicitante,fecha:s.fecha_envio}];
     const puedeAtender=rol==='SEC_UPO' && j.puede_atender===true;
     const esObservada=rol==='UNIDAD' && s.estado==='OBSERVADA';
     const puedeReenviar=esObservada && j.puede_reenviar===true && j.subsanacion_meta===true;
-    lista.innerHTML='<details open><summary><strong>'+esc(s.folio)+'</strong> · '+esc(etiquetaSm2Prueba(s))+' (prueba)</summary>'+
+    lista.innerHTML='<p><strong>'+esc(etiquetaSm2Prueba(s))+'</strong> · Junio 2027. No modifica la programación vigente.</p>'+
       '<p>AOI00171700169 · Acción 0089.1.2 · PMIAP, etapa 2</p>'+
       '<p>Junio: '+esc(s.meta_vigente)+' → '+esc(s.meta_propuesta)+' · Anual: '+esc(s.anual_vigente)+' → '+esc(s.anual_propuesta)+'</p>'+
       '<p><strong>Sustento:</strong> '+esc(s.sustento)+'</p><h3>Historial de la solicitud</h3><ol>'+
@@ -1036,7 +1039,7 @@ function cargarBandejaSm2Prueba(){
         (puedeReenviar?'<button type="submit" class="btn" value="reenviar">Reenviar a UPO</button>':
           '<button type="submit" class="btn sec" value="observar">Observar</button>'+
           '<button type="submit" class="btn" value="conformar">Dar conformidad técnica</button>')+
-        '</div><p role="status" class="msg"></p></form>':'')+'</details>';
+        '</div><p role="status" class="msg"></p></form>':'');
     const f=$('sm2AtencionForm');
     if(!f)return;
     if(puedeReenviar){
@@ -1072,10 +1075,10 @@ function cargarBandejaSm2Prueba(){
       try{
         const r=await api('sm2Prueba',{op,cc:'DAAS',folio:s.folio,version:s.version,comentario,...(op==='reenviar'?{meta}: {})});
         if(!vigente())return;
-        if(r.ok && r.solicitud){cargarBandejaSm2Prueba();return;}
+        if(r.ok && r.solicitud){cargarBandejaSm2Prueba(true);return;}
         msg.textContent=r.error || 'No se pudo confirmar el cambio. Actualiza y verifica el historial.';
       }catch(err){if(vigente())msg.textContent='No se pudo confirmar el cambio. Actualiza y verifica el historial.';}
       finally{if(vigente()){delete f.dataset.enCurso;botones.forEach(b=>b.disabled=false);}}
     };
-  }).catch(()=>{if(vigente())lista.textContent='No se pudo consultar la bandeja de prueba.';});
+  }).catch(()=>{if(vigente())anterior.hidden=true;});
 }
