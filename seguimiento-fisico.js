@@ -45,6 +45,111 @@ var POIFisico = (() => {
   }
   return {meses,estados,acumulado,avance,ejecutar,arboles};
 })();
+// Exportación del Seguimiento físico. Reproduce el modelo SM1/SM4, sin datos del ejemplo.
+function armarExcelSeguimientoFisico(Biblioteca,d){
+  const wb=new Biblioteca.Workbook();
+  wb.creator='Portal POI · ATU';
+  wb.calcProperties.fullCalcOnLoad=true;
+  const azul='FF203764',azul2='FF8EA9DB',celeste='FFD9E1F2',gris='FFD9D9D9',blanco='FFFFFFFF',negro='FF000000';
+  const lado={style:'thin',color:{argb:'FF7D8DA3'}}, borde={top:lado,bottom:lado,left:lado,right:lado};
+  const formatoPapel={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,
+    margins:{left:0.22,right:0.22,top:0.3,bottom:0.3,header:0.15,footer:0.15}};
+  function estilo(c,fondo=blanco,{color=negro,bold=false,izq=false,tam=11,indent=0,sinBorde=false}={}){
+    c.font={name:'Calibri',size:tam,bold,color};
+    c.alignment={vertical:'middle',horizontal:izq?'left':'center',wrapText:true,indent};
+    c.fill={type:'pattern',pattern:'solid',fgColor:{argb:fondo}};
+    if(!sinBorde)c.border=borde;
+  }
+  function valor(ws,r,c,texto,fondo,opts){
+    const celda=ws.getCell(r,c);celda.value=texto;estilo(celda,fondo,opts);return celda;
+  }
+  function combinado(ws,r,c,r2,c2,texto,fondo,opts){
+    if(r!==r2||c!==c2)ws.mergeCells(r,c,r2,c2);
+    return valor(ws,r,c,texto,fondo,opts);
+  }
+  function titulo(ws,ultima,texto){
+    ws.getRow(1).height=6;ws.getRow(2).height=22;ws.getRow(3).height=6;
+    combinado(ws,2,1,2,ultima,texto,azul,{color:blanco,bold:true,tam:14,sinBorde:true});
+    ws.getRow(5).height=8;
+  }
+  function nota(ws,r,ultima,texto){
+    const ancho=ultima===21?151:125;
+    ws.getRow(r).height=Math.min(260,Math.max(18,texto.split(/\r?\n/).reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/ancho)),0)*14+4));
+    combinado(ws,r,1,r,ultima,texto,blanco,{izq:true,sinBorde:true});
+  }
+  const ws=wb.addWorksheet('SM1',{pageSetup:{...formatoPapel}});
+  [10,9,10,66,7,8,16,17,...Array(12).fill(8),12].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  titulo(ws,21,'ANEXO SM1: SEGUIMIENTO CUANTITATIVO');
+  const fecha=Date.UTC(Number(d.anio),d.mes+1,0)/86400000+25569;
+  combinado(ws,4,1,4,3,'Centro de Costo:',blanco,{bold:true,izq:true});
+  combinado(ws,4,4,4,5,d.cc,blanco,{izq:true});
+  valor(ws,4,7,'FECHA :',blanco,{bold:true});
+  combinado(ws,4,8,4,9,fecha,blanco,{izq:true}).numFmt='dd/mm/yyyy';
+  combinado(ws,4,10,4,21,d.estado+(d.borrador?' · Incluye borrador de pantalla':'')+' · POI-prueba',blanco,{izq:true});
+  combinado(ws,6,1,7,4,'Actividad / Tareas / Acciones',gris,{bold:true});
+  ['Repr.*','Acum.**','Unidad de medida','Tipo de medida'].forEach((s,i)=>combinado(ws,6,i+5,7,i+5,s,gris,{bold:true}));
+  combinado(ws,6,9,6,21,'Programación y ejecución física',gris,{bold:true});
+  [...POIMat.meses,'Total'].forEach((s,i)=>valor(ws,7,i+9,s,gris,{bold:true}));
+  ws.getRow(6).height=25;ws.getRow(7).height=21;
+  ws.views=[{state:'frozen',xSplit:4,ySplit:7,showGridLines:false}];
+  ws.pageSetup.printTitlesRow='6:7';
+  let r=8;
+  function linea(n){
+    const aoi=n.tipo==='Actividad',sec=n.tipo==='Secuencia',tarea=n.tipo==='Tarea',
+      fondo=aoi?azul:sec?azul2:celeste, color=aoi?blanco:negro,
+      nivel=aoi||sec?1:tarea?2:3, descripcion=n.nombre||'Sin denominación';
+    const alto=Math.min(130,Math.max(17,Math.ceil(descripcion.length/65)*8+10));
+    ws.getRow(r).height=alto;ws.getRow(r+1).height=alto;
+    for(let c=1;c<nivel;c++)combinado(ws,r,c,r+1,c,'',fondo,{color});
+    combinado(ws,r,nivel,r+1,nivel,String(n.id||''),fondo,{color,bold:aoi||sec});
+    combinado(ws,r,nivel+1,r+1,4,descripcion,fondo,{color,izq:true,bold:aoi||sec});
+    const participa=n.contribuye==null?(sec?/^(si|sí|true|1|x)$/i.test(String(n.representativa).trim()):false):n.contribuye;
+    [participa?1:'',n.acum===true?1:'',n.um||'—'].forEach((v,i)=>
+      combinado(ws,r,5+i,r+1,5+i,v,fondo,{color,bold:i===2&&aoi}));
+    const ejec=d.ejecucion.map((m,i)=>i>d.mes?null:m.get(n.key)??null);
+    [n.valores,ejec].forEach((serie,ejecutada)=>{
+      const fila=r+ejecutada, bg=ejecutada?blanco:fondo, fg=ejecutada?negro:color;
+      valor(ws,fila,8,ejecutada?'Ejecución':'Programación',bg,{color:fg,bold:aoi});
+      serie.forEach((q,i)=>valor(ws,fila,i+9,Number.isFinite(q)?q:(ejecutada&&i>d.mes?null:'—'),bg,{color:fg}));
+      const cuantos=ejecutada?d.mes+1:12;
+      const limite=String.fromCharCode(73+cuantos-1);
+      const rango='I'+fila+':'+limite+fila;
+      const sum=POIFisico.acumulado(serie,cuantos-1,n.acum);
+      const total=n.acum===true?{formula:'IF(COUNT('+rango+')='+cuantos+',ROUND(SUM('+rango+'),2),"—")',result:sum??'—'}:'—';
+      valor(ws,fila,21,total,bg,{color:fg,bold:true});
+    });
+    r+=2;
+  }
+  POIMat.lista(d.tree).forEach(linea);
+  nota(ws,r++,21,'* Repr.: 1 = aporta al nivel superior según PA2. ** Acum.: 1 = la meta física se acumula por suma.');
+  nota(ws,r++,21,'Ejecución: se muestra lo validado cuando existe validación del mes; en los demás meses, lo reportado. Los meses posteriores al corte se dejan en blanco.');
+  if(d.bases.length)nota(ws,r++,21,'Fuente por mes: '+d.bases.join(' · ')+'.');
+  nota(ws,r++,21,'Total de ejecución: acumulado al corte si la serie está completa y es acumulable. «—» indica un dato no disponible o un total no aplicable.');
+  ws.pageSetup.printArea='A1:U'+(r-1);
+
+  const sm4=wb.addWorksheet('SM4',{pageSetup:{...formatoPapel}});
+  [42,57,66,50].forEach((w,i)=>sm4.getColumn(i+1).width=w);
+  titulo(sm4,4,'ANEXO SM4: SEGUIMIENTO CUALITATIVO · '+POIMat.meses[d.mes].toUpperCase());
+  valor(sm4,4,1,'Centro de Costo:',blanco,{bold:true});
+  valor(sm4,4,2,d.cc,blanco,{izq:true});
+  valor(sm4,4,3,'FECHA :',blanco,{bold:true});
+  valor(sm4,4,4,fecha,blanco,{izq:true}).numFmt='dd/mm/yyyy';
+  ['Actividad operativa','Modificaciones durante el periodo','Análisis de la ejecución física y financiera',
+   'Medidas para el logro de metas y para la mejora continua'].forEach((s,i)=>valor(sm4,6,i+1,s,gris,{bold:true}));
+  sm4.getRow(6).height=34;
+  const texto=[d.tree.id+' - '+d.tree.nombre,'',d.sustento,d.medidas];
+  texto.forEach((s,i)=>valor(sm4,7,i+1,String(s??''),celeste,{izq:true,bold:i===0}));
+  sm4.getRow(7).height=Math.min(400,Math.max(55,...texto.map((x,i)=>String(x??'').split(/\r?\n/).reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/[40,53,62,47][i])),0)*15+8)));
+  let q=9;
+  if(d.evidencia)nota(sm4,q++,4,'Evidencia o referencia: '+d.evidencia);
+  if(d.respuesta)nota(sm4,q++,4,'Respuesta a la observación: '+d.respuesta);
+  nota(sm4,q++,4,'Estado en plataforma: '+d.estado+(d.borrador?' · Incluye borrador de pantalla; no es un registro remitido.':'.'));
+  nota(sm4,q++,4,'Completar manualmente las modificaciones del periodo, si corresponde. El archivo no guarda ni envía la ficha; la evidencia PDF se descarga por separado.');
+  sm4.views=[{showGridLines:false}];
+  sm4.pageSetup.printArea='A1:D'+(q-1);
+  return wb;
+}
+
 var SM1 = {mes:null,busca:'',estado:'',ficha:'',datos:null,alcance:'',seq:0,cargando:false,error:'',hist:null};
 function pintarSeguimientoFisico(){
   const root=$('poiFisico'); if(!root||!S.data||!S.sesion)return;
@@ -168,15 +273,54 @@ function pintarSeguimientoFisico(){
   if($('sm1Cancelar'))$('sm1Cancelar').onclick=volver;
   const avisoAccion=SM1.avisoAccion, claveAviso=JSON.stringify([k,tree.id]);
   if(avisoAccion?.clave===claveAviso&&$('sm1Msg'))$('sm1Msg').textContent=avisoAccion.texto;
-  if($('sm1Formato'))$('sm1Formato').onclick=()=>{
-    descargarFormatoPoi('SM4',tree.id+'-'+anio+'-'+(mes+1),[
-      ['Actividad',tree.id+' · '+tree.nombre],['Unidad',tree.unidad||S.cc],
-      ['Periodo',meses[mes]+' '+anio],['Estado en plataforma',estadoTxt(tree)],
-      ['Nota','Copia de los campos visibles. La descarga no guarda ni envía la ficha. El PDF de evidencia se descarga por separado.'],
-      ...[['Análisis y justificación','sm1Sustento'],['Evidencia o referencia','sm1Evidencia'],
-          ['Medidas correctivas','sm1Medidas'],['Respuesta a la observación','sm1Respuesta']]
-        .map(([l,id])=>[l,$(id)?.value??(id==='sm1Respuesta'?f?.respuesta:'')])
-    ]);
+  const btnFormato=$('sm1Formato');
+  if(btnFormato)btnFormato.onclick=()=>{
+    if(btnFormato.disabled || !enFicha())return;
+    const leer=(id,fallback='')=>$(id)?.value??fallback??'';
+    let borrador=captura()!==inicial;
+    const actual={...((f?.reportado||{})[mes+1]||{})};
+    for(const el of root.querySelectorAll('[data-sm1-valor]')){
+      const txt=el.value.trim(), valor=txt?POIMat.monto(txt):null;
+      if(txt && valor===null){$('sm1Msg').textContent='Corrige la meta ejecutada antes de descargar el Excel.';el.focus();return;}
+      const key=el.dataset.sm1Valor;
+      if(valor!==(actual[key]??null))borrador=true;
+      if(valor===null)delete actual[key];else actual[key]=valor;
+    }
+    const bases=[];
+    const ejecucion=Array.from({length:12},(_,i)=>{
+      if(i>mes)return new Map();
+      const mensual=i+1, validado=Object.hasOwn(f?.validado||{},mensual), reportado=Object.hasOwn(f?.reportado||{},mensual);
+      if(i===mes && editable && borrador && !validado){
+        if(Object.keys(actual).length)bases.push(POIMat.meses[i]+' (borrador)');
+        return new Map(POIMat.lista(ejecutar(tree,actual)).map(n=>[n.key,n.ejecutado]));
+      }
+      if(validado||reportado)bases.push(POIMat.meses[i]+(validado?' (validado)':' (reportado)'));
+      return (validado?idxV:idxR)[i];
+    });
+    const contenido={tree,cc:S.cc,mes,anio,estado:estadoTxt(tree),borrador,ejecucion,bases,
+      sustento:leer('sm1Sustento'),evidencia:leer('sm1Evidencia'),medidas:leer('sm1Medidas'),
+      respuesta:leer('sm1Respuesta',f?.respuesta)};
+    const token=S.token, centro=S.cc;
+    const vigente=()=>btnFormato.isConnected && enFicha() && S.token===token && S.cc===centro;
+    const fin=e=>{
+      if(!vigente())return;
+      btnFormato.textContent='Descargar formato';btnFormato.disabled=false;
+      if(e && $('sm1Msg'))$('sm1Msg').textContent='No se pudo descargar el Excel. Revisa tu conexión e inténtalo de nuevo.';
+    };
+    btnFormato.disabled=true;btnFormato.textContent='Preparando Excel…';
+    cargarExcelJS(async()=>{
+      try{
+        if(!vigente())return;
+        const buffer=await armarExcelSeguimientoFisico(window.ExcelJS,contenido).xlsx.writeBuffer();
+        if(!vigente())return;
+        const href=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+        const a=document.createElement('a'), seguro=x=>String(x).replace(/[^a-z0-9_-]/gi,'-');
+        a.href=href;a.download='Seguimiento_fisico_'+seguro(centro)+'_'+seguro(tree.id)+'_'+anio+'-'+String(mes+1).padStart(2,'0')+'.xlsx';
+        document.body.appendChild(a);a.click();
+        setTimeout(()=>{URL.revokeObjectURL(href);a.remove();},1000);
+      }catch(e){fin(e);return;}
+      fin();
+    },fin);
   };
   reintentar();
   if($('sm1PdfBajar')) $('sm1PdfBajar').onclick=async function(){
