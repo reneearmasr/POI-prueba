@@ -187,6 +187,7 @@ function pintarMatrizPa2(slot,x,aos,y) {
     d.ontoggle=()=>{if(d.open)mostrarFolioAnexoSm2(d.lastElementChild,modelo,ccSm2,y,true);};
     slot.append(d);
   }
+  vistaLotesSm2(slot,modelo,ccSm2,y,true);
   var cerrados=new Set();
   slot.onclick=function(e){
     var b=e.target.closest('[data-mat-toggle]');
@@ -304,10 +305,142 @@ async function mostrarFolioAnexoSm2(host,base,cc,anio,soloConforme){
     };
   }catch(e){if(vigente())host.textContent='No se pudo consultar el folio SM2.';}
 }
+function consultarLotesSm2(host,base,cc,anio,soloConforme){
+  if(!host || !cc || String(anio)!=='2027' || !S.token ||
+     !['UNIDAD','SEC_UPO','JEFE_UPO','JEFE_OPP','ADMIN'].includes(S.sesion?.rol))return;
+  const token=S.token, datos=S.data, ambito=S.cc, periodo=S.per;
+  const turno=(turnosAnexoSm2.get(host)||0)+1;turnosAnexoSm2.set(host,turno);
+  const vigente=()=>host.isConnected && S.token===token && S.data===datos && S.cc===ambito && S.per===periodo && turnosAnexoSm2.get(host)===turno;
+  const pedir=(op,param)=>api('sm2Prueba',{op,cc,periodo:anio,...param});
+  const consulta={...(base?{aoi:base.id}:{}),solo_conforme:!!soloConforme};
+  const etiqueta=f=>'SM2-'+anio+'-'+f.folio;
+  const pag=(antes)=>{
+    host.textContent='Consultando solicitudes SM2…';
+    pedir('loteListar',{...consulta,antes}).then(j=>{
+      if(!vigente())return;
+      if(!j.ok || !Array.isArray(j.solicitudes)){host.textContent='El servicio de solicitudes SM2 de varios meses no está habilitado.';return;}
+      const filas=j.solicitudes.slice(0,20);
+      host.innerHTML='<div class="acts"><button class="btn sec sm" type="button" data-lista-sm2>Volver al inicio de la lista</button>'+
+        (j.solicitudes.length>20?'<button class="btn sec sm" type="button" data-pag-sm2>Solicitudes anteriores</button>':'')+'</div>'+
+        (filas.length?'<ul>'+filas.map(f=>'<li><button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+'">'+esc(etiqueta(f))+
+          '</button> '+esc(f.aoi)+' · '+esc(etiquetaSm2Prueba(f))+' · '+esc(f.celdas)+' '+(f.celdas===1?'cambio':'cambios')+'</li>').join('')+
+          '</ul><section data-detalle-sm2 aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
+      host.querySelector('[data-lista-sm2]').onclick=()=>pag();
+      const mas=host.querySelector('[data-pag-sm2]');
+      if(mas)mas.onclick=()=>pag(String(filas.at(-1).folio));
+      const slot=host.querySelector('[data-detalle-sm2]');
+      host.querySelectorAll('[data-folio-sm2]').forEach(b=>{b.onclick=()=>abrir(slot,b.dataset.folioSm2);});
+    }).catch(()=>{if(vigente())host.textContent='No se pudieron consultar las solicitudes SM2.';});
+  };
+  let detalleTurno=0;
+  async function abrir(slot,id){
+    const intento=++detalleTurno;
+    const ver=()=>vigente() && slot.isConnected && intento===detalleTurno;
+    slot.textContent='Consultando el folio…';
+    try{
+      const j=await pedir('loteVer',{folio:id});
+      if(!ver())return;
+      if(!j.ok || !j.solicitud || (soloConforme && j.solicitud.estado!=='CONFORME')){
+        slot.textContent='Este folio no está disponible.';return;
+      }
+      const f=j.solicitud, celdas=f.cambios, edita=!soloConforme && j.puede_reenviar===true,
+        atiende=!soloConforme && j.puede_atender===true;
+      const cambioAnexo=base?recrearAnexoLoteSm2(base,celdas):null;
+      const cuerpo=celdas.map((c,i)=>'<tr><th scope="row">'+esc(c.codigo+' · '+c.nombre)+'</th><td>'+esc(c.um)+'</td>'+
+        '<td>'+esc(POIMat.meses[c.mes-1])+'</td><td>'+esc(c.base)+'</td><td>'+(
+          edita?'<input class="inp sm2-mes" inputmode="decimal" maxlength="12" data-sm2-corregir="'+i+'" aria-label="'+
+          esc(c.codigo+' · '+POIMat.meses[c.mes-1])+'" value="'+esc(c.meta)+'">':esc(c.meta))+'</td></tr>').join('');
+      const bloqueHist=(j.historial||[]).map(h=>'<li><strong>'+esc(eventoSm2Prueba[h.evento] || 'Movimiento')+'</strong> · '+esc(h.actor)+' · '+esc(fechaSm2Prueba(h.fecha))+
+        (h.comentario?'<p>'+esc(h.comentario)+'</p>':'')+(h.sustento?'<p>'+esc(h.sustento)+'</p>':'')+
+        (h.cambios?.length?'<ul>'+h.cambios.map(c=>'<li>'+esc(c.codigo)+' · '+esc(POIMat.meses[c.mes-1])+': '+esc(c.base)+' → '+esc(c.meta)+'</li>').join('')+'</ul>':'')+'</li>').join('');
+      const anexo=cambioAnexo?anexoSm2(base,cc,anio,{cambios:cambioAnexo,desde:Number(f.fecha_sim.slice(5,7))-1}):'';
+      slot.innerHTML='<h3>'+esc(etiqueta(f))+' · '+esc(etiquetaSm2Prueba(f))+'</h3><p>'+esc(f.aoi)+' · Fecha simulada: '+esc(f.fecha_sim)+
+        '. No modifica la programación vigente.</p><p><strong>Sustento:</strong> '+esc(f.sustento)+'</p>'+
+        (anexo?'<details open><summary>Ver Anexo SM2 del folio</summary>'+anexo+'</details>':base?'<p class="hint">La base vigente ya no coincide con el folio; se muestran las metas registradas en el envío.</p>':'')+
+        '<div class="mat-desborde"><table class="sm2-folio-tabla"><thead><tr><th scope="col">Nivel</th><th scope="col">UM</th><th scope="col">Mes</th>'+
+        '<th scope="col">Base</th><th scope="col">Propuesta</th></tr></thead><tbody>'+cuerpo+'</tbody></table></div>'+
+        '<details><summary>Historial</summary><ol>'+bloqueHist+'</ol></details>'+
+        (anexo?'<button type="button" class="btn sec sm" data-descarga-sm2>Descargar Anexo SM2</button>':'')+
+        (edita||atiende?'<div data-atencion-sm2><label>'+ (edita?'Sustento corregido':'Comentario (obligatorio para observar)')+
+          '<textarea class="inp" maxlength="2500"></textarea></label><div class="acts">'+(edita?
+          '<button class="btn" type="button" data-op-sm2="loteReenviar">Reenviar a UPO</button>':
+          '<button class="btn sec" type="button" data-op-sm2="loteObservar">Observar</button><button class="btn" type="button" data-op-sm2="loteConformar">Dar conformidad técnica</button>')+
+          '</div><p class="msg" role="status"></p></div>':'');
+      const descargar=slot.querySelector('[data-descarga-sm2]');
+      if(descargar)descargar.onclick=()=>{if(ver())descargarFormatoPoi('SM2',etiqueta(f),[['Folio',etiqueta(f)],['Estado',etiquetaSm2Prueba(f)],['Sustento',f.sustento]],null,anexo);};
+      const area=slot.querySelector('[data-atencion-sm2]');
+      if(!area)return;
+      const nota=area.querySelector('textarea'), msg=area.querySelector('.msg'), botones=Array.from(area.querySelectorAll('button'));
+      if(edita)nota.value=f.sustento;
+      botones.forEach(b=>b.onclick=async()=>{
+        if(!ver() || b.disabled)return;
+        const op=b.dataset.opSm2,texto=nota.value.trim();
+        if(op!=='loteConformar' && !texto){msg.textContent=edita?'Completa el sustento corregido.':'Indica el motivo de observación.';nota.focus();return;}
+        const params={folio:id,version:f.version,comentario:edita?'':texto};
+        if(edita){
+          const entradas=Array.from(slot.querySelectorAll('[data-sm2-corregir]'));
+          let malos=false;
+          params.sustento=texto;
+          params.cambios=celdas.map((c,i)=>{
+            const meta=POIMat.monto(entradas[i].value);
+            if(meta===null || meta>999999999.99){if(!malos)entradas[i].focus();malos=true;}
+            return {nivel:c.nivel,mes:c.mes,base:c.base,meta};
+          });
+          if(malos){msg.textContent='Ingresa metas no negativas con hasta dos decimales.';return;}
+        }
+        const aviso=edita?'¿Reenviar este folio a UPO?':op==='loteObservar'?'¿Devolver este folio a la unidad?':'¿Registrar conformidad técnica? El POI vigente no se modificará.';
+        if(!window.confirm(aviso))return;
+        botones.forEach(x=>x.disabled=true);
+        try{
+          const r=await pedir(op,params);
+          if(!ver())return;
+          if(r.ok){pag();return;}
+          msg.textContent=r.error || 'No se pudo guardar. Verifica el estado del folio.';
+        }catch(e){if(ver())msg.textContent='No se pudo confirmar. Consulta el historial antes de reintentar.';}
+        finally{if(ver())botones.forEach(x=>x.disabled=false);}
+      });
+    }catch(e){if(ver())slot.textContent='No se pudo consultar el folio.';}
+  }
+  pag();
+}
+function recrearAnexoLoteSm2(base,celdas){
+  const nodos=new Map(POIMat.lista(base).map(n=>[n.key,n])), cambios=new Map();
+  for(const c of celdas){
+    const n=nodos.get(c.nivel), i=c.mes-1;
+    if(!n || i<0 || i>11 || n.valores[i]!==c.base || POIMat.monto(c.meta)===null)return null;
+    if(!cambios.has(n.key))cambios.set(n.key,n.valores.slice());
+    cambios.get(n.key)[i]=c.meta;
+  }
+  return cambios;
+}
+function disponiblesLotesSm2(cc,anio){
+  return !!cc && String(anio)==='2027' && !!S.token && !!S.data?.roles_v2 &&
+    ['UNIDAD','SEC_UPO','ADMIN','JEFE_UPO','JEFE_OPP'].includes(S.sesion?.rol) &&
+    (S.data.centros || []).includes(cc);
+}
+function vistaLotesSm2(host,base,cc,anio,programacion){
+  if(!disponiblesLotesSm2(cc,anio))return;
+  const d=document.createElement('details');
+  d.className='sm2-anexo-folio';
+  d.innerHTML='<summary>'+(programacion?'Simulaciones con conformidad técnica · SM2':'Solicitudes remitidas de esta actividad · SM2')+
+    '</summary><div class="sm2-carga" role="status"></div>';
+  d.ontoggle=()=>{if(d.open)consultarLotesSm2(d.lastElementChild,base,cc,anio,programacion);};
+  host.append(d);
+}
+function cargarBandejaLotesSm2(){
+  const host=$('poiBandejaLotesSm2'),cc=String(S.cc || S.sesion?.cc || ''),anio=YS[0];
+  if(!host)return;
+  host.replaceChildren();host.classList.add('hidden');
+  if(!disponiblesLotesSm2(cc,anio))return;
+  host.classList.remove('hidden');
+  host.innerHTML='<section class="panel"><h2>'+(S.sesion.rol==='UNIDAD'?'Mis solicitudes · SM2 por varios meses':'Bandeja UPO · SM2 por varios meses')+
+    '</h2><p>Centro de costo: '+esc(cc)+' · Periodo '+esc(anio)+'</p><div role="status"></div></section>';
+  consultarLotesSm2(host.querySelector('[role=status]'),null,cc,anio,false);
+}
 function pintarSm2() {
   const box=$('tSm2'),anio=YS[0],ambito=String(S.cc || S.sesion.cc || ''),hoy=matHoy();
   const scope=JSON.stringify([S.token,S.per,S.sesion.usuario,S.sesion.rol,ambito,anio]);
-  if(!S.sm2 || S.sm2.scope!==scope) S.sm2={scope,fecha:hoy,borradores:new Map()};
+  if(!S.sm2 || S.sm2.scope!==scope) S.sm2={scope,fecha:hoy,borradores:new Map(),idsEnvio:new Map()};
   const st=S.sm2, grupos=new Map();
   (S.data.aos || []).forEach(a=>{
     const k=a.aoi || a.id_ao;
@@ -317,7 +450,7 @@ function pintarSm2() {
   box.innerHTML='<section class="panel sm2-panel"><div class="sm2-cab"><div><h2>Reprogramación física · SM2</h2>'+
     '<p class="sub">Simulación para '+esc(anio)+'. No modifica la programación vigente.</p></div><span class="mat-tag">Copia de prueba</span></div>'+
     '<p class="sm2-aviso">Puedes guardar un borrador temporal o descargar el formato. El borrador se pierde al recargar o cambiar de sesión o ámbito. '+
-    '<span id="sm2-sin-envio">El envío a UPO sigue disponible solo para el caso piloto DAAS de junio de 2027. Los demás cambios solo se simulan.</span></p>'+
+    '<span id="sm2-sin-envio">El envío registra una solicitud para revisión de UPO. No aplica los cambios al POI vigente.</span></p>'+
     '<div class="sm2-campos sm2-campos-2"><div><label for="sm2-actividad">Actividad o inversión</label><select class="inp" id="sm2-actividad"><option value="">Elige una actividad…</option>'+
     Array.from(grupos).map(([id,v])=>'<option value="'+esc(id)+'">'+esc(id+' · '+(aoiDe(id)?.nombre || v[0].nombre_ao || 'Sin denominación'))+'</option>').join('')+
     '</select></div><div><label for="sm2-fecha">Fecha simulada (Lima)</label><input class="inp" type="date" id="sm2-fecha" value="'+esc(st.fecha)+'" min="'+esc(anio)+'-01-01" max="'+esc(anio)+'-12-31"></div></div>'+
@@ -347,6 +480,7 @@ function pintarSm2() {
       '<button class="btn" type="button" id="sm2-enviar" disabled aria-describedby="sm2-sin-envio">Enviar a UPO</button></div>'+
       '<p id="sm2-mensaje" role="status"></p><div id="sm2-folio" role="status"></div><div id="sm2-impacto"></div>'+
       (ambitoFolioSm2(base,ambito,anio)?'<details class="sm2-anexo-folio" id="sm2-ver-folio"><summary>Ver folio remitido y meta reprogramada</summary><div role="status" class="sm2-carga"></div></details>':'');
+    vistaLotesSm2(det,base,ambito,anio,false);
     const d=$('sm2-ver-folio');
     if(d)d.ontoggle=()=>{if(d.open)mostrarFolioAnexoSm2(d.lastElementChild,base,ambito,anio,false);};
 
@@ -416,6 +550,7 @@ function pintarSm2() {
     sust.oninput=()=>{mensaje.textContent='';};
     refrescar();
     $('sm2-cancelar').onclick=()=>{
+      if(act.disabled)return;
       if(cambiosSinGuardar() && !window.confirm('¿Descartar los cambios que no guardaste?'))return;
       act.value='';detalle();act.focus();
     };
@@ -463,36 +598,81 @@ function pintarSm2() {
       ],null,anexoSm2(base,ambito,anio,{desde:mes,cambios:actual.cambios}));
     };
 
-    const nPiloto=Array.from(elegibles.values()).find(n=>n.id===casoSm2.accion && n.tipo==='Acción');
-    const piloto=abierta && nPiloto && S.sesion.rol==='UNIDAD' && ambito===casoSm2.cc && String(anio)===casoSm2.anio &&
-       st.act===casoSm2.aoi && st.fecha==='2027-06-22';
-    if(!piloto)return;
-    const mostrarEnvio=x=>{folio.textContent=x.folio+' · '+etiquetaSm2Prueba(x)+' (prueba). Consulta el historial en Bandeja. Meta vigente sin cambios.';enviar.disabled=true;};
-    folio.textContent='Comprobando si el envío de prueba está habilitado…';
-    api('sm2Prueba',{op:'consultar'}).then(j=>{
-      if(!mismo())return;
-      if(j.ok && j.solicitud){mostrarEnvio(j.solicitud);return;}
-      enviar.disabled=!(j.ok && j.habilitado);
-      folio.textContent=enviar.disabled?'Envío no disponible para este caso en la base de pruebas.':
-        'Caso piloto habilitado: cambia únicamente junio de la acción '+casoSm2.accion+' a 35 y registra el sustento.';
-    }).catch(()=>{if(mismo())folio.textContent='No se pudo consultar el servicio de prueba.';});
-    enviar.onclick=async()=>{
-      if(!mismo() || enviar.disabled)return;
-      const actual=revisar();
-      if(!actual)return;
-      if(actual.celdas.size!==1 || actual.celdas.get(JSON.stringify([nPiloto.key,casoSm2.mes]))!==35 || !sust.value.trim()){
-        folio.textContent='El envío piloto admite solo 35 en junio para la acción '+casoSm2.accion+' y exige sustento. Guarda o descarga por separado los demás cambios.';
-        return;
-      }
-      if(!window.confirm('¿Enviar a revisión UPO la solicitud SM2 de prueba de DAAS? No se aplicará a la programación vigente.'))return;
-      enviar.disabled=true;
-      try{
-        const j=await api('sm2Prueba',{op:'enviar',fecha:st.fecha,aoi:st.act,accion_sm2:nPiloto.id,meta:35,sustento:sust.value});
+    if(abierta && S.sesion.rol==='UNIDAD' && disponiblesLotesSm2(ambito,anio)){
+      const original=()=>enviarPiloto();
+      folio.textContent='Comprobando si el envío a UPO está habilitado…';
+      api('sm2Prueba',{op:'loteEstado',cc:ambito,periodo:anio}).then(j=>{
         if(!mismo())return;
-        if(j.ok && j.solicitud)mostrarEnvio(j.solicitud);
-        else {folio.textContent=j.error || 'No se pudo confirmar el envío.';enviar.disabled=false;}
-      }catch(e){if(mismo()){folio.textContent='No se pudo confirmar el envío. Puedes volver a consultar o reintentar sin duplicar el folio.';enviar.disabled=false;}}
-    };
+        if(!j.ok || j.version_sm2!==1){original();return;}
+        if(!j.enviar){folio.textContent='El periodo está cerrado o el perfil es de solo consulta.';return;}
+        enviar.disabled=false;
+        folio.textContent='Puedes enviar en un solo folio los cambios de los meses habilitados.';
+        enviar.onclick=async()=>{
+          if(!mismo() || enviar.disabled)return;
+          const actual=revisar();
+          if(!actual)return;
+          if(!actual.celdas.size || !sust.value.trim()){
+            mensaje.textContent=!actual.celdas.size?'Registra por lo menos una meta distinta de la vigente.':'Completa el sustento antes de enviar.';
+            return;
+          }
+          if(actual.celdas.size>400){mensaje.textContent='Envía como máximo 400 celdas modificadas por solicitud.';return;}
+          const cambios=Array.from(actual.celdas,([k,meta])=>{
+            const [nivel,m]=JSON.parse(k);
+            return {nivel,mes:m+1,base:elegibles.get(nivel).valores[m],meta};
+          });
+          const firma=JSON.stringify([st.act,st.fecha,sust.value.trim(),cambios]);
+          if(!window.confirm('¿Enviar a UPO los '+cambios.length+' cambios de esta actividad? No se aplicarán al POI vigente.'))return;
+          if(!st.idsEnvio.has(firma))st.idsEnvio.set(firma,crypto.randomUUID());
+          enviar.disabled=true;
+          [act,fecha,sust,...ins].forEach(el=>el.disabled=true);
+          try{
+            const res=await api('sm2Prueba',{op:'loteEnviar',cc:ambito,periodo:anio,aoi:st.act,fecha:st.fecha,
+              cambios,sustento:sust.value.trim(),clave:st.idsEnvio.get(firma)});
+            if(!mismo())return;
+            if(!res.ok || !res.solicitud){folio.textContent=res.error || 'No se confirmó el envío.';enviar.disabled=false;return;}
+            st.idsEnvio.delete(firma);
+            st.borradores.delete(llave);
+            act.disabled=false;fecha.disabled=false;
+            detalle();
+            const ms=$('sm2-mensaje');ms.textContent='Solicitud SM2-'+anio+'-'+res.solicitud.folio+' enviada a UPO. Puedes verla en Bandeja.';
+          }catch(e){if(mismo()){enviar.disabled=false;folio.textContent='No se confirmó el envío. Reintenta sin cambiar la propuesta para evitar duplicar el folio.';}}
+          finally{if(mismo())[act,fecha,sust,...ins].forEach(el=>el.disabled=false);}
+        };
+      }).catch(()=>{if(mismo())original();});
+    }
+    function enviarPiloto(){
+      folio.textContent='El envío de varios meses aún no está habilitado en la base de prueba.';
+      const nPiloto=Array.from(elegibles.values()).find(n=>n.id===casoSm2.accion && n.tipo==='Acción');
+      const piloto=abierta && nPiloto && S.sesion.rol==='UNIDAD' && ambito===casoSm2.cc && String(anio)===casoSm2.anio &&
+         st.act===casoSm2.aoi && st.fecha==='2027-06-22';
+      if(!piloto)return;
+      const mostrarEnvio=x=>{folio.textContent=x.folio+' · '+etiquetaSm2Prueba(x)+' (prueba). Consulta el historial en Bandeja. Meta vigente sin cambios.';enviar.disabled=true;};
+      folio.textContent='Comprobando si el envío de prueba está habilitado…';
+      api('sm2Prueba',{op:'consultar'}).then(j=>{
+        if(!mismo())return;
+        if(j.ok && j.solicitud){mostrarEnvio(j.solicitud);return;}
+        enviar.disabled=!(j.ok && j.habilitado);
+        folio.textContent=enviar.disabled?'Envío no disponible para este caso en la base de pruebas.':
+          'Caso piloto habilitado: cambia únicamente junio de la acción '+casoSm2.accion+' a 35 y registra el sustento.';
+      }).catch(()=>{if(mismo())folio.textContent='No se pudo consultar el servicio de prueba.';});
+      enviar.onclick=async()=>{
+        if(!mismo() || enviar.disabled)return;
+        const actual=revisar();
+        if(!actual)return;
+        if(actual.celdas.size!==1 || actual.celdas.get(JSON.stringify([nPiloto.key,casoSm2.mes]))!==35 || !sust.value.trim()){
+          folio.textContent='El envío piloto admite solo 35 en junio para la acción '+casoSm2.accion+' y exige sustento. Guarda o descarga por separado los demás cambios.';
+          return;
+        }
+        if(!window.confirm('¿Enviar a revisión UPO la solicitud SM2 de prueba de DAAS? No se aplicará a la programación vigente.'))return;
+        enviar.disabled=true;
+        try{
+          const j=await api('sm2Prueba',{op:'enviar',fecha:st.fecha,aoi:st.act,accion_sm2:nPiloto.id,meta:35,sustento:sust.value});
+          if(!mismo())return;
+          if(j.ok && j.solicitud)mostrarEnvio(j.solicitud);
+          else {folio.textContent=j.error || 'No se pudo confirmar el envío.';enviar.disabled=false;}
+        }catch(e){if(mismo()){folio.textContent='No se pudo confirmar el envío. Puedes volver a consultar o reintentar sin duplicar el folio.';enviar.disabled=false;}}
+      };
+    }
   }
   act.onchange=()=>{
     if(cambiosSinGuardar() && !window.confirm('¿Cambiar de actividad sin guardar los cambios?')){act.value=st.act;return;}
@@ -647,6 +827,7 @@ function fechaSm2Prueba(f){
 // Bandeja separada del circuito presupuestario. No permite aplicar la reprogramación.
 let turnoBandejaSm2=0;
 function cargarBandejaSm2Prueba(){
+  cargarBandejaLotesSm2();
   const host=$('poiBandejaSm2Prueba'), rol=S.sesion?.rol, token=S.token, cc=S.cc;
   const turno=++turnoBandejaSm2;
   host.classList.add('hidden');host.replaceChildren();
