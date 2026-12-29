@@ -583,6 +583,8 @@ table.pm-t{font-size:12.5px}
 @media(min-width:640px){.n-pie{position:sticky;bottom:0;background:var(--card);padding:10px 0;border-top:1px solid var(--line);z-index:5}}
 .n-borr{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:13px}
 .n-borr .f{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.n-borr{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:13px}
+.n-borr .f{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
 /* Solicitud de certificación por pasos */
 .ct-p{margin:22px 0 8px;font-size:15px}
 .ct-sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:4px 14px;margin-bottom:10px}
@@ -727,9 +729,11 @@ table.pm-t{font-size:12.5px}
         <p class="sub">Todas las áreas. Al aprobar, el crédito y la anulación pasan al saldo de cada partida y los Anexos 02 y 03 actualizan el PA 2 y el PA 3 del área.</p>
         <div class="lst bnd" id="nBandeja"></div>
       </div>
-      <div class="panel">
+      <div class="panel" id="nmpEditor">
         <h2>Nueva solicitud de modificación presupuestaria</h2>
         <p class="sub" id="nSub">Programación del año 1. Elige las actividades, modifica sus recursos (Anexo 03) y, si cambia la meta, sus tareas (Anexo 02). El Anexo 01 se arma solo: por cada fuente, los créditos deben igualar a las anulaciones y ninguna anulación puede superar el saldo por certificar.</p>
+        <div id="nBorr"></div>
+        <p id="nBorrAviso" class="hint hidden" role="status"></p>
         <div class="n-add"><div><label for="nSelAct">Actividad operativa</label><select id="nSelAct"></select></div><div class="n-sf"><label for="nSelAo">Sec_func</label><select id="nSelAo"></select></div><button class="btn sec sm" id="bAddRow" type="button">+ Agregar actividad</button></div>
         <div id="nAos"></div>
         <h3>Anexo 01 · Solicitud por partida</h3>
@@ -740,7 +744,8 @@ table.pm-t{font-size:12.5px}
           <div><label for="sC">Justificación y sustento técnico del crédito solicitado</label><textarea class="inp" id="sC"></textarea></div>
           <div><label for="sA">Justificación y sustento técnico de la anulación solicitada</label><textarea class="inp" id="sA"></textarea></div>
         </div>
-        <div class="acts"><button class="btn" id="bSendNmp" type="button">Enviar a OPP</button><button class="btn sec" id="bBorNmp" type="button">Descargar borrador (Excel)</button><span class="msg" id="nMsg"></span></div>
+        <div class="acts n-pie"><button class="btn" id="bSendNmp" type="button">Enviar a OPP</button><button class="btn sec" id="bGuaNmp" type="button" disabled>Guardar avance</button><button class="btn sec" id="bBorNmp" type="button">Descargar borrador (Excel)</button><button class="btn sec" id="bCanNmp" type="button">Cancelar nota</button><span class="chip hidden" id="nEst" aria-live="polite"></span><span class="msg" role="status" id="nMsg"></span></div>
+        <p class="hint">Guardar un borrador no lo envía a OPP ni modifica la programación. Los montos se actualizan según el flujo de aprobación vigente.</p>
         <ul class="det" id="nDet"></ul>
       </div>
       <div class="panel">
@@ -1901,7 +1906,7 @@ document.querySelectorAll('nav button[data-t]').forEach(function (b) {
     TABS.forEach(function (t) { $(t[1]).classList.toggle('hidden', b.dataset.t !== t[0]); });
     if (b.dataset.t === 'inicio' && S.data) pintarInicioPoi();
     if (b.dataset.t === 'sm2' && S.data) pintarSm2();
-    if (b.dataset.t === 'nmp' && S.data) cargarBandejaSm2Prueba();
+    if (b.dataset.t === 'nmp' && S.data) { cargarBandejaSm2Prueba(); consultarBorradoresNmp(); }
     if (b.dataset.t === 'sgm' && S.data) pintarSeguimientoFisico();
     if (b.dataset.t === 'cmn') pintarCmn();
     if (b.dataset.t === 'pei') pintarPei();
@@ -2952,7 +2957,10 @@ function partidaRecurso(r, ps) {
 // ---------- NMP: Anexos 01, 02 y 03 (año 1 del periodo) ----------
 function nmpEstado() {
   var key = (S.sesion && S.sesion.usuario) + '|' + S.cc + '|' + S.per;
-  if (!S.nmp || S.nmp.key !== key) S.nmp = { key: key, aos: [], rec: {}, nuevos: [], fis: {} };
+  if (!S.nmp || S.nmp.key !== key) {
+    S.nmp = { key: key, aos: [], rec: {}, nuevos: [], fis: {} };
+    notaTextos({});
+  }
   return S.nmp;
 }
 // Código de la actividad operativa (AOI) para leer las notas igual que las certificaciones; sin AOI a la vista, el código interno
@@ -3079,6 +3087,7 @@ $('nExc').onchange = function () { pintarA01(); };
 function pintarA01() {
   var fs = filasA01(), box = $('nA01');
   pintarCont();
+  notaEstado();
   $('nExcBox').classList.toggle('hidden', !pideExc(fs));
   if (!fs.length) { box.innerHTML = '<p class="empty">Aún no hay variaciones: cambia los montos de los recursos en el Anexo 03.</p>'; return; }
   box.innerHTML = porFormato(fs).map(function (g) {
@@ -3311,16 +3320,19 @@ function pintarNmpForm() {
   $('bAddRow').disabled = vacio; $('bSendNmp').disabled = vacio; $('bBorNmp').disabled = vacio;
   $('nAos').innerHTML = st.aos.map(htmlNAo).join('');
   pintarA01();
+  pintarBorradoresNmp();
 }
 function pintarNmp() {
   $('nMsg').textContent = ''; $('nDet').innerHTML = '';
   if (S.flash) { $('nMsg').className = 'msg ok'; $('nMsg').textContent = S.flash; S.flash = null; }
+  $('nmpEditor').classList.toggle('hidden', !notaEditable());
   pintarNmpForm();
+  if (!$('tNmp').classList.contains('hidden')) consultarBorradoresNmp();
   var l = S.data.nmp;
   $('nList').innerHTML = l.length ? l.map(function (n) {
     var est = (n.estado || '').toUpperCase(), cls = est.indexOf('APROB') === 0 ? 'ok' : est.indexOf('OBSERV') === 0 ? 'bad' : 'info';
     return '<div class="it"><div class="top"><b>' + esc(n.numero) + '</b><span class="hint">' + esc(n.fecha) + '</span><span class="chip ' + cls + '">' + esc(n.estado) + '</span>' + (n.version ? '<span class="hint">' + esc(n.version) + '</span>' : '') + '<span class="sp" style="flex:1"></span><span class="num">S/ ' + fmt(n.credito) + '</span>' +
-      '<span class="acc2">' + (est === 'APROBADO' ? '<button class="btn sm" type="button" data-pdf="' + esc(n.numero) + '">Descargar nota para firma (PDF)</button> ' : '') + (est.indexOf('OBSERV') === 0 && !(S.periodo && S.periodo.estado === 'CERRADO') ? '<button class="btn sm" type="button" data-nc="' + esc(n.numero) + '">Corregir</button> ' : '') + '<button class="btn sec sm" type="button" data-xls="' + esc(n.numero) + '">Descargar anexos (Excel)</button></span></div>' +
+      '<span class="acc2">' + (est === 'APROBADO' ? '<button class="btn sm" type="button" data-pdf="' + esc(n.numero) + '">Descargar nota para firma (PDF)</button> ' : '') + (est.indexOf('OBSERV') === 0 && notaEditable() ? '<button class="btn sm" type="button" data-nc="' + esc(n.numero) + '">Corregir</button> ' : '') + '<button class="btn sec sm" type="button" data-xls="' + esc(n.numero) + '">Descargar anexos (Excel)</button></span></div>' +
       (est === 'APROBADO' ? '<div class="hint" style="margin-top:6px">Aprobada por el sectorista de la OPP. Descarga la nota en PDF, hazla firmar por el jefe de tu unidad y remítela a la OPP por el SGD.</div>' : est.indexOf('EN REVISI') === 0 ? '<div class="hint" style="margin-top:6px">La nota para firma se habilita cuando el sectorista de la OPP apruebe la solicitud.</div>' : '') +
       '<div class="hint" style="margin-top:6px">' + n.filas.map(function (f) { return esc(codAoiSf(f.id_ao).replace(/ ·$/, '') + ' · ' + f.clasificador) + (f.credito ? ' <span class="d0">+' + fmt(f.credito) + '</span>' : ' <span class="dn">−' + fmt(f.anulacion) + '</span>'); }).join(' · ') + '</div>' +
       (n.observacion ? '<div class="hint" style="margin-top:4px">' + esc(n.observacion) + '</div>' : '') + '</div>';
@@ -3328,44 +3340,149 @@ function pintarNmp() {
   enlazarXls($('nList'));
   $('nList').querySelectorAll('[data-nc]').forEach(function (b) { b.onclick = function () { corregirNmp(b); }; });
 }
-// NMP observada: vuelve a llenar el formulario con sus recursos, tareas y sustentos. Se envía como una solicitud nueva.
+function notaTextos(j) { $('sC').value = j.sustento_credito || ''; $('sA').value = j.sustento_anulacion || ''; $('nExc').value = j.exc_cod || ''; }
+function notaDatos() {
+  var st = S.nmp, fs = filasA01(), D = { aos: st.aos.map(function (id) { return { id_ao: id }; }), recursos: [], fisica: [], sustento_credito: $('sC').value, sustento_anulacion: $('sA').value, exc_cod: $('nExc').value,
+    credito: r2(fs.reduce(function (t, f) { return t + f.credito; }, 0)), anulacion: r2(fs.reduce(function (t, f) { return t + f.anulacion; }, 0)) };
+  st.aos.forEach(function (id) {
+    nRecs(id).forEach(function (r) { var e = st.rec[r.id]; if (e) D.recursos.push({ id_ao: id, id_rec: r.id, nombre: r.nombre, antes: recVig(r), despues: e.m, cant_despues: e.cant }); });
+    st.nuevos.forEach(function (n) { if (n.id_ao === id) D.recursos.push({ id_ao: id, id_rec: '', llave: n.llave, tarea: n.tarea, nombre: n.nombre, um: n.um, cant_despues: n.cant, antes: ceros(), despues: n.m }); });
+    nTars(id).forEach(function (t) { var e = st.fis[t.id]; if (e) D.fisica.push({ id_ao: id, id: t.id, codigo: t.codigo, tipo: e.tipo, antes: tarVig(t), despues: e.m }); });
+  });
+  return D;
+}
+function aplicarNota(j, desde, esBorrador) {
+  S.nmp = null;
+  var st = nmpEstado(), av = [], cambio = false, n12 = function (m) { return (m || ceros()).map(function (v) { return Number(v) || 0; }); };
+  var nuevo = function (vig, x) { var a = n12(x.antes), d = n12(x.despues); if (!igual(vig, a)) cambio = true; return vig.map(function (v, i) { return Math.max(0, r2(v + d[i] - a[i])); }); };
+  (j.aos || []).forEach(function (a) { if (aoDe(a.id_ao)) st.aos.push(a.id_ao); else av.push('La actividad ' + codAoi(a.id_ao) + ' ya no está en tu área; quedó fuera.'); });
+  (j.recursos || []).forEach(function (x) {
+    if (!aoDe(x.id_ao)) return;
+    if (!x.id_rec) {
+      if (!esBorrador) { av.push('Recurso nuevo «' + x.nombre + '»: agrégalo primero en Programación y luego dale crédito aquí.'); return; }
+      st.nuevos.push({k:'nuevo-'+(++S.seq),id_ao:x.id_ao,llave:x.llave||'',tarea:x.tarea||'',
+        nombre:x.nombre||'',um:x.um||'',cant:x.cant_despues||'',m:n12(x.despues)});
+      return;
+    }
+    var r = nRecs(x.id_ao).find(function (q) { return q.id === x.id_rec; });
+    if (!r) { av.push('El recurso «' + x.nombre + '» ya no está en el PA 3; quedó fuera.'); return; }
+    var vig = recVig(r), m = nuevo(vig, x), cant = x.cant_despues == null ? cantVig(r) : String(x.cant_despues);
+    if (!igual(m, vig) || cant !== cantVig(r)) st.rec[r.id] = { m: m, cant: cant };
+  });
+  (j.fisica || []).forEach(function (x) {
+    if (!aoDe(x.id_ao) || (igual(n12(x.antes), n12(x.despues)) && !x.tipo)) return;
+    var ts = nTars(x.id_ao), t = ts.find(function (q) { return q.id === x.id; });
+    if (!t) { av.push('La tarea ' + x.codigo + ' ya no está en el PA 2; quedó fuera.'); return; }
+    if (!t.propio && ts.some(function (h) { return padre(h.codigo) === t.codigo; })) return; // se calcula con sus subtareas
+    st.fis[t.id] = { m: nuevo(tarVig(t), x), tipo: x.tipo || '' };
+  });
+  if (cambio) av.push('Lo vigente cambió ' + desde + ': se aplicó la misma variación sobre los montos actuales. Revísalos.');
+  notaTextos(j); pintarNmpForm(); pintarA01();
+  return av;
+}
+function notaEditable() {
+  return !!(S.data && S.cc && (esAdminPoi() || esUnidadPoi()) && S.periodo?.estado === 'ACTIVO');
+}
+function notaVacia() {
+  return !S.nmp || (!S.nmp.aos.length && !$('sC').value.trim() && !$('sA').value.trim() && !$('nExc').value);
+}
+function notaSucia() {
+  return !!(S.data && S.nmp) && (!notaVacia() || !!S.nmp.bid) && JSON.stringify(notaDatos()) !== S.nmp.base;
+}
+function notaEstado() {
+  var st = S.nmp, sucia = notaSucia(), c = $('nEst'), editable = notaEditable(), datos = S.data;
+  $('bGuaNmp').disabled = !editable || !datos?.nmpBorradoresOK || !sucia || !!(st?.ocupado);
+  $('bCanNmp').disabled = !editable || !!(st?.ocupado) || (notaVacia() && !st?.bid);
+  c.className = 'chip ' + (sucia ? 'warn' : 'ok') + (sucia || st?.bid ? '' : ' hidden');
+  c.textContent = sucia ? 'Cambios sin guardar' : st?.bid ? 'Avance guardado' : '';
+}
+function notaMsg(t, cls, det) { $('nMsg').className = 'msg ' + (cls || ''); $('nMsg').textContent = t; $('nDet').innerHTML = (det || []).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join(''); }
+function notaAmbito() {
+  var token = S.token, data = S.data, cc = S.cc, per = S.per;
+  return function () { return !!token && S.token === token && S.data === data && S.cc === cc && S.per === per; };
+}
+function consultarBorradoresNmp() {
+  if (!notaEditable() || S.data.nmpBorradoresOK || S.data.nmpBorradoresCargando) return;
+  var vigente = notaAmbito(), data = S.data;
+  data.nmpBorradoresCargando = true;
+  var aviso = $('nBorrAviso');
+  aviso.classList.remove('hidden'); aviso.textContent = 'Consultando borradores…';
+  api('borradorNMP', {op:'listar'}).then(function (j) {
+    if (!vigente()) return;
+    if (j.ok && Array.isArray(j.borradores)) {
+      data.nmpBorradoresOK = true; data.nmpBorradores = j.borradores;
+      aviso.classList.add('hidden');
+      pintarBorradoresNmp(); notaEstado();
+    } else aviso.textContent = 'No se pudo habilitar Guardar avance. Puedes descargar el borrador en Excel.';
+  }).catch(function () {
+    if (vigente()) aviso.textContent = 'No se pudo consultar el guardado de borradores. Puedes descargar el Excel.';
+  }).finally(function () { data.nmpBorradoresCargando = false; });
+}
+function operarBorradorNmp(op, id) {
+  if (!notaEditable() || !S.data.nmpBorradoresOK || S.nmp?.ocupado) return;
+  var st = S.nmp, vigente = notaAmbito();
+  if (op === 'guardar' && (!notaSucia() || document.querySelector('#nAos input.bad'))) {
+    if (notaSucia()) notaMsg('Corrige los montos marcados antes de guardar.', 'bad');
+    return;
+  }
+  if (op === 'leer' && notaSucia() && !confirm('¿Abrir otro borrador y descartar los cambios sin guardar?')) return;
+  if (op === 'borrar' && !confirm('¿Eliminar este borrador? La programación vigente no cambiará.')) return;
+  var firma = op === 'guardar' ? JSON.stringify(notaDatos()) : '';
+  var lista = S.data.nmpBorradores || [], elegido = lista.find(function (b) { return String(b.id) === String(id); });
+  var params = {op:op,id:op==='guardar' ? st.bid || '' : id};
+  if (op === 'guardar') Object.assign(params,{marca:st.marca||'',datos:JSON.parse(firma)});
+  if (op === 'borrar') params.marca = elegido?.marca;
+  st.ocupado = true; notaEstado();
+  api('borradorNMP', params).then(function (j) {
+    if (!vigente() || S.nmp !== st) return;
+    if (!j.ok) { notaMsg(j.error || 'No se pudo completar la operación.', 'bad'); return; }
+    if (Array.isArray(j.borradores)) S.data.nmpBorradores = j.borradores;
+    if (op === 'guardar') {
+      st.bid=j.id; st.marca=j.marca; st.base=firma;
+      notaMsg('Avance guardado. Todavía no se ha enviado a OPP.', 'ok');
+    } else if (op === 'leer') {
+      var avisos=aplicarNota(j.datos,'desde que guardaste el avance',true);
+      S.nmp.bid=j.id; S.nmp.marca=j.marca; S.nmp.base=avisos.length ? JSON.stringify(j.datos) : JSON.stringify(notaDatos());
+      notaMsg('Retomaste el avance guardado.', 'ok', avisos);
+    } else notaMsg('Borrador eliminado. La programación no cambió.', 'ok');
+  }).catch(function () { if (vigente() && S.nmp === st) notaMsg('No se confirmó la operación. Revisa los borradores antes de reintentar.', 'bad'); })
+    .finally(function () { st.ocupado=false; if (vigente()) { pintarBorradoresNmp(); notaEstado(); } });
+}
+function pintarBorradoresNmp() {
+  var box=$('nBorr'), l=notaEditable() ? (S.data.nmpBorradores || []).filter(function (b) { return b.id !== S.nmp?.bid; }) : [];
+  if (!notaEditable() || S.data?.nmpBorradoresOK) $('nBorrAviso').classList.add('hidden');
+  box.replaceChildren();
+  if (!l.length) return;
+  box.innerHTML='<div class="n-borr"><b>Notas sin enviar ('+l.length+')</b>'+l.map(function(b){
+    return '<div class="f"><span>'+esc(b.fecha)+' · '+esc((b.aos || []).map(codAoi).join(', ') || 'Sin actividades')+
+      ' · Crédito S/ '+fmt2(b.credito || 0)+' · Anulación S/ '+fmt2(b.anulacion || 0)+'</span>'+
+      '<span><button class="btn sm" type="button" data-ret-nmp="'+esc(b.id)+'">Retomar</button> '+
+      '<button class="btn sec sm" type="button" data-eli-nmp="'+esc(b.id)+'">Eliminar</button></span></div>';
+  }).join('')+'</div>';
+  box.querySelectorAll('button').forEach(function(b){b.onclick=function(){operarBorradorNmp(b.dataset.retNmp?'leer':'borrar',b.dataset.retNmp||b.dataset.eliNmp);};});
+}
+$('bGuaNmp').onclick=function(){operarBorradorNmp('guardar');};
+$('bCanNmp').onclick=function(){
+  if (!notaEditable() || S.nmp?.ocupado || (notaSucia() && !confirm('¿Cerrar la nota y descartar los cambios sin guardar? Si tienes un avance guardado, se conservará.'))) return;
+  S.nmp=null; notaTextos({}); pintarNmpForm();
+  notaMsg('Nota cerrada. La programación vigente no cambió.', 'ok');
+};
+['sC','sA'].forEach(function (id) { $(id).addEventListener('input', notaEstado); });
+window.addEventListener('beforeunload',function(ev){if(notaSucia()){ev.preventDefault();ev.returnValue='';}});
+// NMP observada: se envía como una solicitud nueva, sin cambiar los permisos de revisión.
 function corregirNmp(b) {
-  var num = b.dataset.nc;
-  if (nmpEstado().aos.length && !confirm('Se reemplazará el borrador actual por los datos de ' + num + '. ¿Continuar?')) return;
+  if (!notaEditable() || S.nmp?.ocupado || (notaSucia() && !confirm('¿Abrir la observación y descartar los cambios sin guardar?'))) return;
+  var num = b.dataset.nc, vigente = notaAmbito(), inicial = S.nmp;
   b.disabled = true;
   api('nmpAnexos', { numero: num }).then(function (j) {
-    b.disabled = false;
-    if (!j.ok) { alert(j.error || 'No se pudo abrir la solicitud.'); return; }
-    S.nmp = null;
-    var st = nmpEstado(), av = [], cambio = false, n12 = function (m) { return (m || ceros()).map(function (v) { return Number(v) || 0; }); };
-    // Se aplica la misma variación sobre lo vigente, por si otra nota lo cambió después
-    var nuevo = function (vig, x) { var a = n12(x.antes), d = n12(x.despues); if (!igual(vig, a)) cambio = true; return vig.map(function (v, i) { return Math.max(0, r2(v + d[i] - a[i])); }); };
-    st.aos = (j.aos || []).map(function (a) { return a.id_ao; }).filter(function (id) { return aoDe(id); });
-    (j.recursos || []).forEach(function (x) {
-      if (!x.id_rec) {
-        av.push('Recurso nuevo «' + x.nombre + '»: agrégalo primero en Programación y luego dale crédito aquí.'); return;
-      }
-      var r = nRecs(x.id_ao).find(function (q) { return q.id === x.id_rec; });
-      if (!r) { av.push('El recurso «' + x.nombre + '» ya no está en el PA 3; quedó fuera.'); return; }
-      var vig = recVig(r), m = nuevo(vig, x), cant = x.cant_despues || cantVig(r);
-      if (!igual(m, vig) || cant !== cantVig(r)) st.rec[r.id] = { m: m, cant: cant };
-    });
-    (j.fisica || []).forEach(function (x) {
-      if (igual(n12(x.antes), n12(x.despues)) && !x.tipo) return;
-      var ts = nTars(x.id_ao), t = ts.find(function (q) { return q.id === x.id; });
-      if (!t) { av.push('La tarea ' + x.codigo + ' ya no está en el PA 2; quedó fuera.'); return; }
-      if (!t.propio && ts.some(function (h) { return padre(h.codigo) === t.codigo; })) return; // se calcula con sus subtareas
-      st.fis[t.id] = { m: nuevo(tarVig(t), x), tipo: x.tipo || '' };
-    });
-    if (cambio) av.push('Lo vigente cambió desde que enviaste ' + num + ': se aplicó la misma variación sobre los montos actuales. Revísalos.');
-    pintarNmpForm();
-    $('sC').value = j.sustento_credito || ''; $('sA').value = j.sustento_anulacion || ''; $('nExc').value = j.exc_cod || '';
-    pintarA01();
-    var obs = (S.data.nmp.find(function (q) { return q.numero === num; }) || {}).observacion;
-    $('nMsg').className = 'msg'; $('nMsg').textContent = 'Corrige ' + num + ' y envía: saldrá con un número nuevo.';
-    $('nDet').innerHTML = (obs ? ['Observación de la OPP: ' + obs] : []).concat(av).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('');
-    $('nSelAct').scrollIntoView({ block: 'center' });
-  }).catch(function () { b.disabled = false; alert('Sin conexión con el servidor.'); });
+    if (!vigente() || S.nmp !== inicial) return;
+    if (!j.ok) { notaMsg(j.error || 'No se pudo abrir la solicitud.', 'bad'); return; }
+    var av=aplicarNota(j,'desde que enviaste '+num,false);
+    var obs=(S.data.nmp.find(function(q){return q.numero===num;})||{}).observacion;
+    notaMsg('Corrige '+num+' y envía: saldrá con un número nuevo.','',(obs?['Observación de la OPP: '+obs]:[]).concat(av));
+    $('nSelAct').scrollIntoView({block:'center'});
+  }).catch(function(){if(vigente())notaMsg('No se pudo abrir la solicitud.','bad');})
+    .finally(function(){b.disabled=false;});
 }
 $('bAddRow').onclick = function () {
   var id = $('nSelAo').value; if (!id) { $($('nSelAct').value ? 'nSelAo' : 'nSelAct').focus(); return; }
@@ -3404,17 +3521,21 @@ function nmpErrores() {
   return errs;
 }
 $('bSendNmp').onclick = function () {
+  if (!notaEditable() || S.nmp?.ocupado) return;
   var errs = nmpErrores();
   $('nDet').innerHTML = errs.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('');
   if (errs.length) { $('nMsg').className = 'msg bad'; $('nMsg').textContent = 'Revisa la solicitud.'; return; }
-  var btn = this; btn.disabled = true; $('nMsg').className = 'msg'; $('nMsg').textContent = 'Validando y enviando…';
-  api('enviarNMP', Object.assign(nmpPayload(), { sustento_credito: $('sC').value, sustento_anulacion: $('sA').value, excepcion: excSel() })).then(function (j) {
+  var btn = this, st = S.nmp, vigente = notaAmbito(); st.ocupado = true; notaEstado();
+  btn.disabled = true; $('nMsg').className = 'msg'; $('nMsg').textContent = 'Validando y enviando…';
+  api('enviarNMP', Object.assign(nmpPayload(), { sustento_credito: $('sC').value, sustento_anulacion: $('sA').value, excepcion: excSel() }, st.bid ? {borrador:st.bid,borrador_marca:st.marca} : {})).then(function (j) {
+    if (!vigente() || S.nmp !== st) return;
     btn.disabled = false;
     if (!j.ok) { $('nMsg').className = 'msg bad'; $('nMsg').textContent = j.error || 'No se pudo enviar.'; $('nDet').innerHTML = (j.detalle || []).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join(''); return; }
     $('sC').value = ''; $('sA').value = ''; $('nExc').value = ''; S.nmp = null;
     S.flash = j.numero + ' enviada a OPP por S/ ' + fmt(j.total) + '. Descarga sus anexos en "Mis solicitudes".';
     cargar();
-  }).catch(function () { btn.disabled = false; $('nMsg').className = 'msg bad'; $('nMsg').textContent = 'Sin conexión: no se envió.'; });
+  }).catch(function () { if (vigente() && S.nmp === st) { btn.disabled = false; notaMsg('No se confirmó el envío. Revisa Mis solicitudes antes de reintentar.', 'bad'); } })
+    .finally(function () { st.ocupado=false; if (vigente() && S.nmp === st) notaEstado(); });
 };
 // Borrador con el mismo formato que la NMP enviada
 function anexosBorrador() {
