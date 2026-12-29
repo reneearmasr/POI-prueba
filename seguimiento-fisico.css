@@ -138,3 +138,7 @@
 @container (600px <= width < 1040px){
   #poiFisico .sm1-matriz tbody tr{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+
+.poi-form-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:12px}
+#poiFisico .poi-form-actions .poi-primary:enabled{background:#004c97;color:white;border-color:#004c97}
+#poiFisico .poi-form-actions .poi-primary:enabled:hover{background:#003b72}

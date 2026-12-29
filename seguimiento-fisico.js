@@ -120,11 +120,11 @@ function pintarSeguimientoFisico(){
   const controles=(f?.observacion?'<p class="sm1-aviso">Observación: '+esc(f.observacion)+'</p>':'')+
     ((editable||revisable||f?.estado)?'<h3 class="sm1-seccion">SM4 · Sustento</h3><div class="sm1-card" id="sm1SustentoPanel">'+
     [['sm1Sustento','Análisis y justificación','sustento'],['sm1Evidencia','Evidencia o referencia','evidencia'],['sm1Medidas','Medidas correctivas','medidas']].map(([id,l,key])=>'<label>'+l+'<textarea id="'+id+'" maxlength="2500" '+(!editable?'readonly':'')+'>'+esc(f?.[key]||'')+'</textarea></label>').join('')+
-    ((editable&&['OBSERVADO','EN_CORRECCION'].includes(f.estado))?'<label>Respuesta a la observación<textarea id="sm1Respuesta" maxlength="600">'+esc(f.respuesta||'')+'</textarea></label>':f?.respuesta?'<p>Respuesta: '+esc(f.respuesta)+'</p>':'')+(f?.tiene_pdf?'<button id="sm1PdfBajar" type="button">Descargar evidencia PDF</button> ':'')+(editable?'<label>Evidencia PDF (hasta 4 MiB)<input type="file" id="sm1Pdf" accept=".pdf,application/pdf"></label><button type="button" data-sm1-op="guardar">Guardar borrador</button> <button type="button" data-sm1-op="remitir">Remitir a Planeamiento</button>':revisable?'<label>Observación<textarea id="sm1Obs" maxlength="2500"></textarea></label><button type="button" data-sm1-op="observar">Observar</button> <button type="button" data-sm1-op="validar">Validar</button>':'')+' <span id="sm1Msg" role="status"></span></div>':'');
+    ((editable&&['OBSERVADO','EN_CORRECCION'].includes(f.estado))?'<label>Respuesta a la observación<textarea id="sm1Respuesta" maxlength="600">'+esc(f.respuesta||'')+'</textarea></label>':f?.respuesta?'<p>Respuesta: '+esc(f.respuesta)+'</p>':'')+(f?.tiene_pdf?'<button id="sm1PdfBajar" type="button">Descargar evidencia PDF</button> ':'')+(editable?'<label>Evidencia PDF (hasta 4 MiB)<input type="file" id="sm1Pdf" accept=".pdf,application/pdf"></label><div class="poi-form-actions"><button type="button" id="sm1Cancelar">Cancelar</button><button type="button" id="sm1Formato">Descargar formato</button><button type="button" data-sm1-op="guardar">Guardar borrador</button><button type="button" class="poi-primary" data-sm1-op="remitir">Enviar a UPO</button></div>':revisable?'<label>Observación<textarea id="sm1Obs" maxlength="2500"></textarea></label><button type="button" data-sm1-op="observar">Observar</button> <button type="button" data-sm1-op="validar">Validar</button>':'')+(!editable?'<button type="button" id="sm1Formato">Descargar formato</button>':'')+' <span id="sm1Msg" role="status"></span></div>':'');
   const eventos={
     guardar:['Guardó un borrador','Registro'],
     corregir:['Guardó una corrección','Registro'],
-    remitir:['Remitió a Planeamiento','Registro'],
+    remitir:['Envió a UPO','Registro'],
     reenviar:['Reenvió tras subsanar','Registro'],
     observar:['Observó y devolvió la ficha','Revisión'],
     validar:['Validó la ficha','Revisión']
@@ -155,9 +155,28 @@ function pintarSeguimientoFisico(){
        (editable&&!n.automatico?'<input inputmode="decimal" size="7" data-sm1-valor="'+esc(n.key)+'" aria-label="Ejecución de '+esc(n.id)+'" value="'+(n.ejecutado==null?'':esc(n.ejecutado))+'">':fmt(n.ejecutado,'—'))+
        '</td><td role="cell"><span class="sm1-etiqueta-movil" aria-hidden="true">Validado</span>'+fmt(va,'—')+'</td><td role="cell"><span class="sm1-etiqueta-movil" aria-hidden="true">Meta acum.</span>'+fmt(ma,'—')+'</td><td role="cell"><span class="sm1-etiqueta-movil" aria-hidden="true">Validado acum.</span>'+fmt(av,'—')+'</td><td role="cell"><span class="sm1-etiqueta-movil" aria-hidden="true">% mes reportado</span>'+pct(avance(n.ejecutado,n.valores[mes]))+'</td><td role="cell"><span class="sm1-etiqueta-movil" aria-hidden="true">% mes validado</span>'+pct(avance(va,n.valores[mes]))+'</td><td role="cell"><span class="sm1-etiqueta-movil" aria-hidden="true">% acum. validado</span>'+pct(avance(av,ma))+'</td></tr>';
     }).join('')+'</tbody></table></div><div class="sm1-card"><h3>Histórico mensual</h3><div class="sm1-tabla"><table><thead><tr><th>Mes</th>'+meses.map(m=>'<th>'+m.slice(0,3)+'</th>').join('')+'</tr></thead><tbody>'+historico('Meta · '+esc(tree.um),tree.valores)+historico('Reportado',cr)+historico('Validado',cv)+'</tbody></table></div></div>'+controles+'<h3 class="sm1-seccion">Historial de la ficha</h3><div class="sm1-card"><p>Movimientos de '+meses[mes]+' '+esc(anio)+' (hora de Lima).</p><div id="sm1Historial" aria-live="polite">'+historialFicha()+'</div></div>';
-  $('sm1Volver').onclick=()=>{
-    SM1.ficha='';SM1.hist=null;pintarSeguimientoFisico();
+  const camposSM4=['sm1Sustento','sm1Evidencia','sm1Medidas','sm1Respuesta'];
+  const captura=()=>JSON.stringify([...camposSM4.map(id=>$(id)?.value),
+    ...Array.from(root.querySelectorAll('[data-sm1-valor]'),el=>el.value)]);
+  const inicial=captura(), enFicha=()=>SM1.ficha===tree.id&&SM1.alcance===k;
+  const volver=()=>{
+    if(editable&&(captura()!==inicial||$('sm1Pdf')?.files.length)&&!window.confirm('¿Descartar los cambios que no guardaste?'))return;
+    SM1.ficha='';SM1.hist=null;SM1.avisoAccion=null;pintarSeguimientoFisico();
     Array.from(root.querySelectorAll('[data-sm1-abrir]')).find(b=>b.dataset.sm1Abrir===tree.id)?.focus();
+  };
+  $('sm1Volver').onclick=volver;
+  if($('sm1Cancelar'))$('sm1Cancelar').onclick=volver;
+  const avisoAccion=SM1.avisoAccion, claveAviso=JSON.stringify([k,tree.id]);
+  if(avisoAccion?.clave===claveAviso&&$('sm1Msg'))$('sm1Msg').textContent=avisoAccion.texto;
+  if($('sm1Formato'))$('sm1Formato').onclick=()=>{
+    descargarFormatoPoi('SM4',tree.id+'-'+anio+'-'+(mes+1),[
+      ['Actividad',tree.id+' · '+tree.nombre],['Unidad',tree.unidad||S.cc],
+      ['Periodo',meses[mes]+' '+anio],['Estado en plataforma',estadoTxt(tree)],
+      ['Nota','Copia de los campos visibles. La descarga no guarda ni envía la ficha. El PDF de evidencia se descarga por separado.'],
+      ...[['Análisis y justificación','sm1Sustento'],['Evidencia o referencia','sm1Evidencia'],
+          ['Medidas correctivas','sm1Medidas'],['Respuesta a la observación','sm1Respuesta']]
+        .map(([l,id])=>[l,$(id)?.value??(id==='sm1Respuesta'?f?.respuesta:'')])
+    ]);
   };
   reintentar();
   if($('sm1PdfBajar')) $('sm1PdfBajar').onclick=async function(){
@@ -185,16 +204,20 @@ function pintarSeguimientoFisico(){
     if(archivo && (!/\.pdf$/i.test(archivo.name) || archivo.size>4194304)){msg.textContent='Selecciona un PDF de hasta 4 MiB.';return;}
     if(op==='remitir'&&!f?.tiene_pdf&&!archivo){msg.textContent='Adjunta el PDF de evidencia antes de remitir.';return;}
     const respuesta=$('sm1Respuesta')?.value.trim()||'';
-    const seq=SM1.seq, botones=root.querySelectorAll('[data-sm1-op]');botones.forEach(x=>x.disabled=true);msg.textContent='Guardando…';
+    if(op==='remitir'&&!window.confirm('¿Enviar esta ficha a UPO para revisión?'))return;
+    const seq=SM1.seq, botones=root.querySelectorAll('[data-sm1-op],#sm1Cancelar,#sm1Volver');
+    botones.forEach(x=>x.disabled=true);msg.textContent=op==='remitir'?'Enviando a UPO…':'Guardando…';
     try {
       const pdf=archivo ? await new Promise((ok,err)=>{
         const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=err;fr.readAsDataURL(archivo);
       }):undefined;
-      if(seq!==SM1.seq)return;
+      if(seq!==SM1.seq||!enFicha())return;
       const j=await api('sm1Guardar',{op,mes:mes+1,ficha:tree.id,version:f?.version??0,valores,sustento,evidencia,medidas,observacion:obs,respuesta,pdf});
-      if(seq!==SM1.seq)return;
+      if(seq!==SM1.seq||!enFicha())return;
       if(!j?.ok){msg.textContent=j?.error||'No se guardó.';return;}
-      SM1.datos=null;SM1.error='';pintarSeguimientoFisico();
+      SM1.avisoAccion={clave:claveAviso,texto:op==='remitir'?'Ficha enviada a UPO para revisión.':
+        op==='guardar'?'Borrador guardado. No se envió a UPO.':op==='validar'?'Ficha validada.':'Ficha devuelta con observación.'};
+      SM1.hist=null;SM1.datos=null;SM1.error='';pintarSeguimientoFisico();
     } catch {if(seq===SM1.seq)msg.textContent='No se confirmó el cambio. Vuelve a consultar la ficha antes de repetir.';}
     finally{if(seq===SM1.seq)botones.forEach(x=>x.disabled=false);}
   });
