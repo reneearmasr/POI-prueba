@@ -203,7 +203,7 @@ function pintarSm2() {
   var aos=S.data.aos || [], grupos=new Map();
   aos.forEach(function(a){var k=a.aoi || a.id_ao; if(!grupos.has(k))grupos.set(k,[]); grupos.get(k).push(a);});
   box.innerHTML='<section class="panel sm2-panel"><div class="sm2-cab"><div><h2>Reprogramación física · SM2</h2><p class="sub">Simulación de una propuesta para '+esc(anio)+'. La programación vigente no se modifica.</p></div><span class="mat-tag">Copia de prueba</span></div>'+
-    '<p class="sm2-aviso">Esta copia no tiene servicio de solicitudes SM2. Puedes guardar un borrador temporal o descargarlo. El borrador se pierde al recargar la página o al cambiar de sesión o ámbito. El envío a UPO aún no está habilitado. La aplicación de cambios requiere validación de la UOP y una versión aprobada. No altera cortes, ejecuciones ni presupuesto.</p>'+
+    '<p class="sm2-aviso">En esta copia de prueba puedes guardar un borrador temporal o descargar el formato. El borrador se pierde al recargar la página o al cambiar de sesión o ámbito. <span id="sm2-sin-envio">El envío a UPO aún no está habilitado.</span> La aplicación de cambios requiere validación de la UOP y una versión aprobada. No altera cortes, ejecuciones ni presupuesto.</p>'+
     (S.periodo?.estado==='CERRADO'?'<p class="sm2-aviso">Periodo cerrado: solo consulta.</p>':'')+
     '<div class="sm2-campos"><div><label for="sm2-actividad">Actividad o inversión</label><select class="inp" id="sm2-actividad"><option value="">Elige una actividad…</option>'+
     Array.from(grupos).map(function(pair){return '<option value="'+esc(pair[0])+'">'+esc(pair[0]+' · '+(aoiDe(pair[0])?.nombre || pair[1][0].nombre_ao || 'Sin denominación'))+'</option>';}).join('')+
@@ -242,7 +242,6 @@ function pintarSm2() {
         '<label for="sm2-sustento">Sustento de la propuesta</label><textarea class="inp" id="sm2-sustento" maxlength="2500" placeholder="Explica qué cambia y por qué."'+(abierta?'':' readonly')+'></textarea>'+
         '<div class="acts"><button class="btn sec" type="button" id="sm2-preview" '+(abierta?'':'disabled')+'>Ver impacto</button></div>'+
         '<div class="poi-form-actions"><button class="btn sec" type="button" id="sm2-cancelar">Cancelar</button><button class="btn sec" type="button" id="sm2-exportar">Descargar formato</button><button class="btn sec" type="button" id="sm2-guardar" '+(abierta?'':'disabled')+'>Guardar borrador</button><button class="btn" type="button" disabled aria-describedby="sm2-sin-envio">Enviar a UPO</button></div>'+
-        '<p class="hint" id="sm2-sin-envio">Envío no disponible: esta copia no tiene servicio de solicitudes SM2.</p>'+
         '<p id="sm2-mensaje" role="status"></p><div id="sm2-impacto"></div>';
       var ins=Array.from(out.querySelectorAll('.sm2-mes')), ds=Array.from(out.querySelectorAll('.sm2-dif'));
       var sust=$('sm2-sustento'), llave=JSON.stringify([st.act,n.key,mes]), anterior=st.borradores.get(llave);
@@ -258,7 +257,7 @@ function pintarSm2() {
           $('sm2-mensaje').textContent='Ingresa una meta no negativa con hasta dos decimales.';ins[0].focus();return;
         }
         st.borradores.set(llave,{meta:ins[0].value,sustento:sust.value});
-        guardado=captura();$('sm2-mensaje').textContent='Borrador temporal guardado en esta sesión. No fue enviado.';
+        guardado=captura();$('sm2-mensaje').textContent='Borrador temporal guardado. Puedes retomarlo en esta misma sesión. Descarga el formato si necesitas conservar una copia.';
       };
       function valores(){return n.valores.map(function(v,i){return i===mes && ins[0] ? POIMat.monto(ins[0].value) : v;});}
       function refrescar(){
