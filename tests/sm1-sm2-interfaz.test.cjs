@@ -193,6 +193,37 @@ const html=readFileSync('index.html','utf8');
  d.querySelector('nav button[data-t=nmp]').click();await tick();
  assert.match(d.getElementById('poiSm2Lista').textContent,/76 → 78/);
  assert.match(d.getElementById('poiSm2Lista').textContent,/<b>sin HTML<\/b>/);
+ w.eval(`
+   entrega.estado='EN_REVISION';entrega.version=1;
+   window.eventos=[{evento:'ENVIADA',actor:'fixture',fecha:entrega.fecha_envio}];
+   window.api=async (a,p)=>{
+     if(p.op!=='consultar'){
+       if(p.version!==entrega.version)throw Error('versión incorrecta');
+       const e={observar:'OBSERVADA',conformar:'CONFORME',reenviar:'REENVIADA'}[p.op];
+       entrega.estado=e==='REENVIADA'?'EN_REVISION':e;entrega.version++;
+       eventos.push({evento:e,actor:S.sesion.rol,fecha:entrega.fecha_envio,comentario:p.comentario});
+       if(p.op==='reenviar')entrega.sustento=p.comentario;
+     }
+     return {ok:true,solicitud:entrega,historial:eventos,puede_atender:S.sesion.rol==='SEC_UPO'&&entrega.estado==='EN_REVISION',
+       puede_reenviar:S.sesion.rol==='UNIDAD'&&entrega.estado==='OBSERVADA'};
+   };
+ `);
+ const irBandeja=()=>d.querySelector('nav button[data-t=nmp]').click();
+ const accion=(op)=>d.querySelector('#sm2AtencionForm button[value='+op+']');
+ irBandeja();await tick();assert.ok(accion('conformar'));
+ accion('observar').click();
+ assert.match(d.querySelector('#sm2AtencionForm [role=status]').textContent,/motivo/);
+ d.getElementById('sm2AtencionTexto').value='Revisar <cobertura>';
+ accion('observar').click();await tick();assert.match(d.getElementById('poiSm2Lista').textContent,/Observada.*Revisar <cobertura>/s);
+ assert.equal(d.querySelector('#sm2AtencionForm'),null);
+ w.eval("S.sesion.rol='JEFE_UPO'");irBandeja();await tick();
+ assert.equal(d.querySelector('#sm2AtencionForm'),null);
+ w.eval("S.sesion.rol='UNIDAD'");irBandeja();await tick();
+ d.getElementById('sm2AtencionTexto').value='Cobertura corregida';accion('reenviar').click();await tick();
+ assert.match(d.getElementById('poiSm2Lista').textContent,/En revisión UPO/);
+ w.eval("S.sesion.rol='SEC_UPO'");irBandeja();await tick();
+ accion('conformar').click();await tick();assert.match(d.getElementById('poiSm2Lista').textContent,/Conformidad técnica UPO/);
+ assert.equal(d.querySelector('#sm2AtencionForm'),null);
  dom.window.close();
  console.log('SM1/SM2: navegación, mes editable, aviso de consulta y captura autorizada conformes en DOM local.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
