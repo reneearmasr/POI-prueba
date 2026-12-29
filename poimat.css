@@ -106,3 +106,10 @@
 .sm2-folio-selector{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .sm2-folio-selector select{width:auto;min-width:0;max-width:100%}
 #sm2-fecha-campo[hidden]{display:none}
+
+.sm2-lista-folios{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.sm2-lista-folios li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid #d3e2f4;border-radius:8px;padding:10px 12px;background:#f7faff}
+.sm2-lista-folios li>div{min-width:0;overflow-wrap:anywhere}
+.sm2-lista-folios p{margin:3px 0 0}
+.sm2-bandeja-detalle:not([hidden]),.sm2-bandeja-anterior:not([hidden]){margin:12px 0 0;border:1px solid #d3e2f4;border-radius:8px;padding:12px;overflow-wrap:anywhere}
+.sm2-bandeja-anterior summary{cursor:pointer;color:#18375e;font-weight:600}
