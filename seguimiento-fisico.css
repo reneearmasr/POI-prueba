@@ -56,7 +56,7 @@
 #poiFisico .sm1-n2{background:#edf5ff}
 #poiFisico .sm1-n2 th{padding-left:18px}
 #poiFisico .sm1-n3 th{padding-left:30px}
-#poiFisico .sm1-tabla:not(.sm1-listado) td:not(:first-child){white-space:nowrap}
+#poiFisico .sm1-tabla:not(.sm1-listado,.sm1-matriz) td:not(:first-child){white-space:nowrap}
 #poiFisico button.sm1-actividad:enabled{
   border:0;border-radius:3px;padding:2px 0;background:transparent;
   color:var(--sm1-blue);font-weight:700;text-align:left;
@@ -85,8 +85,8 @@
 #poiFisico .sm1-tabla .sm1-estado-tabla[data-estado="VALIDADO"]{color:#19573a;background:#dff3e6}
 
 /* Listado: los textos largos crecen en altura, no en ancho. */
-#poiFisico .sm1-listado table{table-layout:fixed}
-#poiFisico .sm1-listado :is(th,td){
+#poiFisico :is(.sm1-listado,.sm1-matriz) table{table-layout:fixed}
+#poiFisico :is(.sm1-listado,.sm1-matriz) :is(th,td){
   vertical-align:top;white-space:normal;overflow-wrap:anywhere
 }
 #poiFisico .sm1-listado .sm1-actividad{white-space:normal;overflow-wrap:anywhere}
@@ -113,4 +113,28 @@
   #poiFisico .sm1-listado td{display:block;min-width:0;padding:6px 0}
   #poiFisico .sm1-listado td:first-child{grid-column:1/-1}
   #poiFisico .sm1-etiqueta-movil{display:block;font-size:.875em;font-weight:650}
+}
+
+/* La matriz conserva todos los indicadores sin ensanchar la descripción. */
+#poiFisico .sm1-matriz thead th:first-child{width:29%}
+#poiFisico .sm1-matriz input[data-sm1-valor]{
+  box-sizing:border-box;width:100%;min-width:0;padding-inline:5px
+}
+@container (width < 1040px){
+  #poiFisico .sm1-matriz :is(table,tbody){display:block}
+  #poiFisico .sm1-matriz thead{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+  }
+  #poiFisico .sm1-matriz tbody tr{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:0 12px;border:1px solid var(--sm1-edge);border-radius:8px;
+    margin-bottom:8px;padding:4px 8px
+  }
+  #poiFisico .sm1-matriz tbody th{display:block;grid-column:1/-1}
+  #poiFisico .sm1-matriz tbody td{display:block;min-width:0;padding:6px 0}
+  #poiFisico .sm1-matriz .sm1-etiqueta-movil{display:block;font-size:.875em;font-weight:650}
+  #poiFisico .sm1-matriz input[data-sm1-valor]{max-width:9em}
+}
+@container (600px <= width < 1040px){
+  #poiFisico .sm1-matriz tbody tr{grid-template-columns:repeat(5,minmax(0,1fr))}
 }

@@ -54,8 +54,8 @@ const html=readFileSync('index.html','utf8');
  await new Promise(resolve=>setImmediate(resolve));
  for(const nivel of [0,1,2]){
    const row=root.querySelector('.sm1-n'+nivel);
-   assert.equal(row.cells[3].textContent,'39');
-   assert.equal(row.cells[4].textContent,'33');
+   assert.equal(row.cells[3].lastChild.textContent,'39');
+   assert.equal(row.cells[4].lastChild.textContent,'33');
    assert.equal(row.querySelector('input'),null);
  }
  assert.equal(root.querySelectorAll('[data-sm1-valor]').length,4);
