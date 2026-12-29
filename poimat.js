@@ -264,7 +264,7 @@ function pintarSm2() {
       const mismo=()=>enviar.isConnected && S.token===token;
       const piloto=S.sesion.rol==='UNIDAD' && ambito==='DAAS' && String(anio)==='2027' &&
         st.act==='AOI00171700169' && n.id==='0089.1.2' && mes===5 && st.fecha==='2027-06-22';
-      const mostrarEnvio=x=>{folio.textContent=x.folio+' · En revisión UPO (prueba). Meta vigente sin cambios.';enviar.disabled=true;};
+      const mostrarEnvio=x=>{folio.textContent=x.folio+' · '+etiquetaSm2Prueba(x)+' (prueba). Consulta el historial en Bandeja. Meta vigente sin cambios.';enviar.disabled=true;};
       if(piloto){
         folio.textContent='Comprobando si el envío de prueba está habilitado…';
         api('sm2Prueba',{op:'consultar'}).then(j=>{
@@ -462,6 +462,13 @@ async function mostrarRevisionPa2(panel,ctx) {
   finally{delete panel.dataset.carga;}
 }
 
+const estadoSm2Prueba={EN_REVISION:'En revisión UPO',OBSERVADA:'Observada por UPO',CONFORME:'Conformidad técnica UPO'};
+const eventoSm2Prueba={ENVIADA:'Envío',OBSERVADA:'Observación',CONFORME:'Conformidad técnica',REENVIADA:'Reenvío con sustento corregido'};
+function etiquetaSm2Prueba(s){return estadoSm2Prueba[s.estado || 'EN_REVISION'] || 'Estado no disponible';}
+function fechaSm2Prueba(f){
+  const d=new Date(f);
+  return Number.isNaN(d.getTime())?'Fecha no disponible':new Intl.DateTimeFormat('es-PE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Lima'}).format(d);
+}
 // Bandeja separada del circuito presupuestario. No permite aplicar la reprogramación.
 let turnoBandejaSm2=0;
 function cargarBandejaSm2Prueba(){
@@ -482,11 +489,44 @@ function cargarBandejaSm2Prueba(){
     if(!j.ok){lista.textContent='El servicio de envío SM2 de prueba no está disponible.';return;}
     if(!j.solicitud){lista.textContent='Aún no hay una solicitud SM2 enviada para este caso.';return;}
     const s=j.solicitud;
-    const fecha=new Intl.DateTimeFormat('es-PE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Lima'}).format(new Date(s.fecha_envio));
-    lista.innerHTML='<details><summary><strong>'+esc(s.folio)+'</strong> · En revisión UPO (prueba)</summary>'+
+    const hist=j.historial || [{evento:'ENVIADA',actor:s.solicitante,fecha:s.fecha_envio}];
+    const puedeAtender=rol==='SEC_UPO' && j.puede_atender===true;
+    const puedeReenviar=rol==='UNIDAD' && j.puede_reenviar===true;
+    lista.innerHTML='<details open><summary><strong>'+esc(s.folio)+'</strong> · '+esc(etiquetaSm2Prueba(s))+' (prueba)</summary>'+
       '<p>AOI00171700169 · Acción 0089.1.2 · PMIAP, etapa 2</p>'+
       '<p>Junio: '+esc(s.meta_vigente)+' → '+esc(s.meta_propuesta)+' · Anual: '+esc(s.anual_vigente)+' → '+esc(s.anual_propuesta)+'</p>'+
-      '<p><strong>Sustento:</strong> '+esc(s.sustento)+'</p><p><strong>Historial:</strong> Envío de '+esc(s.solicitante)+' · '+esc(fecha)+' (Lima)</p></details>';
-    lista.querySelector('details').open=true;
+      '<p><strong>Sustento:</strong> '+esc(s.sustento)+'</p><h3>Historial de la solicitud</h3><ol>'+
+      hist.map(h=>'<li><strong>'+esc(eventoSm2Prueba[h.evento] || 'Movimiento')+'</strong> · '+esc(h.actor)+' · '+esc(fechaSm2Prueba(h.fecha))+
+        ' (Lima)'+(h.comentario?'<p>'+esc(h.comentario)+'</p>':'')+
+        (h.sustento_anterior?'<p><strong>Sustento anterior:</strong> '+esc(h.sustento_anterior)+'</p>':'')+'</li>').join('')+'</ol>'+
+      (puedeAtender || puedeReenviar ?
+        '<form id="sm2AtencionForm"><label for="sm2AtencionTexto">'+(puedeAtender?'Comentario (obligatorio para observar)':'Sustento corregido')+
+        '</label><textarea id="sm2AtencionTexto" class="inp" maxlength="2500" name="comentario"'+(puedeReenviar?' required':'')+'></textarea>'+
+        '<p class="hint">'+(puedeReenviar?'Este caso solo permite corregir el sustento y conserva las metas propuestas.':
+          'Dar conformidad técnica no aprueba ni aplica el cambio a la programación vigente.')+'</p><div class="acts">'+
+        (puedeReenviar?'<button type="submit" class="btn" value="reenviar">Reenviar a UPO</button>':
+          '<button type="submit" class="btn sec" value="observar">Observar</button>'+
+          '<button type="submit" class="btn" value="conformar">Dar conformidad técnica</button>')+
+        '</div><p role="status" class="msg"></p></form>':'')+'</details>';
+    const f=$('sm2AtencionForm');
+    if(!f)return;
+    f.onsubmit=async e=>{
+      e.preventDefault(); if(!vigente() || f.dataset.enCurso)return;
+      const op=e.submitter?.value;
+      if(!(puedeAtender && ['observar','conformar'].includes(op)) && !(puedeReenviar && op==='reenviar'))return;
+      const comentario=f.elements.comentario.value.trim(), msg=f.querySelector('[role=status]');
+      if(op!=='conformar' && !comentario){msg.textContent=op==='observar'?'Indica el motivo de la observación.':'Indica el sustento corregido.';f.elements.comentario.focus();return;}
+      const confirma={observar:'¿Devolver el folio a la unidad con esta observación?',conformar:'¿Registrar la conformidad técnica? No se aplicará la reprogramación.',reenviar:'¿Reenviar el mismo folio a revisión de UPO?'};
+      if(!window.confirm(confirma[op]))return;
+      f.dataset.enCurso='1';
+      const botones=Array.from(f.querySelectorAll('button'));botones.forEach(b=>b.disabled=true);
+      try{
+        const r=await api('sm2Prueba',{op,cc:'DAAS',folio:s.folio,version:s.version,comentario});
+        if(!vigente())return;
+        if(r.ok && r.solicitud){cargarBandejaSm2Prueba();return;}
+        msg.textContent=r.error || 'No se pudo confirmar el cambio. Actualiza y verifica el historial.';
+      }catch(err){if(vigente())msg.textContent='No se pudo confirmar el cambio. Actualiza y verifica el historial.';}
+      finally{if(vigente()){delete f.dataset.enCurso;botones.forEach(b=>b.disabled=false);}}
+    };
   }).catch(()=>{if(vigente())lista.textContent='No se pudo consultar la bandeja de prueba.';});
 }

@@ -840,7 +840,7 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="inicio-poi.js?v=3"></script>
-<script src="poimat.js?v=9"></script>
+<script src="poimat.js?v=10"></script>
 <script src="contribucion-poi.js?v=1"></script>
 <script src="seguimiento-fisico.js?v=9"></script>
 <script src="reporte-gerencial.js?v=2"></script>
@@ -880,7 +880,7 @@ function puedeGestionarUsuariosPoi() { return !!(S.data?.roles_v2 && S.sesion?.r
 function esUnidadPoi() { return !!(S.sesion && ['AREA','UNIDAD'].includes(S.sesion.rol)); }
 function puedeElegirPoi() { return esAdminPoi() || !!(S.data && S.data.roles_v2 && (S.data.centros || []).length > 1); }
 function perfilConsultaPoi() { return !!(S.data && S.data.roles_v2 && !esAdminPoi() && !esUnidadPoi()); }
-var POI_LECTURA_API = new Set(['sm2Prueba','datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo','sm1Datos','sm1Descargar','contribucionDatos','reporteGerencial','pa2AltasRevision']);
+var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo','sm1Datos','sm1Descargar','contribucionDatos','reporteGerencial','pa2AltasRevision']);
 var POI_ADMIN_API = new Set(['usuarios','guardarRol','restablecerClave','crearUsuario','exportar','cargarAPM','cargarCMN',
   'nuevoPeriodo','cerrarVersion','resolverNMP','resolverAlta']);
 function api(accion, extra) {
@@ -893,7 +893,8 @@ function api(accion, extra) {
     (usr?.rol==='JEFE_UPO' && extra?.op==='validar') ||
     (usr?.rol==='SEC_UPO' && ['formular','validar','conformar'].includes(extra?.op)) ||
     (usr?.rol==='SEC_UP' && extra?.op==='conformar'));
-  if (perfilConsultaPoi() && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
+  var accesoSm2 = accion==='sm2Prueba' && (extra?.op==='consultar' || (usr?.rol==='SEC_UPO' && ['observar','conformar'].includes(extra?.op)));
+  if (perfilConsultaPoi() && !accesoSm2 && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
   var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
   if (esLogin || !usr) { b.cc = ''; b.periodo = ''; }
   else if (S.data && S.data.roles_v2) {
