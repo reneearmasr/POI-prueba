@@ -281,6 +281,37 @@ const html=readFileSync('index.html','utf8');
  dp.open=false;dp.open=true;dp.ontoggle();await tick();
  assert.match(dp.textContent,/cuando UPO registre la conformidad/);
  assert.equal(dp.querySelector('.sm2-anexo-tabla'),null);
+ // Solicitud general: fecha simulada de enero y dos metas en un solo folio.
+ w.eval(`
+   S.sesion.rol='UNIDAD';S.data.centros=['DAAS'];
+   window.api=async (a,p)=>{
+     if(p.op==='loteEstado')return {ok:true,version_sm2:1,enviar:true};
+     if(p.op==='loteEnviar'){
+       window.envioMultimes=p;
+       window.solicitudMultimes={...p,folio:7,fecha_sim:p.fecha,estado:'EN_REVISION',
+          cambios:p.cambios.map(c=>({...c,codigo:'0089.1.2',nombre:'Acción 2',um:'DOCUMENTO'}))};
+       return {ok:true,solicitud:solicitudMultimes};
+     }
+     if(p.op==='loteListar')return {ok:true,solicitudes:[{folio:7,aoi:solicitudMultimes.aoi,estado:'EN_REVISION',celdas:2}]};
+     if(p.op==='loteVer')return {ok:true,solicitud:solicitudMultimes,historial:[]};
+     if(p.op==='consultar')return {ok:true,solicitud:null};
+     return {ok:false};
+   };
+ `);
+ d.querySelector('nav button[data-t=sm2]').click();
+ sel('sm2-actividad','AOI00171700169');sel('sm2-fecha','2027-01-21');await tick();
+ assert.equal(d.getElementById('sm2-enviar').disabled,false);
+ celda('tar:A1:1.2',5).value='34';
+ celda('tar:A1:1.2',6).value='7';
+ d.getElementById('sm2-sustento').value='Simulación de junio y julio';
+ click('sm2-enviar');await tick();
+ assert.match(d.getElementById('sm2-mensaje').textContent,/SM2-2027-7 enviada/);
+ assert.deepEqual(Array.from(w.envioMultimes.cambios,c=>c.mes),[6,7]);
+ irBandeja();await tick();
+ const lote=d.querySelector('#poiBandejaLotesSm2 [data-folio-sm2]');
+ assert.equal(lote.textContent,'SM2-2027-7');lote.click();await tick();
+ assert.match(d.querySelector('#poiBandejaLotesSm2 [data-detalle-sm2]').textContent,/Simulación de junio y julio/);
+ assert.match(d.querySelector('#poiBandejaLotesSm2 .sm2-folio-tabla').textContent,/Jun.*33.*34.*Jul.*1.*7/s);
  dom.window.close();
  console.log('SM1/SM2: navegación, mes editable, aviso de consulta y captura autorizada conformes en DOM local.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
