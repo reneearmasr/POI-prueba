@@ -37,3 +37,14 @@ test('anexo evita agregar unidades distintas y no convierte incompletos en cero'
   assert.equal(res.raiz.despues[5],null);
   assert.ok(res.avisos.some(a=>a.includes('unidades de medida compatibles')));
 });
+
+test('anexo combina varias metas directas en el mismo recálculo',()=>{
+  const tarea=n('Tarea','T',meses(35,2),[n('Acción','I',meses(33,2)),n('Acción','J',meses(2))]);
+  const cambios=new Map([['I',meses(34,2)],['J',meses(5,1)]]);
+  const result=P.comparacion(P.calcular(tarea),null,null,cambios).raiz;
+  assert.equal(result.antes[5],35);
+  assert.equal(result.despues[5],39);
+  assert.equal(result.antes[11],2);
+  assert.equal(result.despues[11],3);
+  assert.equal(P.anual(result.despues,true),42);
+});
