@@ -202,9 +202,9 @@ const html=readFileSync('index.html','utf8');
        const e={observar:'OBSERVADA',conformar:'CONFORME',reenviar:'REENVIADA'}[p.op];
        entrega.estado=e==='REENVIADA'?'EN_REVISION':e;entrega.version++;
        eventos.push({evento:e,actor:S.sesion.rol,fecha:entrega.fecha_envio,comentario:p.comentario});
-       if(p.op==='reenviar')entrega.sustento=p.comentario;
+       if(p.op==='reenviar'){entrega.sustento=p.comentario;entrega.meta_propuesta=p.meta;entrega.anual_propuesta=43+p.meta;}
      }
-     return {ok:true,solicitud:entrega,historial:eventos,puede_atender:S.sesion.rol==='SEC_UPO'&&entrega.estado==='EN_REVISION',
+     return {ok:true,solicitud:entrega,historial:eventos,subsanacion_meta:true,puede_atender:S.sesion.rol==='SEC_UPO'&&entrega.estado==='EN_REVISION',
        puede_reenviar:S.sesion.rol==='UNIDAD'&&entrega.estado==='OBSERVADA'};
    };
  `);
@@ -219,7 +219,13 @@ const html=readFileSync('index.html','utf8');
  w.eval("S.sesion.rol='JEFE_UPO'");irBandeja();await tick();
  assert.equal(d.querySelector('#sm2AtencionForm'),null);
  w.eval("S.sesion.rol='UNIDAD'");irBandeja();await tick();
+ assert.equal(d.getElementById('sm2MetaCorregida').value,'35');
+ accion('reenviar').click();
+ assert.match(d.querySelector('#sm2AtencionForm [role=status]').textContent,/Corrige/);
+ const met=d.getElementById('sm2MetaCorregida');met.value='34';met.dispatchEvent(new w.Event('input'));
+ assert.match(d.getElementById('sm2MetaAnual').textContent,/77/);
  d.getElementById('sm2AtencionTexto').value='Cobertura corregida';accion('reenviar').click();await tick();
+ assert.match(d.getElementById('poiSm2Lista').textContent,/33 → 34.*76 → 77/s);
  assert.match(d.getElementById('poiSm2Lista').textContent,/En revisión UPO/);
  w.eval("S.sesion.rol='SEC_UPO'");irBandeja();await tick();
  accion('conformar').click();await tick();assert.match(d.getElementById('poiSm2Lista').textContent,/Conformidad técnica UPO/);
