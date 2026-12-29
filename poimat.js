@@ -491,18 +491,25 @@ function cargarBandejaSm2Prueba(){
     const s=j.solicitud;
     const hist=j.historial || [{evento:'ENVIADA',actor:s.solicitante,fecha:s.fecha_envio}];
     const puedeAtender=rol==='SEC_UPO' && j.puede_atender===true;
-    const puedeReenviar=rol==='UNIDAD' && j.puede_reenviar===true;
+    const esObservada=rol==='UNIDAD' && s.estado==='OBSERVADA';
+    const puedeReenviar=esObservada && j.puede_reenviar===true && j.subsanacion_meta===true;
     lista.innerHTML='<details open><summary><strong>'+esc(s.folio)+'</strong> · '+esc(etiquetaSm2Prueba(s))+' (prueba)</summary>'+
       '<p>AOI00171700169 · Acción 0089.1.2 · PMIAP, etapa 2</p>'+
       '<p>Junio: '+esc(s.meta_vigente)+' → '+esc(s.meta_propuesta)+' · Anual: '+esc(s.anual_vigente)+' → '+esc(s.anual_propuesta)+'</p>'+
       '<p><strong>Sustento:</strong> '+esc(s.sustento)+'</p><h3>Historial de la solicitud</h3><ol>'+
       hist.map(h=>'<li><strong>'+esc(eventoSm2Prueba[h.evento] || 'Movimiento')+'</strong> · '+esc(h.actor)+' · '+esc(fechaSm2Prueba(h.fecha))+
         ' (Lima)'+(h.comentario?'<p>'+esc(h.comentario)+'</p>':'')+
+        (h.cambio_meta?'<p><strong>Meta corregida:</strong> junio '+esc(h.cambio_meta.mes_anterior)+' → '+esc(h.cambio_meta.mes_nuevo)+
+          ' · Anual '+esc(h.cambio_meta.anual_anterior)+' → '+esc(h.cambio_meta.anual_nuevo)+'</p>':'')+
         (h.sustento_anterior?'<p><strong>Sustento anterior:</strong> '+esc(h.sustento_anterior)+'</p>':'')+'</li>').join('')+'</ol>'+
+      (esObservada && !puedeReenviar && !j.subsanacion_meta?'<p class="hint">La subsanación de metas requiere activar la nueva migración SM2.</p>':'')+
       (puedeAtender || puedeReenviar ?
-        '<form id="sm2AtencionForm"><label for="sm2AtencionTexto">'+(puedeAtender?'Comentario (obligatorio para observar)':'Sustento corregido')+
+        '<form id="sm2AtencionForm">'+(puedeReenviar?
+          '<h3>Subsanar reprogramación física</h3><label for="sm2MetaCorregida">Meta propuesta de junio</label>'+
+          '<input class="inp" id="sm2MetaCorregida" name="meta" type="text" inputmode="decimal" maxlength="12" required value="'+esc(s.meta_propuesta)+'">'+
+          '<p class="hint" id="sm2MetaAnual" aria-live="polite"></p>':'')+'<label for="sm2AtencionTexto">'+(puedeAtender?'Comentario (obligatorio para observar)':'Sustento corregido')+
         '</label><textarea id="sm2AtencionTexto" class="inp" maxlength="2500" name="comentario"'+(puedeReenviar?' required':'')+'></textarea>'+
-        '<p class="hint">'+(puedeReenviar?'Este caso solo permite corregir el sustento y conserva las metas propuestas.':
+        '<p class="hint">'+(puedeReenviar?'Solo se puede ajustar junio en este folio. Los demás meses y la meta vigente no cambian.':
           'Dar conformidad técnica no aprueba ni aplica el cambio a la programación vigente.')+'</p><div class="acts">'+
         (puedeReenviar?'<button type="submit" class="btn" value="reenviar">Reenviar a UPO</button>':
           '<button type="submit" class="btn sec" value="observar">Observar</button>'+
@@ -510,18 +517,38 @@ function cargarBandejaSm2Prueba(){
         '</div><p role="status" class="msg"></p></form>':'')+'</details>';
     const f=$('sm2AtencionForm');
     if(!f)return;
+    if(puedeReenviar){
+      f.elements.comentario.value=s.sustento;
+      const estimar=()=>{
+        const m=POIMat.monto(f.elements.meta.value);
+        const anual=m===null||m>999999999.99?null:(Math.round(Number(s.anual_vigente)*100)-
+          Math.round(Number(s.meta_vigente)*100)+Math.round(m*100))/100;
+        $('sm2MetaAnual').textContent='Meta anual propuesta: '+(anual===null?'—':String(anual));
+      };
+      f.elements.meta.addEventListener('input',estimar);
+      estimar();
+    }
     f.onsubmit=async e=>{
       e.preventDefault(); if(!vigente() || f.dataset.enCurso)return;
       const op=e.submitter?.value;
       if(!(puedeAtender && ['observar','conformar'].includes(op)) && !(puedeReenviar && op==='reenviar'))return;
       const comentario=f.elements.comentario.value.trim(), msg=f.querySelector('[role=status]');
       if(op!=='conformar' && !comentario){msg.textContent=op==='observar'?'Indica el motivo de la observación.':'Indica el sustento corregido.';f.elements.comentario.focus();return;}
+      const meta=op==='reenviar'?POIMat.monto(f.elements.meta.value):null;
+      if(op==='reenviar'){
+        if(meta===null || meta>999999999.99 || meta===Number(s.meta_vigente)){
+          msg.textContent='Ingresa una meta distinta de la vigente, no negativa y con hasta dos decimales.';f.elements.meta.focus();return;
+        }
+        if(meta===Number(s.meta_propuesta) && comentario===String(s.sustento).trim()){
+          msg.textContent='Corrige la meta propuesta o el sustento antes de reenviar.';return;
+        }
+      }
       const confirma={observar:'¿Devolver el folio a la unidad con esta observación?',conformar:'¿Registrar la conformidad técnica? No se aplicará la reprogramación.',reenviar:'¿Reenviar el mismo folio a revisión de UPO?'};
       if(!window.confirm(confirma[op]))return;
       f.dataset.enCurso='1';
       const botones=Array.from(f.querySelectorAll('button'));botones.forEach(b=>b.disabled=true);
       try{
-        const r=await api('sm2Prueba',{op,cc:'DAAS',folio:s.folio,version:s.version,comentario});
+        const r=await api('sm2Prueba',{op,cc:'DAAS',folio:s.folio,version:s.version,comentario,...(op==='reenviar'?{meta}: {})});
         if(!vigente())return;
         if(r.ok && r.solicitud){cargarBandejaSm2Prueba();return;}
         msg.textContent=r.error || 'No se pudo confirmar el cambio. Actualiza y verifica el historial.';
