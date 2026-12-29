@@ -162,6 +162,37 @@ const html=readFileSync('index.html','utf8');
  assert.equal(panel.querySelector('.sm2-mes'),null);
  assert.equal(d.getElementById('sm2-guardar').disabled,true);
  assert.equal(w.pedidos.length,2);
+ // Caso real acotado: el transporte simulado comprueba el contrato de la UI.
+ w.eval(`
+   S.sesion.cc='DAAS';S.cc='DAAS';S.sm2=null;S.data.centros=['DAAS'];
+   S.data.aos[0].aoi='AOI00171700169';S.data.aoi[0].codigo='AOI00171700169';
+   S.data.tareas.find(t=>t.codigo==='1.2').y[2027]=[0,2,0,0,2,33,1,1,0,1,1,35];
+   window.entrega=null;window.escrituras=0;
+   window.api=async (accion,p)=>{
+     if(accion!=='sm2Prueba') return {ok:false};
+     if(p.op==='consultar')return {ok:true,habilitado:true,solicitud:entrega};
+     if(p.op!=='enviar') return {ok:false};
+     escrituras++;
+     entrega={folio:'SM2-PRUEBA-2027-06-DAAS-001',fecha_envio:'2026-12-29T15:15:00Z',
+       meta_vigente:33,meta_propuesta:p.meta,anual_vigente:76,anual_propuesta:78,sustento:p.sustento,solicitante:'fixture'};
+     if(p.fecha!=='2027-06-22'||p.accion_sm2!=='0089.1.2')return {ok:false};
+     return {ok:true,solicitud:entrega};
+   };
+   pintarSm2();
+ `);
+ sel('sm2-actividad','AOI00171700169');sel('sm2-fecha','2027-06-22');sel('sm2-nivel','tar:A1:1.2');
+ await tick();assert.equal(d.getElementById('sm2-enviar').disabled,false);
+ click('sm2-enviar');await tick();assert.equal(w.escrituras,0);
+ panel.querySelector('.sm2-mes').value='35';
+ d.getElementById('sm2-sustento').value='Prueba <b>sin HTML</b>';
+ w.confirm=()=>false;click('sm2-enviar');await tick();assert.equal(w.escrituras,0);
+ w.confirm=()=>true;click('sm2-enviar');await tick();
+ assert.equal(w.escrituras,1);assert.match(d.getElementById('sm2-folio').textContent,/En revisión UPO/);
+ assert.equal(d.getElementById('sm2-enviar').disabled,true);
+ w.eval("S.sesion.rol='SEC_UPO'");
+ d.querySelector('nav button[data-t=nmp]').click();await tick();
+ assert.match(d.getElementById('poiSm2Lista').textContent,/76 → 78/);
+ assert.match(d.getElementById('poiSm2Lista').textContent,/<b>sin HTML<\/b>/);
  dom.window.close();
  console.log('SM1/SM2: navegación, mes editable, aviso de consulta y captura autorizada conformes en DOM local.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
