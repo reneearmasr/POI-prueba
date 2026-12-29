@@ -1,4 +1,5 @@
 const {JSDOM}=require('jsdom');
+const ExcelJS=require('exceljs');
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
@@ -94,11 +95,32 @@ const html=readFileSync('index.html','utf8');
  const labels=panel=>Array.from(panel.querySelectorAll('.poi-form-actions button'),b=>b.textContent);
  const orden=['Cancelar','Descargar formato','Guardar borrador','Enviar a UPO'];
  assert.deepEqual(labels(root),orden);
- let htmlExportado,nombreExportado;
- w.Blob=class { constructor(parts){htmlExportado=parts.join('');} };
+ let htmlExportado,nombreExportado,excelExportado,descargaLista;
+ w.ExcelJS=ExcelJS;
+ w.Blob=class { constructor(parts,op){
+   if(op?.type==='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')excelExportado=parts[0];
+   else htmlExportado=parts.join('');
+ } };
  w.URL.createObjectURL=()=> 'blob:fixture';
  w.URL.revokeObjectURL=()=>{};
- w.HTMLAnchorElement.prototype.click=function(){nombreExportado=this.download;};
+ w.HTMLAnchorElement.prototype.click=function(){nombreExportado=this.download;descargaLista?.();};
+ const excelDescargado=async boton=>{
+   let reloj;
+   try{
+     await new Promise((resolve,reject)=>{descargaLista=resolve;reloj=setTimeout(()=>reject(Error('Falta descarga XLSX')),5000);boton.click();});
+     assert.match(nombreExportado,/^SM2-.*[.]xlsx$/);
+     assert.equal(Buffer.from(excelExportado).subarray(0,2).toString(),'PK');
+     const libro=new ExcelJS.Workbook();await libro.xlsx.load(excelExportado);
+     return libro.getWorksheet('Anexo SM2');
+   }finally{clearTimeout(reloj);descargaLista=null;}
+ };
+ const filaExcel=(ws,re,fase='Reprogramación')=>{
+   for(let i=1;i<=ws.rowCount;i++){
+     const fila=ws.getRow(i);
+     if(re.test(fila.getCell(1).text) && fila.getCell(5).text===fase)return fila;
+   }
+   throw Error('No existe la fila '+re);
+ };
  textarea.value='<script>no ejecutar</script>';
  click('sm1Formato');
  assert.match(nombreExportado,/^SM4-/);
@@ -159,19 +181,16 @@ const html=readFileSync('index.html','utf8');
  assert.equal(celda('tar:A1:1.1',3).value,'12');
  assert.equal(celda('tar:A1:1.1',6).value,'4');
  assert.equal(d.getElementById('sm2-sustento').value,'Sustento de prueba');
- click('sm2-exportar');
- assert.match(nombreExportado,/^SM2-/);
- assert.match(htmlExportado,/Simulación no remitida/);
- assert.match(htmlExportado,/Sustento de prueba/);
+ let hoja=await excelDescargado(d.getElementById('sm2-exportar'));
+ assert.match(hoja.getCell('A3').value,/Simulación no remitida/);
+ assert.match(hoja.getCell('A6').value,/Sustento de prueba/);
  sel('sm2-fecha','2027-06-11');
  assert.equal(celda('tar:A1:1.1',3),null);
  assert.ok(celda('tar:A1:1.1',5));
  assert.equal(celda('tar:A1:1.1',6).value,'4');
  assert.ok(celda('tar:A1:1.1',11));
- click('sm2-exportar');
- const exportado=new JSDOM(htmlExportado);
- assert.equal(exportado.window.document.querySelector('.sm2-propuesta[data-sm2-nivel="0089.1.1"] [data-sm2-mes="3"]').textContent,'1');
- exportado.window.close();
+ hoja=await excelDescargado(d.getElementById('sm2-exportar'));
+ assert.equal(filaExcel(hoja,/Acción 0089[.]1[.]1/).getCell(9).value,1); // abril quedó bloqueado
  celda('tar:A1:1.1',6).value='-3'; click('sm2-guardar');
  assert.equal(celda('tar:A1:1.1',6).getAttribute('aria-invalid'),'true');
  assert.match(d.getElementById('sm2-mensaje').textContent,/no negativas/);
@@ -269,9 +288,10 @@ const html=readFileSync('index.html','utf8');
  assert.equal(pJun.textContent,'34');assert.ok(pJun.classList.contains('sm2-cambio'));
  assert.equal(tipo(ver,'0089.1.2',true).lastElementChild.textContent,'77');
  assert.equal(ver.querySelectorAll('input').length,0);
- ver.querySelector('[data-sm2-exportar-folio]').click();
- assert.match(htmlExportado,/ANEXO SM2: REPROGRAMACIÓN FÍSICA/);
- assert.match(htmlExportado,/Cobertura corregida/);
+ hoja=await excelDescargado(ver.querySelector('[data-sm2-exportar-folio]'));
+ assert.equal(hoja.getCell('A1').value,'ANEXO SM2: REPROGRAMACIÓN FÍSICA');
+ assert.match(hoja.getCell('A5').value,/Cobertura corregida/);
+ assert.equal(filaExcel(hoja,/Acción 0089[.]1[.]2/).getCell(11).value,34);
  const programa=d.body.appendChild(d.createElement('div'));
  w.programaPrueba=programa;
  w.eval(`pintarMatrizPa2(programaPrueba,S.data.aoi[0],S.data.aos,2027)`);
@@ -329,6 +349,20 @@ const html=readFileSync('index.html','utf8');
  assert.equal(d.getElementById('sm2-folio-selector').value,'7');
  assert.equal(zonaSm2.querySelectorAll('table').length,1);
  assert.equal(zonaSm2.querySelectorAll('input.sm2-mes').length,0);
+ hoja=await excelDescargado(zonaSm2.querySelector('[data-descarga-sm2]'));
+ assert.match(hoja.getCell('A3').value,/SM2-2027-7/);
+ assert.equal(hoja.getCell('A1').fill.fgColor.argb,'FF18375E');
+ assert.ok(hoja.model.merges.includes('F7:R7'));
+ const baseXls=filaExcel(hoja,/Acción 0089[.]1[.]2/,'Programación'),propXls=filaExcel(hoja,/Acción 0089[.]1[.]2/);
+ assert.equal(baseXls.getCell(11).value,33);
+ assert.equal(propXls.getCell(11).value,34);
+ assert.equal(propXls.getCell(12).value,7);
+ assert.equal(propXls.getCell(11).fill.fgColor.argb,'FFFFE196');
+ assert.equal(propXls.getCell(18).value.result,83);
+ assert.match(propXls.getCell(18).value.formula,/ROUND\(SUM/);
+ assert.ok(hoja.pageSetup.orientation==='landscape');
+ if(process.env.SM2_XLSX_MUESTRA)require('node:fs').writeFileSync(process.env.SM2_XLSX_MUESTRA,Buffer.from(excelExportado));
+
  assert.deepEqual(Array.from(w.envioMultimes.cambios,c=>c.mes),[6,7]);
  irBandeja();await tick();
  const lote=d.querySelector('#poiBandejaLotesSm2 [data-folio-sm2]');

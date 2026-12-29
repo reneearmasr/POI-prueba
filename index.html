@@ -841,7 +841,7 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="inicio-poi.js?v=3"></script>
-<script src="poimat.js?v=15"></script>
+<script src="poimat.js?v=16"></script>
 <script src="contribucion-poi.js?v=1"></script>
 <script src="seguimiento-fisico.js?v=9"></script>
 <script src="reporte-gerencial.js?v=2"></script>
@@ -3577,10 +3577,10 @@ function pdfNmp(D) {
 
 // ---------- Excel de los anexos NMP con el formato oficial ----------
 var EXCELJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-function cargarExcelJS(cb) {
+function cargarExcelJS(cb, alFallar) {
   if (window.ExcelJS) return cb();
   var s = document.createElement('script'); s.src = EXCELJS_URL; s.onload = cb;
-  s.onerror = function () { alert('No se pudo cargar el generador de Excel. Revisa tu conexión.'); document.querySelectorAll('button[data-xls], #bBorNmp').forEach(function (b) { b.disabled = false; }); };
+  s.onerror = function () { if (alFallar) return alFallar(new Error('No se cargó ExcelJS.')); alert('No se pudo cargar el generador de Excel. Revisa tu conexión.'); document.querySelectorAll('button[data-xls], #bBorNmp').forEach(function (b) { b.disabled = false; }); };
   document.head.appendChild(s);
 }
 function xlsNmp(D) {
