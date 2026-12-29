@@ -258,9 +258,11 @@ const html=readFileSync('index.html','utf8');
  const fotos=w.eval(`JSON.stringify(S.data.tareas)`);
  d.querySelector('nav button[data-t=sm2]').click();
  sel("sm2-actividad","AOI00171700169");
- const ver=d.getElementById('sm2-ver-folio');
+ await tick();
+ const ver=d.getElementById('sm2-vista-folio');
  assert.ok(ver);
- ver.open=true;ver.ontoggle();await tick();
+ assert.equal(d.querySelectorAll('#tSm2 .sm2-anexo-tabla').length,1);
+ assert.equal(d.querySelector('#sm2-matriz'),null);
  const tipo=(host,id,propuesta)=>host.querySelector('tr[data-sm2-nivel="'+id+'"]'+(propuesta?'.sm2-propuesta':':not(.sm2-propuesta)'));
  assert.equal(tipo(ver,'0089.1.2',false).querySelector('[data-sm2-mes="5"]').textContent,'33');
  const pJun=tipo(ver,'0089.1.2',true).querySelector('[data-sm2-mes="5"]');
@@ -292,8 +294,12 @@ const html=readFileSync('index.html','utf8');
           cambios:p.cambios.map(c=>({...c,codigo:'0089.1.2',nombre:'Acción 2',um:'DOCUMENTO'}))};
        return {ok:true,solicitud:solicitudMultimes};
      }
-     if(p.op==='loteListar')return {ok:true,solicitudes:[{folio:7,aoi:solicitudMultimes.aoi,estado:'EN_REVISION',celdas:2}]};
-     if(p.op==='loteVer')return {ok:true,solicitud:solicitudMultimes,historial:[]};
+     if(p.op==='loteListar')return {ok:true,solicitudes:window.solicitudMultimes ? [
+       {folio:7,aoi:solicitudMultimes.aoi,estado:'EN_REVISION',celdas:2},
+       {folio:6,aoi:solicitudMultimes.aoi,estado:'CONFORME',celdas:1}
+     ]:[]};
+     if(p.op==='loteVer')return {ok:true,solicitud:String(p.folio)==='6'?
+       {...solicitudMultimes,folio:6,estado:'CONFORME',cambios:[{...solicitudMultimes.cambios[0],meta:36}]}:solicitudMultimes,historial:[]};
      if(p.op==='consultar')return {ok:true,solicitud:null};
      return {ok:false};
    };
@@ -305,7 +311,24 @@ const html=readFileSync('index.html','utf8');
  celda('tar:A1:1.2',6).value='7';
  d.getElementById('sm2-sustento').value='Simulación de junio y julio';
  click('sm2-enviar');await tick();
- assert.match(d.getElementById('sm2-mensaje').textContent,/SM2-2027-7 enviada/);
+ const zonaSm2=d.getElementById('tSm2');
+ assert.match(zonaSm2.textContent,/SM2-2027-7 enviada/);
+ assert.equal(d.getElementById('sm2-folio-selector').value,'7');
+ assert.equal(zonaSm2.querySelectorAll('table').length,1);
+ assert.equal(tipo(zonaSm2,'0089.1.2',false).querySelector('[data-sm2-mes="5"]').textContent,'33');
+ assert.equal(tipo(zonaSm2,'0089.1.2',true).querySelector('[data-sm2-mes="5"]').textContent,'34');
+ assert.equal(tipo(zonaSm2,'0089.1.2',true).querySelector('[data-sm2-mes="6"]').textContent,'7');
+ sel('sm2-folio-selector','6');await tick();
+ assert.equal(zonaSm2.querySelectorAll('table').length,1);
+ assert.equal(tipo(zonaSm2,'0089.1.2',true).querySelector('[data-sm2-mes="5"]').textContent,'36');
+ assert.equal(tipo(zonaSm2,'0089.1.2',true).lastElementChild.textContent,'79');
+ click('sm2-nueva');
+ assert.equal(zonaSm2.querySelectorAll('table').length,1);
+ assert.ok(celda('tar:A1:1.2',5));
+ click('sm2-ver-remitidas');await tick();
+ assert.equal(d.getElementById('sm2-folio-selector').value,'7');
+ assert.equal(zonaSm2.querySelectorAll('table').length,1);
+ assert.equal(zonaSm2.querySelectorAll('input.sm2-mes').length,0);
  assert.deepEqual(Array.from(w.envioMultimes.cambios,c=>c.mes),[6,7]);
  irBandeja();await tick();
  const lote=d.querySelector('#poiBandejaLotesSm2 [data-folio-sm2]');
