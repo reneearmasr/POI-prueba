@@ -717,6 +717,7 @@ table.pm-t{font-size:12.5px}
     </div>
     <div id="tCmn" class="hidden"><div id="cmnBox"></div></div>
     <div id="tNmp" class="hidden">
+      <div id="poiBandejaSm2Prueba" class="hidden"></div>
       <div class="subt" role="tablist"><button type="button" data-s="sNmp" class="on">Modificaciones presupuestarias (NMP)</button><button type="button" data-s="sCert">Certificaciones solicitadas</button></div>
       <div id="sCert" class="hidden"><div id="certBox"></div></div>
       <div id="sNmp">
@@ -839,7 +840,7 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="inicio-poi.js?v=3"></script>
-<script src="poimat.js?v=8"></script>
+<script src="poimat.js?v=9"></script>
 <script src="contribucion-poi.js?v=1"></script>
 <script src="seguimiento-fisico.js?v=9"></script>
 <script src="reporte-gerencial.js?v=2"></script>
@@ -879,7 +880,7 @@ function puedeGestionarUsuariosPoi() { return !!(S.data?.roles_v2 && S.sesion?.r
 function esUnidadPoi() { return !!(S.sesion && ['AREA','UNIDAD'].includes(S.sesion.rol)); }
 function puedeElegirPoi() { return esAdminPoi() || !!(S.data && S.data.roles_v2 && (S.data.centros || []).length > 1); }
 function perfilConsultaPoi() { return !!(S.data && S.data.roles_v2 && !esAdminPoi() && !esUnidadPoi()); }
-var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo','sm1Datos','sm1Descargar','contribucionDatos','reporteGerencial','pa2AltasRevision']);
+var POI_LECTURA_API = new Set(['sm2Prueba','datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo','sm1Datos','sm1Descargar','contribucionDatos','reporteGerencial','pa2AltasRevision']);
 var POI_ADMIN_API = new Set(['usuarios','guardarRol','restablecerClave','crearUsuario','exportar','cargarAPM','cargarCMN',
   'nuevoPeriodo','cerrarVersion','resolverNMP','resolverAlta']);
 function api(accion, extra) {
@@ -1898,6 +1899,7 @@ document.querySelectorAll('nav button[data-t]').forEach(function (b) {
     TABS.forEach(function (t) { $(t[1]).classList.toggle('hidden', b.dataset.t !== t[0]); });
     if (b.dataset.t === 'inicio' && S.data) pintarInicioPoi();
     if (b.dataset.t === 'sm2' && S.data) pintarSm2();
+    if (b.dataset.t === 'nmp' && S.data) cargarBandejaSm2Prueba();
     if (b.dataset.t === 'sgm' && S.data) pintarSeguimientoFisico();
     if (b.dataset.t === 'cmn') pintarCmn();
     if (b.dataset.t === 'pei') pintarPei();
@@ -4637,6 +4639,7 @@ function pintarAltas() {
 
 // ---------- OPP: bandeja de NMP ----------
 function pintarBandeja() {
+  if (!$("tNmp").classList.contains("hidden")) cargarBandejaSm2Prueba();
   var opp = esAdminPoi();
   $('pBandeja').classList.toggle('hidden', !opp);
   if (!opp) return;

@@ -203,7 +203,7 @@ function pintarSm2() {
   var aos=S.data.aos || [], grupos=new Map();
   aos.forEach(function(a){var k=a.aoi || a.id_ao; if(!grupos.has(k))grupos.set(k,[]); grupos.get(k).push(a);});
   box.innerHTML='<section class="panel sm2-panel"><div class="sm2-cab"><div><h2>Reprogramación física · SM2</h2><p class="sub">Simulación de una propuesta para '+esc(anio)+'. La programación vigente no se modifica.</p></div><span class="mat-tag">Copia de prueba</span></div>'+
-    '<p class="sm2-aviso">En esta copia de prueba puedes guardar un borrador temporal o descargar el formato. El borrador se pierde al recargar la página o al cambiar de sesión o ámbito. <span id="sm2-sin-envio">El envío a UPO aún no está habilitado.</span> La aplicación de cambios requiere validación de la UOP y una versión aprobada. No altera cortes, ejecuciones ni presupuesto.</p>'+
+    '<p class="sm2-aviso">En esta copia de prueba puedes guardar un borrador temporal o descargar el formato. El borrador se pierde al recargar la página o al cambiar de sesión o ámbito. <span id="sm2-sin-envio">El envío de prueba solo está disponible para el caso DAAS de junio de 2027, si se habilitó en la base de pruebas.</span> La aplicación de cambios requiere validación de la UOP y una versión aprobada. No altera cortes, ejecuciones ni presupuesto.</p>'+
     (S.periodo?.estado==='CERRADO'?'<p class="sm2-aviso">Periodo cerrado: solo consulta.</p>':'')+
     '<div class="sm2-campos"><div><label for="sm2-actividad">Actividad o inversión</label><select class="inp" id="sm2-actividad"><option value="">Elige una actividad…</option>'+
     Array.from(grupos).map(function(pair){return '<option value="'+esc(pair[0])+'">'+esc(pair[0]+' · '+(aoiDe(pair[0])?.nombre || pair[1][0].nombre_ao || 'Sin denominación'))+'</option>';}).join('')+
@@ -241,8 +241,8 @@ function pintarSm2() {
         '<tr><th scope="row">Variación</th>'+n.valores.map(function(){return '<td class="mat-num sm2-dif">0</td>';}).join('')+'<td class="mat-num" id="sm2-da">0</td></tr></tbody></table></div>'+
         '<label for="sm2-sustento">Sustento de la propuesta</label><textarea class="inp" id="sm2-sustento" maxlength="2500" placeholder="Explica qué cambia y por qué."'+(abierta?'':' readonly')+'></textarea>'+
         '<div class="acts"><button class="btn sec" type="button" id="sm2-preview" '+(abierta?'':'disabled')+'>Ver impacto</button></div>'+
-        '<div class="poi-form-actions"><button class="btn sec" type="button" id="sm2-cancelar">Cancelar</button><button class="btn sec" type="button" id="sm2-exportar">Descargar formato</button><button class="btn sec" type="button" id="sm2-guardar" '+(abierta?'':'disabled')+'>Guardar borrador</button><button class="btn" type="button" disabled aria-describedby="sm2-sin-envio">Enviar a UPO</button></div>'+
-        '<p id="sm2-mensaje" role="status"></p><div id="sm2-impacto"></div>';
+        '<div class="poi-form-actions"><button class="btn sec" type="button" id="sm2-cancelar">Cancelar</button><button class="btn sec" type="button" id="sm2-exportar">Descargar formato</button><button class="btn sec" type="button" id="sm2-guardar" '+(abierta?'':'disabled')+'>Guardar borrador</button><button class="btn" type="button" id="sm2-enviar" disabled aria-describedby="sm2-sin-envio">Enviar a UPO</button></div>'+
+        '<p id="sm2-mensaje" role="status"></p><div id="sm2-folio" role="status"></div><div id="sm2-impacto"></div>';
       var ins=Array.from(out.querySelectorAll('.sm2-mes')), ds=Array.from(out.querySelectorAll('.sm2-dif'));
       var sust=$('sm2-sustento'), llave=JSON.stringify([st.act,n.key,mes]), anterior=st.borradores.get(llave);
       if(abierta&&anterior){ins[0].value=anterior.meta;sust.value=anterior.sustento;}
@@ -260,6 +260,35 @@ function pintarSm2() {
         guardado=captura();$('sm2-mensaje').textContent='Borrador temporal guardado. Puedes retomarlo en esta misma sesión. Descarga el formato si necesitas conservar una copia.';
       };
       function valores(){return n.valores.map(function(v,i){return i===mes && ins[0] ? POIMat.monto(ins[0].value) : v;});}
+      const enviar=$('sm2-enviar'), folio=$('sm2-folio'), token=S.token;
+      const mismo=()=>enviar.isConnected && S.token===token;
+      const piloto=S.sesion.rol==='UNIDAD' && ambito==='DAAS' && String(anio)==='2027' &&
+        st.act==='AOI00171700169' && n.id==='0089.1.2' && mes===5 && st.fecha==='2027-06-22';
+      const mostrarEnvio=x=>{folio.textContent=x.folio+' · En revisión UPO (prueba). Meta vigente sin cambios.';enviar.disabled=true;};
+      if(piloto){
+        folio.textContent='Comprobando si el envío de prueba está habilitado…';
+        api('sm2Prueba',{op:'consultar'}).then(j=>{
+          if(!mismo())return;
+          if(j.ok && j.solicitud){mostrarEnvio(j.solicitud);return;}
+          enviar.disabled=!(j.ok && j.habilitado);
+          folio.textContent=enviar.disabled?'Envío no disponible para este caso en la base de pruebas.':'Caso de prueba habilitado: propone 35 para junio y registra el sustento.';
+        }).catch(()=>{if(mismo())folio.textContent='No se pudo consultar el servicio de prueba.';});
+        enviar.onclick=async function(){
+          if(!mismo() || enviar.disabled)return;
+          if(valores()[5]!==35 || !sust.value.trim()){
+            folio.textContent='Para enviar la prueba, ingresa 35 como meta de junio y completa el sustento.';return;
+          }
+          if(!window.confirm('¿Enviar a revisión UPO la solicitud SM2 de prueba de DAAS? No se aplicará a la programación vigente.'))return;
+          enviar.disabled=true;
+          try{
+            const j=await api('sm2Prueba',{op:'enviar',fecha:st.fecha,aoi:st.act,accion_sm2:n.id,meta:35,sustento:sust.value});
+            if(!mismo())return;
+            if(j.ok && j.solicitud) mostrarEnvio(j.solicitud);
+            else {folio.textContent=j.error || 'No se pudo confirmar el envío.';enviar.disabled=false;}
+          }catch(e){if(mismo()){folio.textContent='No se pudo confirmar el envío. Puedes volver a consultar o reintentar sin duplicar el folio.';enviar.disabled=false;}}
+        };
+      }
+
       function refrescar(){
         var v=valores(), anual=POIMat.anual(v,n.acum);
         $('sm2-anual').textContent=numeroMat(anual); $('sm2-da').textContent=numeroMat(anual===null?null:r2(anual-n.anual));
@@ -431,4 +460,33 @@ async function mostrarRevisionPa2(panel,ctx) {
     });
   }catch(e){if(misma())panel.textContent=e.message;}
   finally{delete panel.dataset.carga;}
+}
+
+// Bandeja separada del circuito presupuestario. No permite aplicar la reprogramación.
+let turnoBandejaSm2=0;
+function cargarBandejaSm2Prueba(){
+  const host=$('poiBandejaSm2Prueba'), rol=S.sesion?.rol, token=S.token, cc=S.cc;
+  const turno=++turnoBandejaSm2;
+  host.classList.add('hidden');host.replaceChildren();
+  if(!S.data?.roles_v2 || !['ADMIN','UNIDAD','SEC_UPO','JEFE_OPP','JEFE_UPO'].includes(rol))return;
+  const centros=S.data.centros || [];
+  if(!centros.includes('DAAS') || (cc && cc!=='DAAS'))return;
+  host.innerHTML='<section class="panel"><h2>'+ (rol==='UNIDAD'?'Mis solicitudes · SM2':'Bandeja UPO · solicitudes SM2')+
+    '</h2><p class="sub">Caso de prueba · DAAS · Junio 2027. No modifica la programación vigente.</p>'+
+    '<div class="acts"><button class="btn sec sm" type="button">Actualizar</button></div><div role="status" id="poiSm2Lista">Consultando…</div></section>';
+  host.classList.remove('hidden');
+  host.querySelector('button').onclick=cargarBandejaSm2Prueba;
+  const lista=$('poiSm2Lista'), vigente=()=>turno===turnoBandejaSm2 && S.token===token && S.cc===cc && lista.isConnected;
+  api('sm2Prueba',{op:'consultar',cc:'DAAS'}).then(j=>{
+    if(!vigente())return;
+    if(!j.ok){lista.textContent='El servicio de envío SM2 de prueba no está disponible.';return;}
+    if(!j.solicitud){lista.textContent='Aún no hay una solicitud SM2 enviada para este caso.';return;}
+    const s=j.solicitud;
+    const fecha=new Intl.DateTimeFormat('es-PE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Lima'}).format(new Date(s.fecha_envio));
+    lista.innerHTML='<details><summary><strong>'+esc(s.folio)+'</strong> · En revisión UPO (prueba)</summary>'+
+      '<p>AOI00171700169 · Acción 0089.1.2 · PMIAP, etapa 2</p>'+
+      '<p>Junio: '+esc(s.meta_vigente)+' → '+esc(s.meta_propuesta)+' · Anual: '+esc(s.anual_vigente)+' → '+esc(s.anual_propuesta)+'</p>'+
+      '<p><strong>Sustento:</strong> '+esc(s.sustento)+'</p><p><strong>Historial:</strong> Envío de '+esc(s.solicitante)+' · '+esc(fecha)+' (Lima)</p></details>';
+    lista.querySelector('details').open=true;
+  }).catch(()=>{if(vigente())lista.textContent='No se pudo consultar la bandeja de prueba.';});
 }
