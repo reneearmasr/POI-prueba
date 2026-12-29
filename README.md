@@ -192,6 +192,9 @@ El menú **Reporte Gerencial** abre un tablero independiente. Las descargas sigu
 - Se repuso la función del botón «+ recurso» del PA 3 (`nuevoRec`), que se había perdido en el rediseño de la matriz PA 2.
 - `Instalacion_montos_solo_con_nota.sql` cambia `guardar_ao`, `enviar_nmp` y `alta_fila`, y crea `partida_nueva`. **Ya está instalada** en la base de pruebas (28/12/2026). La importación de formatos no cambia.
 
+### Código AOI en las notas de modificación
+- La nota se elige por actividad operativa (código AOI) y sec_func. `Instalacion_nmp_anexos_aoi.sql` cambia `nmp_anexos` para que el Excel y el PDF lleven ese código también desde la bandeja general. **Ya está instalada** en la base de pruebas (29/12/2026).
+
 ### Solicitud de certificación por pasos
 - Primero se elige actividad operativa, sec_func, tarea y recursos; luego el asunto y el detalle. Botones: Enviar, Guardar avance, Descargar borrador (Excel) y Cancelar solicitud. Es la misma pantalla del POI real.
 - `Instalacion_avance_certificacion.sql` crea el guardado de avances (`poi_prueba.cert_borrador`, acción `borradorCert`). **Ya está instalada** en la base de pruebas (28/12/2026). Guarda quien puede enviar la solicitud. Si después se reemplaza completa la función `poi_prueba.api`, hay que volver a ejecutarla; sin ella la pantalla funciona, pero oculta «Guardar avance».
