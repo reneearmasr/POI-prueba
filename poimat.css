@@ -63,3 +63,33 @@
 .mat-alta .mat-lote-revision{margin:8px 0;padding:8px 12px;border:1px solid #c4d8ee;border-radius:8px}
 .mat-lote-revision summary{cursor:pointer;font-weight:650}
 .mat-lote-revision ul{padding-left:20px}
+
+/* Anexo SM2 institucional: dos renglones por nivel, sin desborde de página. */
+.sm2-anexo{margin:14px 0;color:#18375e;min-width:0}
+.sm2-titulo{background:#18375e;color:white;font-weight:750;text-align:center;padding:10px;border-radius:7px}
+.sm2-centro{margin:10px 0}
+.sm2-anexo-tabla{border-collapse:separate;border-spacing:0;width:100%;min-width:1060px;font-size:12px;font-variant-numeric:tabular-nums}
+.sm2-anexo-tabla th,.sm2-anexo-tabla td{padding:6px 5px;border-right:1px solid #cadcf0;border-bottom:1px solid #cadcf0;text-align:center;line-height:1.3}
+.sm2-anexo-tabla thead th{background:#dceafa;color:#18375e}
+.sm2-anexo-tabla thead .sm2-mes-foco{background:#174674;color:white}
+.sm2-anexo-tabla tbody tr{--fila:#fff;--texto:#18375e;--nivel:0}
+.sm2-anexo-tabla tbody tr.sm2-n0{--fila:#18375e;--texto:white}
+.sm2-anexo-tabla tbody tr.sm2-n1{--fila:#c9ddf6;--nivel:1}
+.sm2-anexo-tabla tbody tr.sm2-n2{--fila:#dceafa;--nivel:2}
+.sm2-anexo-tabla tbody tr.sm2-n3{--fila:#eff5fc;--nivel:3}
+.sm2-anexo-tabla tbody tr.sm2-propuesta{--fila:#fff;--texto:#18375e}
+.sm2-anexo-tabla tbody tr>*{background:var(--fila);color:var(--texto)}
+.sm2-anexo-tabla tbody th[scope=row]{text-align:left;white-space:nowrap}
+.sm2-anexo-tabla .sm2-jerarquia,.sm2-anexo-tabla thead tr:first-child th:first-child{position:sticky;left:0;z-index:1;min-width:210px;width:23%;text-align:left;box-shadow:1px 0 3px #0b2d551a}
+.sm2-anexo-tabla .sm2-jerarquia{padding-left:calc(8px + 10px * var(--nivel));white-space:normal;overflow-wrap:anywhere}
+.sm2-jerarquia small,.sm2-jerarquia b{display:block}
+.sm2-jerarquia small{margin-bottom:2px}
+.sm2-anexo-tabla .sm2-cambio{background:#ffe196;color:#3a2907;font-weight:750}
+.sm2-anexo-tabla .sm2-fijo{background:#f3f6fa}
+.sm2-anexo-tabla .sm2-total{font-weight:750}
+.sm2-anexo-tabla .sm2-mes{min-width:56px;width:100%;color:#153857}
+.sm2-anexo-folio{min-width:0;margin-top:12px;border:1px solid #b8cfe8;border-radius:8px}
+.sm2-anexo-folio summary{padding:10px;background:#e8f2ff;color:#18375e;cursor:pointer;font-weight:700;border-radius:8px}
+.sm2-carga{padding:10px}
+.sm2-anexo-avisos{padding:8px 8px 8px 28px;background:#fff8e7;color:#644410;border-radius:6px}
+@media(max-width:650px){.sm2-anexo-tabla .sm2-jerarquia,.sm2-anexo-tabla thead tr:first-child th:first-child{min-width:165px;width:17%}}

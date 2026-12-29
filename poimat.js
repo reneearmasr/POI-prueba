@@ -38,7 +38,7 @@ var POIMat = (function () {
         var c=String(t.codigo), trozos=c.split('.');
         var n=nodo(trozos.length===1?'Tarea':'Acción',sf+'.'+c,t.nombre,t.um,t.acum,(t.y || {})[y],[],
           Object.prototype.hasOwnProperty.call(t,'contribuye') ? si(t.contribuye) : si(t.repr));
-        n.key='tar:'+a.id_ao+':'+c; n.ao=a.id_ao; n.codigo=c; n.propio=si(t.propio);
+        n.representativa=t.repr; n.key='tar:'+a.id_ao+':'+c; n.ao=a.id_ao; n.codigo=c; n.propio=si(t.propio);
         var padre=ix.get(trozos.slice(0,-1).join('.'));
         if(trozos.length>1 && !padre) n.huerfano=true;
         (padre || seq).hijos.push(n); ix.set(c,n);
@@ -80,6 +80,37 @@ var POIMat = (function () {
     var base=calcular(raiz); var m=new Map(lista(base).map(function(n){return [n.key,n];}));
     return calcular(raiz,m,{key:key,valores:v});
   }
+  // Comparación SM2: reconstruir solo la rama afectada, sin cambiar el PA2 recibido.
+  // La base calculada y la simulación usan exactamente las mismas reglas.
+  function comparacion(base, key, v) {
+    var avisos=[];
+    function recorrer(n) {
+      var hijos=n.hijos.map(recorrer), antes=n.valores, despues=antes, afectado=false;
+      if(n.key===key && v){
+        despues=v;
+        afectado=antes.some(function(x,i){return x!==v[i];});
+      } else if (!n.propio && hijos.some(function(h){return h.afectado;})){
+        var aplicables=n.tipo==='Actividad'
+          ? (hijos.some(function(h){return si(h.n.representativa);}) ? hijos.filter(function(h){return si(h.n.representativa);}) : hijos)
+          : hijos.filter(function(h){return h.n.contribuye && !h.n.huerfano;});
+        if(aplicables.some(function(h){return h.afectado;})){
+          var unidad=um(n.um);
+          if(!unidad || aplicables.some(function(h){return um(h.n.um)!==unidad || !completo(h.antes) || !completo(h.despues) || h.bloqueado;})){
+            avisos.push('No se recalculó '+n.tipo+' '+n.id+': faltan metas completas o unidades de medida compatibles.');
+            return {n:n,hijos:hijos,antes:antes,despues:despues,afectado:true,bloqueado:true};
+          }
+          antes=sumas(aplicables.map(function(h){return {valores:h.antes};}));
+          despues=sumas(aplicables.map(function(h){return {valores:h.despues};}));
+          afectado=antes.some(function(x,i){return x!==despues[i];});
+          if(n.valores.some(function(x,i){return x!==antes[i];})){
+            avisos.push('La programación comparativa de '+n.tipo+' '+n.id+' se calculó a partir de sus niveles contribuyentes; puede diferir del valor registrado en PA2.');
+          }
+        }
+      }
+      return {n:n,hijos:hijos,antes:antes,despues:despues,afectado:afectado};
+    }
+    return {raiz:recorrer(base),avisos:avisos};
+  }
   function mesEditable(fecha,anio,inicio,fin,cerrado) {
     var f=/^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha || '');
     var d=f && new Date(fecha+'T00:00:00Z');
@@ -97,7 +128,7 @@ var POIMat = (function () {
     if(cent(val[mes])===cent(n.valores[mes])) return 'No hay cambios respecto de la meta vigente.';
     return '';
   }
-  return {meses:meses,arbol:arbol,calcular:calcular,lista:lista,proponer:proponer,validar:validar,mesEditable:mesEditable,monto:monto,anual:anual,completo:completo,ruta:ruta,um:um};
+  return {meses:meses,arbol:arbol,calcular:calcular,comparacion:comparacion,lista:lista,proponer:proponer,validar:validar,mesEditable:mesEditable,monto:monto,anual:anual,completo:completo,ruta:ruta,um:um};
 })();
 
 function pintarPa2Agrupada(box,x,aos) {
@@ -153,6 +184,14 @@ function pintarMatrizPa2(slot,x,aos,y) {
     POIMat.meses.map(function(m,i){return '<th scope="col" class="'+(i===mesActual?'mat-mes':'')+'">'+m+'</th>';}).join('')+
     '<th scope="col">Anual</th></tr></thead><tbody>'+filas(modelo,0,'0')+'</tbody></table></div>';
   if(revisar)slot.insertAdjacentHTML('beforeend','<div class="mat-alta-top"><button type="button" class="btn sec sm" data-ver-altas aria-controls="'+esc(idRev)+'">Altas PA2 · '+(S.sesion.rol==='SEC_UPO'?'Revisión UPO':'Mis solicitudes')+'</button></div><section hidden class="mat-alta" id="'+esc(idRev)+'"></section>');
+  const ccSm2=String(S.cc || S.sesion?.cc || '');
+  if(ambitoFolioSm2(modelo,ccSm2,y)){
+    const d=document.createElement('details');
+    d.className='sm2-anexo-folio';
+    d.innerHTML='<summary>Simulación de la versión reprogramada · SM2</summary><div role="status" class="sm2-carga">Abre para consultar el folio.</div>';
+    d.ontoggle=()=>{if(d.open)mostrarFolioAnexoSm2(d.lastElementChild,modelo,ccSm2,y,true);};
+    slot.append(d);
+  }
   var cerrados=new Set();
   slot.onclick=function(e){
     var b=e.target.closest('[data-mat-toggle]');
@@ -183,16 +222,92 @@ function badgeMat(etiqueta, detalle, clase) {
     '<span class="mat-etiqueta-det" aria-hidden="true">'+esc(detalle)+'</span></span>';
 }
 // Exportación sin persistencia ni remisión. Los valores del usuario se escapan.
-function descargarFormatoPoi(serie, id, campos, tabla) {
+function descargarFormatoPoi(serie, id, campos, tabla, anexo) {
   const pares=campos.map(([etiqueta,valor])=>'<dt>'+esc(etiqueta)+'</dt><dd>'+esc(String(valor??'')||'—')+'</dd>').join('');
   const filas=tabla?.map((fila,i)=>'<tr>'+fila.map(c=>i===0?'<th scope="col">'+esc(String(c??'—'))+'</th>':'<td>'+esc(String(c??'—'))+'</td>').join('')+'</tr>').join('');
   const html='<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(serie)+'</title>'+
-    '<style>body{font:14px system-ui,sans-serif;color:#123657;margin:24px}h1,dt{color:#004c97}dt{font-weight:700}dd{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b9cde4;padding:6px;overflow-wrap:anywhere}th{background:#e8f2ff}@media print{body{margin:0}}</style><body>'+
-    '<h1>POI · Formato '+esc(serie)+'</h1><dl>'+pares+'</dl>'+(filas?'<table>'+filas+'</table>':'')+'</body></html>';
+    '<style>body{font:14px system-ui,sans-serif;color:#123657;margin:24px}h1,dt{color:#004c97}dt{font-weight:700}dd{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b9cde4;padding:6px;overflow-wrap:anywhere}th{background:#e8f2ff}.sm2-titulo{background:#18375e;color:white;padding:8px;text-align:center;font-weight:bold}.sm2-anexo-tabla td{text-align:center}.sm2-anexo-tabla small,.sm2-anexo-tabla b{display:block}.sm2-n0>.sm2-jerarquia{background:#d2e3f8}.sm2-n1>.sm2-jerarquia,.sm2-n2>.sm2-jerarquia{background:#e8f2ff}.sm2-anexo-tabla .sm2-cambio{background:#ffe196;font-weight:bold}.sm2-total{font-weight:bold}@media print{@page{size:landscape}body{margin:0}thead{display:table-header-group}tr{break-inside:avoid}}</style><body>'+
+    '<h1>POI · Formato '+esc(serie)+'</h1><dl>'+pares+'</dl>'+(filas?'<table>'+filas+'</table>':'')+(anexo||'')+'</body></html>';
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
   const a=document.createElement('a');
   a.href=url;a.download=serie+'-'+String(id).replace(/[^a-z0-9_-]/gi,'-')+'.html';
   a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const casoSm2={aoi:'AOI00171700169',accion:'0089.1.2',cc:'DAAS',anio:'2027',mes:5,folio:'SM2-PRUEBA-2027-06-DAAS-001'};
+function ambitoFolioSm2(base,cc,anio){
+  return base.id===casoSm2.aoi && cc===casoSm2.cc && String(anio)===casoSm2.anio &&
+    !!S.token && ['UNIDAD','SEC_UPO','ADMIN','JEFE_UPO','JEFE_OPP'].includes(S.sesion?.rol);
+}
+function resolverFolioSm2(base,s){
+  const coinciden=POIMat.lista(base).filter(n=>n.tipo==='Acción' && n.id===casoSm2.accion);
+  const n=coinciden.length===1?coinciden[0]:null, m=casoSm2.mes;
+  const valor=POIMat.monto(s.meta_propuesta);
+  if(!n || s.folio!==casoSm2.folio || !POIMat.completo(n.valores) || valor===null ||
+    n.valores[m]!==POIMat.monto(s.meta_vigente) || n.anual!==POIMat.monto(s.anual_vigente))return null;
+  const v=n.valores.slice();v[m]=valor;
+  return POIMat.anual(v,n.acum)===POIMat.monto(s.anual_propuesta)?{n:n,v:v}:null;
+}
+function anexoSm2(base,cc,anio,opciones){
+  const {key,v,mes,input}=opciones || {};
+  const cmp=POIMat.comparacion(base,key,v);
+  function marca(v){return v==null||v===''?'—':(/^(si|sí|true|1|x)$/i.test(String(v).trim())?'Sí':'No');}
+  function filas(r,prof){
+    const n=r.n, clase='sm2-n'+Math.min(prof,3);
+    function celdas(vector,prop){
+      return vector.map((q,i)=>{
+        const edit=prop && input && n.key===key && i===mes;
+        const cambio=prop && r.antes[i]!==q && q!==null;
+        const bloqueado=prop && input && n.key===key && i!==mes;
+        return '<td data-sm2-mes="'+i+'" class="mat-num'+(cambio?' sm2-cambio':'')+(bloqueado?' sm2-fijo':'')+'">'+
+          (edit?'<input class="inp sm2-mes" aria-label="Meta propuesta de '+POIMat.meses[i]+'" inputmode="decimal" value="'+esc(q??'')+'">':numeroMat(q))+'</td>';
+      }).join('')+'<td class="mat-num sm2-total">'+numeroMat(POIMat.anual(vector,n.acum))+'</td>';
+    }
+    return '<tr class="'+clase+'" data-sm2-nivel="'+esc(n.id)+'" data-sm2-tipo="'+esc(n.tipo)+'"><th scope="rowgroup" rowspan="2" class="sm2-jerarquia">'+
+      '<small>'+esc(n.tipo+' '+n.id)+'</small><b>'+esc(n.nombre||'Sin denominación')+'</b></th>'+
+      '<td rowspan="2">'+marca(n.representativa)+'</td><td rowspan="2">'+marca(n.acum)+'</td><td rowspan="2">'+esc(n.um||'—')+'</td>'+
+      '<th scope="row">Programación</th>'+celdas(r.antes,false)+'</tr>'+
+      '<tr class="'+clase+' sm2-propuesta" data-sm2-nivel="'+esc(n.id)+'" data-sm2-tipo="'+esc(n.tipo)+'"><th scope="row">Reprogramación</th>'+celdas(r.despues,true)+'</tr>'+
+      r.hijos.map(h=>filas(h,prof+1)).join('');
+  }
+  return '<div class="sm2-anexo"><div class="sm2-titulo">ANEXO SM2: REPROGRAMACIÓN FÍSICA</div>'+
+    '<p class="sm2-centro"><strong>Centro de costo:</strong> '+esc(cc||base.unidad||'—')+' · <strong>Año:</strong> '+esc(anio)+'</p>'+
+    '<div class="mat-desborde" role="region" tabindex="0" aria-label="Anexo SM2: programación y reprogramación por mes">'+
+    '<table class="sm2-anexo-tabla"><thead><tr><th scope="col" rowspan="2">Actividad / Secuencias / Tareas / Acciones</th>'+
+    '<th scope="col" rowspan="2" title="Representatividad registrada en PA2">Repr.</th><th scope="col" rowspan="2" title="Meta acumulable">Acum.</th>'+
+    '<th scope="col" rowspan="2">Unidad de medida</th><th scope="col" rowspan="2">Tipo de medida</th>'+
+    '<th scope="colgroup" colspan="13">Programación y reprogramación física</th></tr><tr>'+
+    POIMat.meses.map((m,i)=>'<th scope="col"'+(i===mes?' class="sm2-mes-foco"':'')+'>'+m+'</th>').join('')+
+    '<th scope="col">Total</th></tr></thead><tbody>'+filas(cmp.raiz,0)+'</tbody></table></div>'+
+    '<p class="hint">Repr.: representatividad registrada en PA2. Acum.: meta acumulable. Las metas superiores se calculan solo con los niveles que contribuyen y tienen unidades compatibles. Las celdas resaltadas muestran cambios. «—» indica un dato no disponible.</p>'+
+    (cmp.avisos.length?'<ul class="sm2-anexo-avisos">'+cmp.avisos.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul>':'')+'</div>';
+}
+const turnosAnexoSm2=new WeakMap();
+async function mostrarFolioAnexoSm2(host,base,cc,anio,soloConforme){
+  if(!ambitoFolioSm2(base,cc,anio))return;
+  const token=S.token, ambito=S.cc, datos=S.data;
+  const turno=(turnosAnexoSm2.get(host)||0)+1;turnosAnexoSm2.set(host,turno);
+  const vigente=()=>host.isConnected && S.token===token && S.cc===ambito && S.data===datos && turnosAnexoSm2.get(host)===turno;
+  host.textContent='Consultando el folio SM2…';
+  try{
+    const j=await api('sm2Prueba',{op:'consultar',cc:casoSm2.cc});
+    if(!vigente())return;
+    const s=j.ok && j.solicitud;
+    if(!s){host.textContent=j.ok?'No hay un folio SM2 remitido para esta actividad.':'No se pudo consultar el servicio SM2 de prueba.';return;}
+    if(soloConforme && s.estado!=='CONFORME'){host.textContent='La simulación estará disponible aquí cuando UPO registre la conformidad técnica.';return;}
+    const datosFolio=resolverFolioSm2(base,s);
+    if(!datosFolio){host.textContent='La base vigente no coincide con la versión del folio. Revisa el historial en Bandeja.';return;}
+    const anexo=anexoSm2(base,cc,anio,{key:datosFolio.n.key,v:datosFolio.v,mes:casoSm2.mes});
+    host.innerHTML='<p class="sm2-aviso"><strong>'+esc(s.folio)+'</strong> · '+esc(etiquetaSm2Prueba(s))+
+      '. Simulación de solo lectura; no modifica la programación vigente.</p>'+anexo+
+      '<p><strong>Sustento del folio:</strong> '+esc(s.sustento)+'</p>'+
+      '<button class="btn sec sm" type="button" data-sm2-exportar-folio>Descargar Anexo SM2 del folio</button>';
+    host.querySelector('[data-sm2-exportar-folio]').onclick=()=>{
+      if(vigente())descargarFormatoPoi('SM2',s.folio,[
+        ['Folio',s.folio],['Estado',etiquetaSm2Prueba(s)+' · prueba, sin aplicación al POI vigente'],
+        ['Sustento',s.sustento]
+      ],null,anexo);
+    };
+  }catch(e){if(vigente())host.textContent='No se pudo consultar el folio SM2.';}
 }
 function pintarSm2() {
   var box=$('tSm2'), anio=YS[0], ambito=String(S.cc || S.sesion.cc || ''), hoy=matHoy();
@@ -222,28 +337,25 @@ function pintarSm2() {
     det.innerHTML='<div class="sm2-campos sm2-campos-2"><div><label for="sm2-nivel">Nivel con meta directa</label><select class="inp" id="sm2-nivel"><option value="">Selecciona el nivel…</option>'+
       elegibles.map(function(n){return '<option value="'+esc(n.key)+'">'+esc(n.tipo+' '+n.id+' · '+(n.nombre || 'Sin denominación'))+'</option>';}).join('')+
       '</select></div><div><p class="hint">Ajuste de meta mensual. El total anual se recalcula según la regla de acumulación.</p></div></div>'+
-      (elegibles.length?'':'<p class="hint">No hay filas con unidad, meta y acumulación completas que permitan simular.</p>')+'<div id="sm2-edicion"></div>';
+      (elegibles.length?'':'<p class="hint">No hay filas con unidad, meta y acumulación completas que permitan simular.</p>')+'<div id="sm2-edicion"></div>'+
+      (ambitoFolioSm2(base,ambito,anio)?'<details class="sm2-anexo-folio" id="sm2-ver-folio"><summary>Ver folio remitido y meta reprogramada</summary><div role="status" class="sm2-carga"></div></details>':'');
+    const d=$('sm2-ver-folio');
+    if(d)d.ontoggle=()=>{if(d.open)mostrarFolioAnexoSm2(d.lastElementChild,base,ambito,anio,false);};
     var nv=$('sm2-nivel');
     if(elegibles.some(function(n){return n.key===st.key;}))nv.value=st.key;
     nv.onchange=editar; editar();
     function editar(){
       var out=$('sm2-edicion'), n=elegibles.find(function(n){return n.key===nv.value;}); st.key=nv.value;
-      if(!n){out.replaceChildren();return;}
+      if(!n){out.innerHTML=anexoSm2(base,ambito,anio);return;}
       var cerrado=S.periodo?.estado==='CERRADO', permitido=!(typeof perfilConsultaPoi==='function' && perfilConsultaPoi());
       var mes=POIMat.mesEditable(st.fecha,anio,st.inicio,st.fin,cerrado || !permitido), abierta=mes>=0;
-      var encabezado=POIMat.meses.map(function(m,i){return '<th scope="col"'+(i===mes?' class="mat-mes"':'')+'>'+m+'</th>';}).join('');
-      out.innerHTML='<p class="hint">'+(abierta?'Ventana simulada abierta. Solo es editable '+POIMat.meses[mes]+'. Los demás meses están bloqueados.':'Solo consulta: elige una fecha dentro de la ventana del año y un periodo abierto.')+'</p>'+
-        '<div class="mat-desborde"><table class="mat-tabla sm2-val"><thead><tr><th scope="col">Meta de '+esc(n.id)+'</th>'+encabezado+'<th scope="col">Anual</th></tr></thead><tbody>'+
-        '<tr><th scope="row">Vigente</th>'+n.valores.map(function(v){return '<td class="mat-num">'+numeroMat(v)+'</td>';}).join('')+'<td class="mat-num">'+numeroMat(n.anual)+'</td></tr>'+
-        '<tr><th scope="row">Propuesta</th>'+n.valores.map(function(v,i){var bloqueado=i!==mes;
-          if(bloqueado) return '<td class="mat-num sm2-fijo" title="Mes bloqueado">'+numeroMat(v)+'</td>';
-          return '<td><input class="inp sm2-mes" aria-label="Meta propuesta de '+POIMat.meses[i]+'" inputmode="decimal" value="'+esc(v)+'"'+(bloqueado?' readonly':'')+'></td>';}).join('')+'<td class="mat-num" id="sm2-anual">'+numeroMat(n.anual)+'</td></tr>'+
-        '<tr><th scope="row">Variación</th>'+n.valores.map(function(){return '<td class="mat-num sm2-dif">0</td>';}).join('')+'<td class="mat-num" id="sm2-da">0</td></tr></tbody></table></div>'+
+      out.innerHTML='<p class="hint">'+(abierta?'Ventana simulada abierta. Solo es editable '+POIMat.meses[mes]+' en el nivel seleccionado.':'Solo consulta: elige una fecha dentro de la ventana del año y un periodo abierto.')+'</p>'+
+        '<div id="sm2-matriz">'+anexoSm2(base,ambito,anio,{key:n.key,mes:mes,input:abierta})+'</div>'+
         '<label for="sm2-sustento">Sustento de la propuesta</label><textarea class="inp" id="sm2-sustento" maxlength="2500" placeholder="Explica qué cambia y por qué."'+(abierta?'':' readonly')+'></textarea>'+
         '<div class="acts"><button class="btn sec" type="button" id="sm2-preview" '+(abierta?'':'disabled')+'>Ver impacto</button></div>'+
         '<div class="poi-form-actions"><button class="btn sec" type="button" id="sm2-cancelar">Cancelar</button><button class="btn sec" type="button" id="sm2-exportar">Descargar formato</button><button class="btn sec" type="button" id="sm2-guardar" '+(abierta?'':'disabled')+'>Guardar borrador</button><button class="btn" type="button" id="sm2-enviar" disabled aria-describedby="sm2-sin-envio">Enviar a UPO</button></div>'+
         '<p id="sm2-mensaje" role="status"></p><div id="sm2-folio" role="status"></div><div id="sm2-impacto"></div>';
-      var ins=Array.from(out.querySelectorAll('.sm2-mes')), ds=Array.from(out.querySelectorAll('.sm2-dif'));
+      var ins=Array.from(out.querySelectorAll('.sm2-mes'));
       var sust=$('sm2-sustento'), llave=JSON.stringify([st.act,n.key,mes]), anterior=st.borradores.get(llave);
       if(abierta&&anterior){ins[0].value=anterior.meta;sust.value=anterior.sustento;}
       var captura=()=>JSON.stringify([ins[0]?.value??'',sust.value]), guardado=captura();
@@ -263,7 +375,7 @@ function pintarSm2() {
       const enviar=$('sm2-enviar'), folio=$('sm2-folio'), token=S.token;
       const mismo=()=>enviar.isConnected && S.token===token;
       const piloto=S.sesion.rol==='UNIDAD' && ambito==='DAAS' && String(anio)==='2027' &&
-        st.act==='AOI00171700169' && n.id==='0089.1.2' && mes===5 && st.fecha==='2027-06-22';
+        st.act===casoSm2.aoi && n.id===casoSm2.accion && mes===casoSm2.mes && st.fecha==='2027-06-22';
       const mostrarEnvio=x=>{folio.textContent=x.folio+' · '+etiquetaSm2Prueba(x)+' (prueba). Consulta el historial en Bandeja. Meta vigente sin cambios.';enviar.disabled=true;};
       if(piloto){
         folio.textContent='Comprobando si el envío de prueba está habilitado…';
@@ -290,37 +402,39 @@ function pintarSm2() {
       }
 
       function refrescar(){
-        var v=valores(), anual=POIMat.anual(v,n.acum);
-        $('sm2-anual').textContent=numeroMat(anual); $('sm2-da').textContent=numeroMat(anual===null?null:r2(anual-n.anual));
-        v.forEach(function(q,i){ds[i].textContent=numeroMat(q===null?null:r2(q-n.valores[i]));});
+        // Mantener el input existente (foco, selección y edición) al repintar el resto del anexo.
+        const destino=$('sm2-matriz'), pos=destino.querySelector('.mat-desborde')?.scrollLeft || 0;
+        const entrada=ins[0], activa=document.activeElement===entrada, inicio=entrada?.selectionStart, fin=entrada?.selectionEnd;
+        const tmp=document.createElement('div'), v=valores();
+        tmp.innerHTML=anexoSm2(base,ambito,anio,{key:n.key,v:POIMat.completo(v)?v:null,mes:mes,input:abierta});
+        if(entrada)tmp.querySelector('.sm2-mes').replaceWith(entrada);
+        destino.replaceChildren(tmp.firstChild);
+        destino.querySelector('.mat-desborde').scrollLeft=pos;
+        if(activa){entrada.focus({preventScroll:true});entrada.setSelectionRange(inicio,fin);}
         $('sm2-impacto').replaceChildren(); $('sm2-mensaje').textContent='';
       }
-      ins.forEach(function(i){i.oninput=refrescar;}); sust.oninput=refrescar;refrescar();
+      ins.forEach(function(i){i.oninput=refrescar;}); sust.oninput=()=>{$('sm2-mensaje').textContent='';};refrescar();
       $('sm2-preview').onclick=function(){
         var v=valores(), err=POIMat.validar(n,v,st.fecha,anio,st.inicio,st.fin,cerrado || !permitido);
         if(!abierta || err || !sust.value.trim()){$('sm2-mensaje').textContent=err || 'Escribe el sustento antes de continuar.';return;}
-        var despues=POIMat.lista(POIMat.proponer(raiz,n.key,v)), cambios=[];
-        rows.forEach(function(q,i){var z=despues[i]; if(q.valores.some(function(m,j){return m!==z.valores[j];})) cambios.push({nivel:q.tipo,codigo:q.id,nombre:q.nombre,um:q.um,antes:q.valores,propuesta:z.valores,totalAntes:q.anual,totalPropuesta:z.anual});});
+        refrescar();
         var finAntes=n.tipo==='Secuencia' && (S.data.recursos || []).some(function(r){return r.id_ao===n.ao && !r.eliminar && !r.demanda;}) ? sum12(finMes(n.ao)) : null;
         var a1=POIMat.anual(v,n.acum);
         var costo=finAntes===null || n.anual<=0 || a1<=0 ? null : {antes:finAntes/n.anual,propuesta:finAntes/a1};
         $('sm2-mensaje').textContent='Simulación lista. No se aplicó ningún cambio.';
-        $('sm2-impacto').innerHTML='<h3>Impacto físico · metas por mes</h3><div class="mat-desborde"><table class="mat-tabla sm2-val"><thead><tr><th scope="col">Nivel y escenario</th>'+encabezado+'<th scope="col">Anual</th></tr></thead><tbody>'+
-          cambios.map(function(c){return ['antes','propuesta'].map(function(k){return '<tr><th scope="row">'+esc(c.nivel+' '+c.codigo+(k==='antes'?' · Vigente':' · Propuesta'))+'</th>'+c[k].map(function(q){return '<td class="mat-num">'+numeroMat(q)+'</td>';}).join('')+'<td class="mat-num">'+numeroMat(k==='antes'?c.totalAntes:c.totalPropuesta)+'</td></tr>';}).join('');}).join('')+
-          '</tbody></table></div><p class="hint">'+(cambios.length===1?'El ajuste no cambia las metas superiores.':'Se recalcularon únicamente los niveles superiores con método de suma validado.')+'</p>'+
-          '<p class="sm2-aviso">'+(costo?'Costo medio PA3 de la secuencia (referencial): S/ '+fmtS(costo.antes)+' → S/ '+fmtS(costo.propuesta)+'. '+(costo.propuesta>costo.antes*1.2?'Alerta: incremento superior al 20 %. ':''):
+        $('sm2-impacto').innerHTML='<p class="sm2-aviso">'+(costo?'Costo medio PA3 de la secuencia (referencial): S/ '+fmtS(costo.antes)+' → S/ '+fmtS(costo.propuesta)+'. '+(costo.propuesta>costo.antes*1.2?'Alerta: incremento superior al 20 %. ':''):
             finAntes>0 && a1===0?'Alerta: la secuencia conserva presupuesto PA3 con meta física anual cero. ':
             'No hay base financiera validada para estimar el costo unitario de este nivel. ')+'La programación financiera no cambia. Presupuesto debe revisar cualquier impacto.</p>';
       };
       $('sm2-exportar').onclick=function(){
-        const propuesta=valores(), anual=POIMat.anual(propuesta,n.acum);
+        const propuesta=valores();
+        if(!POIMat.completo(propuesta)){$('sm2-mensaje').textContent='Ingresa una meta válida antes de descargar.';return;}
         descargarFormatoPoi('SM2',st.act+'-'+anio,[
           ['Estado','Simulación no remitida. No modifica la programación vigente.'],
           ['Año',anio],['Centro de costo',ambito],['Actividad',base.nombre],
           ['Nivel',n.tipo+' '+n.id+' · '+n.nombre],['Unidad de medida',n.um],
           ['Fecha simulada (Lima)',st.fecha],['Sustento',sust.value]
-        ],[['Escenario',...POIMat.meses,'Anual'],['Vigente',...n.valores,n.anual],
-            ['Propuesta',...propuesta,anual]]);
+        ],null,anexoSm2(base,ambito,anio,{key:n.key,v:propuesta,mes:mes}));
       };
     }
   }
