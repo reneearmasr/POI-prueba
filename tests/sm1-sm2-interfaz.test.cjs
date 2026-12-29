@@ -104,14 +104,14 @@ const html=readFileSync('index.html','utf8');
  w.URL.createObjectURL=()=> 'blob:fixture';
  w.URL.revokeObjectURL=()=>{};
  w.HTMLAnchorElement.prototype.click=function(){nombreExportado=this.download;descargaLista?.();};
- const excelDescargado=async boton=>{
+ const excelDescargado=async (boton,seguimiento=false)=>{
    let reloj;
    try{
      await new Promise((resolve,reject)=>{descargaLista=resolve;reloj=setTimeout(()=>reject(Error('Falta descarga XLSX')),5000);boton.click();});
-     assert.match(nombreExportado,/^SM2-.*[.]xlsx$/);
+     assert.match(nombreExportado,seguimiento?/^Seguimiento_fisico_.*[.]xlsx$/:/^SM2-.*[.]xlsx$/);
      assert.equal(Buffer.from(excelExportado).subarray(0,2).toString(),'PK');
      const libro=new ExcelJS.Workbook();await libro.xlsx.load(excelExportado);
-     return libro.getWorksheet('Anexo SM2');
+     return seguimiento?libro:libro.getWorksheet('Anexo SM2');
    }finally{clearTimeout(reloj);descargaLista=null;}
  };
  const filaExcel=(ws,re,fase='Reprogramación')=>{
@@ -121,14 +121,31 @@ const html=readFileSync('index.html','utf8');
    }
    throw Error('No existe la fila '+re);
  };
- textarea.value='<script>no ejecutar</script>';
- click('sm1Formato');
- assert.match(nombreExportado,/^SM4-/);
- assert.ok(htmlExportado.includes('&lt;script&gt;')&&!htmlExportado.includes('<script>'));
+ textarea.value='=1+1 <texto literal>';
+ d.getElementById('sm1Evidencia').value='Referencia de prueba';
+ d.getElementById('sm1Medidas').value='Seguimiento y control';
+ const segXls=await excelDescargado(d.getElementById('sm1Formato'),true);
+ assert.deepEqual(segXls.worksheets.map(x=>x.name),['SM1','SM4']);
+ const xsm1=segXls.getWorksheet('SM1'), xsm4=segXls.getWorksheet('SM4');
+ assert.equal(xsm1.getCell('A2').value,'ANEXO SM1: SEGUIMIENTO CUANTITATIVO');
+ assert.equal(xsm1.getCell('D4').value,'A');
+ assert.equal(xsm1.getCell('H4').value.toISOString().slice(0,10),'2027-04-30');
+ assert.equal(xsm1.getCell('H8').value,'Programación');
+ assert.equal(xsm1.getCell('H9').value,'Ejecución');
+ assert.equal(xsm1.getCell('L8').value,39);
+ assert.equal(xsm1.getCell('L9').value,33);
+ assert.equal(xsm1.getCell('M9').value,null);
+ assert.equal(xsm4.getCell('A2').value,'ANEXO SM4: SEGUIMIENTO CUALITATIVO · ABR');
+ assert.equal(xsm4.getCell('B7').value,'');
+ assert.equal(xsm4.getCell('C7').value,'=1+1 <texto literal>');
+ assert.equal(xsm4.getCell('D7').value,'Seguimiento y control');
+ assert.match(xsm4.getCell('A9').value,/Referencia de prueba/);
+ assert.ok(xsm1.model.merges.includes('A2:U2'));
+ if(process.env.SM4_XLSX_MUESTRA)require('node:fs').writeFileSync(process.env.SM4_XLSX_MUESTRA,Buffer.from(excelExportado));
  let confirmaciones=0;
  w.confirm=()=>{confirmaciones++;return false;};
  click('sm1Cancelar');
- assert.equal(confirmaciones,1);assert.equal(textarea.value,'<script>no ejecutar</script>');
+ assert.equal(confirmaciones,1);assert.equal(textarea.value,'=1+1 <texto literal>');
  w.confirm=()=>true;
  click('sm1Cancelar');
  assert.ok(root.querySelector('.sm1-listado'));
