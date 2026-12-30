@@ -76,6 +76,7 @@ function pintarInicioPoi() {
   var unidades = new Set(filasPanel.map(function (r) { return r.cc; }).filter(Boolean));
   var detalleAmbito = esPanel ? 'Panel general' : S.cc || S.sesion.cc || 'Centro de costo de la sesión';
   if (esPanel && unidades.size) detalleAmbito += ' · ' + unidades.size + (unidades.size === 1 ? ' centro de costo' : ' centros de costo');
+  var hayCorte = typeof POICorte !== 'undefined' && !!d.roles_v2;
   var pasos = [
     ['01','20–25 de cada mes','SM2','Reprogramación física',
       'La unidad orgánica propone ajustes y Planeamiento revisa, observa o valida la solicitud.',
@@ -84,7 +85,7 @@ function pintarInicioPoi() {
     ['02','1–10 del mes siguiente','SM1 · SM3 · SM4','Seguimiento mensual',
       'Presupuesto entrega la base financiera al cierre. La unidad orgánica reporta y Planeamiento revisa, valida y consolida.',
       'Seguimiento mensual consolidado','Avances, desviaciones y resultados del mes.',
-      'Abrir seguimiento','sgm'],
+      hayCorte ? 'Consultar corte mensual' : 'Abrir seguimiento',hayCorte ? 'corte' : 'sgm'],
     ['03','Corte semestral y anual','CEPLAN · PTE','Consolidación y publicación',
       'Planeamiento consolida el reporte del periodo y el titular de Planeamiento lo revisa y aprueba.',
       'Reporte de seguimiento publicado','Referencia: semestral 31 de julio; anual 31 de marzo del año siguiente.',
@@ -101,7 +102,7 @@ function pintarInicioPoi() {
     '</strong><small>Ventana de referencia: días 20–25 (hora de Lima).</small></div>' +
     '<div><span>Ámbito autorizado</span><strong>' + esc(detalleAmbito) + '</strong></div></div>' +
     '<div class="poi-inicio-accion"><div><span>Siguiente acción</span><strong>Consulta el corte para saber qué paso corresponde.</strong></div>' +
-    '<button type="button" data-inicio-ir="prog">Abrir programación <span aria-hidden="true">→</span></button></div>' +
+    '<button type="button" data-inicio-ir="' + (hayCorte ? 'corte' : 'prog') + '">' + (hayCorte ? 'Consultar corte mensual' : 'Abrir programación') + ' <span aria-hidden="true">→</span></button></div>' +
     '<div class="poi-inicio-datos"><h3>Indicadores disponibles</h3>' +
     '<p>El mes cambia el monto PA3. Las demás tarjetas resumen el ámbito seleccionado.</p></div>' +
     '<div class="poi-inicio-kpis" id="inicio-indicadores" aria-live="polite"></div>' +
@@ -116,9 +117,10 @@ function pintarInicioPoi() {
         '</p></div><button type="button" data-inicio-ir="' + p[8] + '">' + p[7] +
         '<span aria-hidden="true">→</span></button></li>';
     }).join('') + '</ol></section>';
-  if (typeof POICorte !== 'undefined' && S.data.roles_v2) {
+  if (hayCorte) {
     var tarjetaCorte=document.createElement('section');
     tarjetaCorte.className='poi-inicio-panel'; tarjetaCorte.id='inicio-corte-mensual';
+    tarjetaCorte.tabIndex=-1; tarjetaCorte.setAttribute('aria-label','Corte mensual');
     root.insertBefore(tarjetaCorte,root.querySelector('.poi-inicio-flujo'));
     POICorte.pintar(tarjetaCorte);
   }
@@ -130,7 +132,7 @@ function pintarInicioPoi() {
   };
   root.querySelectorAll('[data-inicio-ir]').forEach(function (b) {
     b.onclick = function () {
-      if (b.dataset.inicioIr === 'nmp') document.querySelector('[data-s="sNmp"]').click();
+      if (b.dataset.inicioIr === 'corte') { irCortePoi(); return; }
       irTab(b.dataset.inicioIr);
       var nav = document.querySelector('nav [data-t="' + b.dataset.inicioIr + '"]');
       if (nav) nav.focus();
