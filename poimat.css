@@ -111,6 +111,11 @@
 .sm2-lista-folios li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid #d3e2f4;border-radius:8px;padding:10px 12px;background:#f7faff}
 .sm2-lista-folios li>div{min-width:0;overflow-wrap:anywhere}
 .sm2-lista-folios p{margin:3px 0 0}
+.sm2-estado{display:inline-block;padding:1px 8px;border:1px solid transparent;border-radius:999px;font-weight:600}
+.sm2-estado--verde{background:#dcfce7;border-color:#86efac;color:#14532d}
+.sm2-estado--amarillo{background:#fef3c7;border-color:#fcd34d;color:#713f12}
+.sm2-estado--rojo{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d}
+.sm2-estado--neutro{background:#f1f5f9;border-color:#cbd5e1;color:#334155}
 .sm2-bandeja-detalle:not([hidden]),.sm2-bandeja-anterior:not([hidden]){margin:12px 0 0;border:1px solid #d3e2f4;border-radius:8px;padding:12px;overflow-wrap:anywhere}
 .sm2-bandeja-anterior summary{cursor:pointer;color:#18375e;font-weight:600}
 
