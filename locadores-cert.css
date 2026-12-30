@@ -1,0 +1,33 @@
+/* Solicitud de certificación: recurso de locadores como contenedor */
+.loc{border:1px solid var(--campo);border-radius:12px;margin:0 0 14px;background:var(--card)}
+.loc-h{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--acc2);border-radius:11px}
+.loc.ab .loc-h{border-radius:11px 11px 0 0}
+.loc-h>div:first-child{min-width:0;flex:1 1 320px;display:grid;gap:2px;font-size:13px}
+.loc-h strong{font-size:15px;color:var(--ink)}
+.loc-x{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.loc-b{padding:14px 16px}
+.loc-f{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.loc-f label.btn{margin:0;cursor:pointer;display:inline-flex;align-items:center}
+.loc-f input[type=file]:focus-visible+label.btn{outline:2px solid var(--acc);outline-offset:2px}
+.loc label.l,.loc .l>span{display:block;margin:0 0 3px;font-size:12px;font-weight:500;color:var(--ink2);text-align:left}
+.loc .inp{padding:7px 9px;font-size:13px}
+.loc-c{background:var(--bg);border-radius:10px;padding:12px;margin:12px 0}
+.loc-c h4,.loc-i h4{margin:0 0 8px;font-size:14px}
+.loc-g{display:grid;gap:8px 10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));align-items:end}
+.loc-g .w2{grid-column:span 2}
+.loc-p{border-top:1px solid var(--line);padding:12px 0}
+.loc-p>.loc-g+.loc-g{margin-top:8px}
+.loc-ph{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
+.loc-ph .chip{white-space:normal}
+.loc-ph .c-ql{margin-left:auto}
+.loc-p details{margin-top:8px;font-size:13px}.loc-p summary{cursor:pointer;color:var(--acc)}.loc-p details .loc-g{margin-top:8px}
+.loc-s{display:flex;flex-wrap:wrap;gap:6px 22px;border-top:1px solid var(--line);padding-top:12px;font-size:13px}
+.loc-i{border:1px solid var(--acc);border-radius:10px;padding:14px;margin:12px 0}
+.loc-i h4{margin-top:14px}
+.loc-i .loc-pe{max-height:420px;overflow:auto}
+.loc-i table.pnl td,.loc-i table.pnl th{min-width:0;padding:6px 8px;position:static}
+.loc-i table.pnl td.l{max-width:none}
+.loc-i table td{white-space:normal}.loc-i table select{max-width:100%;width:100%;min-width:170px;padding:5px;border:1px solid var(--campo);border-radius:5px;background:#fff}
+.loc-i .av{color:var(--warn)}
+.loc-i input[type=checkbox]{width:17px;height:17px;cursor:pointer}
+@media(max-width:640px){.loc-b{padding:12px}.loc-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
