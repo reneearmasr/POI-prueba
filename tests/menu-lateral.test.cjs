@@ -13,12 +13,13 @@ for(const s of d.scripts){
 const $=sel=>d.querySelector(sel);
 d.getElementById('app').classList.remove('hidden');
 const botones=[...d.querySelectorAll('#poiMenu button')].map(b=>b.textContent.trim());
-assert.deepEqual(botones,['Inicio','Bandeja','Programación','Reprogramación','Ejecución financiera','Seguimiento físico','CMN',
+assert.deepEqual(botones,['Inicio','Bandeja','Programación','Reprogramación','CMN','Corte mensual','Ejecución financiera','Seguimiento físico',
   'Plan de Gestión','Articulación al PEI','Reporte Gerencial','Reportes y descargas','Asistente POI','Descargar Excel','Historial','Cambiar mi contraseña','Gestión de usuarios y roles']);
 assert.deepEqual([...d.querySelectorAll('#poiMenu [role=group]')].map(g=>d.getElementById(g.getAttribute('aria-labelledby')).textContent),
-  ['Principal','Gestión del POI','Análisis y reportes','Soporte y administración']);
+  ['Principal','Programación y ajustes','Seguimiento y cierre','Análisis y reportes','Soporte y administración']);
 assert($('#bUsr').classList.contains('hidden'));
 assert($('[data-t=plan]').classList.contains('hidden'));
+assert($('#bIrCorte').classList.contains('hidden'));
 $('#bMenuModulos').getClientRects=()=>[{}];
 $('#bMenuModulos').click();assert.equal($('#bMenuModulos').getAttribute('aria-expanded'),'true');
 $('[data-t=ger]').click();
@@ -58,5 +59,16 @@ assert.equal(d.activeElement,$('#cA'));
 $('#bClX').click();
 assert($('#dlgClave').classList.contains('hidden'));
 assert.equal(d.activeElement,$('#bMenuModulos'));
-dom.window.close();
+w.eval(`S.data={roles_v2:true}; S.cc='DAAS'; S.inicioAnio=2027; S.inicioMes=5; YS=['2027','2028','2029'];
+  window.pintarIndicadoresInicio=()=>{};
+  window.POICorte={pintar:(el)=>{el.textContent='Corte '+(S.inicioMes+1);}};
+`);
+$('[data-t=rep]').click();
+$('#bIrCorte').click();
+assert(!$('#tInicio').classList.contains('hidden'));
+assert.equal(d.activeElement,$('#inicio-corte-mensual'));
+assert.equal($('#inicio-periodo').value,'5');
+assert.equal($('#inicio-corte-mensual').textContent,'Corte 6');
+assert.equal(d.querySelectorAll('#inicio-corte-mensual').length,1);
+setImmediate(() => dom.window.close());
 console.log('Orden, grupos, destinos, roles iniciales y foco del menú lateral conformes.');
