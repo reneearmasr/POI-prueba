@@ -117,6 +117,8 @@
 .sm2-lista-propia .top .sp{flex:1}
 .sm2-lista-propia .top .chip{text-transform:uppercase;white-space:normal}
 .sm2-lista-propia .it p{margin-top:6px;overflow-wrap:anywhere}
+.sm2-lista-propia .top [data-sm2-fecha-registro]:empty{display:none}
+.sm2-traza p{white-space:pre-line}
 @media(max-width:560px){
   .sm2-lista-propia .top .sp{display:none}
   .sm2-lista-propia .it .acc2{margin-left:auto}

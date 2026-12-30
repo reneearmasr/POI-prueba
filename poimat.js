@@ -441,14 +441,46 @@ function etiquetaBandejaSm2(f,propia=false){
   const clase=propia?'chip '+({verde:'ok',rojo:'bad',amarillo:'warn',neutro:'neu'}[tono]):'sm2-estado sm2-estado--'+tono;
   return '<span class="'+clase+'">'+esc(estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f))+'</span>';
 }
-function fichaPropiaSm2(f,folio,boton){
-  // La fecha del folio es la de envío; la fecha simulada se conserva solo en el detalle.
-  const d=f.creado?new Date(f.creado):null;
-  const fecha=d && !Number.isNaN(d.getTime())?'<time class="hint" datetime="'+esc(d.toISOString())+'">'+
+function fechaRegistroSm2(valor){
+  const d=valor?new Date(valor):null;
+  return d && !Number.isNaN(d.getTime())?'<time class="hint" title="Fecha de registro (Lima)" aria-label="Fecha de registro: '+
+    esc(fechaSm2Prueba(valor))+'" datetime="'+esc(d.toISOString())+'">'+
     esc(new Intl.DateTimeFormat('es-PE',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Lima'}).format(d))+'</time>':'';
-  return '<li class="it"><div class="top"><b>'+esc(folio)+'</b>'+fecha+etiquetaBandejaSm2(f,true)+
+}
+function fichaPropiaSm2(f,folio,boton){
+  // La fecha del folio es la de registro; la fecha simulada se conserva solo en el detalle.
+  return '<li class="it"><div class="top"><b>'+esc(folio)+'</b><span data-sm2-fecha-registro>'+fechaRegistroSm2(f.creado)+'</span>'+etiquetaBandejaSm2(f,true)+
     '<span class="sp" aria-hidden="true"></span><span class="num">'+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
-    '</span><span class="acc2">'+boton+'</span></div><p class="hint">'+esc(f.aoi)+'</p></li>';
+    '</span><span class="acc2">'+boton+'</span></div><p class="hint" data-sm2-actividad>'+esc(f.aoi)+'</p>'+
+    '<div class="sm2-traza hint" data-sm2-traza>Consultando trazabilidad…</div></li>';
+}
+function mostrarTrazaSm2(tarjeta,j,fila){
+  const salida=tarjeta.querySelector('[data-sm2-traza]');
+  const f=j?.solicitud;
+  if(!j?.ok || String(f?.folio)!==String(fila.folio)){
+    salida.textContent='No se pudo consultar la trazabilidad. Usa Actualizar para reintentar.';
+    return;
+  }
+  if(f.estado!==fila.estado){
+    salida.textContent='El estado cambió. Usa Actualizar para ver la trazabilidad vigente.';
+    return;
+  }
+  // El API devuelve el historial del folio autorizado ordenado por versión.
+  const h=Array.isArray(j.historial)?j.historial:[], alta=h.find(x=>x.evento==='ENVIADA');
+  const revision=h.findLast(x=>x.evento==='OBSERVADA'||x.evento==='CONFORME');
+  const observacion=h.findLast(x=>x.evento==='OBSERVADA');
+  const fecha=tarjeta.querySelector('[data-sm2-fecha-registro]');
+  if(!fecha.firstChild)fecha.innerHTML=fechaRegistroSm2(f.creado)||fechaRegistroSm2(alta?.fecha);
+  const etiqueta=revision?.evento==='OBSERVADA'?
+    (f.estado==='OBSERVADA'?'Observó':'Última revisión (observó)'):'Revisó';
+  const pendientes=f.estado==='EN_REVISION' || !f.estado;
+  salida.innerHTML='<p><strong>Registró:</strong> '+esc(alta?.actor||f.solicitante||'No registrado')+
+    ' <span aria-hidden="true">·</span> <strong>'+etiqueta+':</strong> '+
+    esc(revision?.actor||(revision || !pendientes?'No registrado':'Pendiente de revisión'))+
+    (revision && pendientes?' <span aria-hidden="true">·</span> Pendiente de nueva revisión':'')+'</p>'+
+    (observacion||f.estado==='OBSERVADA'?'<p><strong>'+
+      (f.estado==='OBSERVADA'?'Motivo de observación':'Motivo de la observación anterior')+
+      ':</strong> '+esc(observacion?.comentario?.trim()||'No registrado')+'</p>':'');
 }
 function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
   if(!host || !cc || String(anio)!=='2027' || !S.token ||
@@ -462,6 +494,15 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
   const propia=!base && !unico && S.sesion?.rol==='UNIDAD';
   const botonDetalle=f=>'<button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+
     '" aria-expanded="false" aria-label="Ver '+esc(etiqueta(f))+'">Ver detalle</button>';
+  const enCurso=new Map();
+  function consultarFolio(id){
+    const clave=String(id);
+    if(!enCurso.has(clave)){
+      const consulta=Promise.resolve().then(()=>pedir('loteVer',{folio:id})).finally(()=>enCurso.delete(clave));
+      enCurso.set(clave,consulta);
+    }
+    return enCurso.get(clave);
+  }
   let listaTurno=0;
   const pag=(antes,preferido)=>{
     const intento=++listaTurno;
@@ -497,6 +538,19 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
             '</ul><section class="sm2-bandeja-detalle" data-detalle-sm2 hidden aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
         if(!base && typeof POIBandeja!=='undefined')POIBandeja.filtrarEstados(host.querySelector('.sm2-lista-folios'),
           filas.map(f=>f.estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f)));
+        if(propia && filas.length){
+          const tarjetas=host.querySelectorAll('.sm2-lista-propia > li');
+          let pendiente=0;
+          const completar=async()=>{
+            while(listaVigente() && pendiente<filas.length){
+              const i=pendiente++, fila=filas[i];
+              const r=await consultarFolio(fila.folio).catch(()=>null);
+              if(listaVigente() && tarjetas[i].isConnected)mostrarTrazaSm2(tarjetas[i],r,fila);
+            }
+          };
+          // Reutiliza el detalle autorizado, como máximo tres consultas de fondo simultáneas.
+          for(let i=0;i<Math.min(3,filas.length);i++)void completar();
+        }
         const slot=host.querySelector('[data-detalle-sm2]'), botones=host.querySelectorAll('[data-folio-sm2]');
         botones.forEach(b=>{b.onclick=()=>{
           const abrirDetalle=b.getAttribute('aria-expanded')!=='true';
@@ -518,7 +572,7 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
     const ver=()=>vigente() && slot.isConnected && intento===detalleTurno;
     slot.textContent='Consultando el folio…';
     try{
-      const j=await pedir('loteVer',{folio:id});
+      const j=await consultarFolio(id);
       if(!ver())return;
       if(!j.ok || !j.solicitud || (soloConforme && j.solicitud.estado!=='CONFORME')){
         slot.textContent='Este folio no está disponible.';return;
