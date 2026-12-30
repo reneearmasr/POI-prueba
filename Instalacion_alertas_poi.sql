@@ -86,15 +86,18 @@ begin
 end $function$;
 revoke all on function poi_prueba.alertas_poi(jsonb, text, int) from public, anon, authenticated;
 do $do$
-declare d text := pg_get_functiondef('poi_prueba.api(jsonb)'::regprocedure);
-  a1 text := $q$accion not in ('reporteGerencial',$q$; a2 text := $q$    when 'segRecursos' $q$;
+declare d text; a text;
 begin
+  d := pg_get_functiondef('poi_prueba.roles_accion(text,text,text)'::regprocedure); a := $q$'segRecursos',$q$;
   if strpos(d, 'alertasPoi') = 0 then
-    if (length(d) - length(replace(d, a1, ''))) / length(a1) <> 1 or (length(d) - length(replace(d, a2, ''))) / length(a2) <> 1 then raise exception 'La función api cambió: revisar los puntos de inserción.'; end if;
-    d := replace(d, a1, $q$accion not in ('alertasPoi','reporteGerencial',$q$);
-    d := replace(d, a2, $q$    when 'alertasPoi'       then return poi_prueba.alertas_poi(s, cc, per);
-$q$ || a2);
-    execute d;
+    if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'La función roles_accion cambió: revisar el punto de inserción.'; end if;
+    execute replace(d, a, $q$'segRecursos','alertasPoi',$q$);
+  end if;
+  d := pg_get_functiondef('poi_prueba.api(jsonb)'::regprocedure); a := $q$    when 'segRecursos' $q$;
+  if strpos(d, 'alertasPoi') = 0 then
+    if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'La función api cambió: revisar el punto de inserción.'; end if;
+    execute replace(d, a, $q$    when 'alertasPoi'       then return poi_prueba.alertas_poi(s, cc, per);
+$q$ || a);
   end if;
 end $do$;
 commit;

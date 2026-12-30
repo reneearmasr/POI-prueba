@@ -40,7 +40,7 @@ begin
     ) then raise exception using errcode='PT401', message='La sesión cambió. Vuelve a ingresar.'; end if;
     perfil := poi_prueba.roles_perfil(s->>'u');
     rol_poi := perfil->>'rol_poi';
-    if accion not in ('alertasPoi','reporteGerencial','sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
+    if accion not in ('reporteGerencial','sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
       perform poi_prueba.falla('Tu rol no permite esta operación.');
     end if;
     cc := poi_prueba.roles_centro(perfil, p->>'cc');
