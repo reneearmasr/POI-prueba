@@ -7,7 +7,7 @@ const html=readFileSync('index.html','utf8');
 (async()=>{
  const dom=new JSDOM(html,{url:'https://poi.test/',runScripts:'outside-only'});
  const w=dom.window,d=w.document;
- for(const s of d.scripts){if(s.src){const path=new URL(s.src);if(!['inicio-poi.js','poimat.js','seguimiento-fisico.js','alta-usuarios-poi.js','seguimiento.js'].includes(path.pathname.slice(1)))continue;vm.runInContext(readFileSync(path.pathname.slice(1),"utf8"),dom.getInternalVMContext());}else if(!s.type||s.type==='text/javascript'){w.eval(s.textContent);}}
+ for(const s of d.scripts){if(s.src){const path=new URL(s.src);if(!['inicio-poi.js','poimat.js','seguimiento-fisico.js','alta-usuarios-poi.js','seguimiento.js','bandeja-procesos.js'].includes(path.pathname.slice(1)))continue;vm.runInContext(readFileSync(path.pathname.slice(1),"utf8"),dom.getInternalVMContext());}else if(!s.type||s.type==='text/javascript'){w.eval(s.textContent);}}
  w.eval(`
    const m=Array(12).fill(1);
    S.sesion={usuario:'fixture',rol:'UNIDAD',cc:'A'};S.cc='A';S.per=2027;S.token='fixture';S.periodo={estado:'ACTIVO'};YS=['2027','2028','2029'];
@@ -250,7 +250,7 @@ const html=readFileSync('index.html','utf8');
  assert.equal(w.escrituras,1);assert.match(d.getElementById('sm2-folio').textContent,/En revisión UPO/);
  assert.equal(d.getElementById('sm2-enviar').disabled,true);
  w.eval("S.sesion.rol='SEC_UPO'");
- d.querySelector('nav button[data-t=nmp]').click();await tick();
+ d.querySelector('nav button[data-t=nmp]').click();d.querySelector('[data-bandeja-grupo=sSm2]').click();await tick();
  assert.match(d.getElementById('poiSm2Lista').textContent,/76 → 78/);
  assert.match(d.getElementById('poiSm2Lista').textContent,/<b>sin HTML<\/b>/);
  w.eval(`
@@ -268,7 +268,7 @@ const html=readFileSync('index.html','utf8');
        puede_reenviar:S.sesion.rol==='UNIDAD'&&entrega.estado==='OBSERVADA'};
    };
  `);
- const irBandeja=()=>d.querySelector('nav button[data-t=nmp]').click();
+ const irBandeja=()=>{d.querySelector('nav button[data-t=nmp]').click();d.querySelector('[data-bandeja-grupo=sSm2]').click();};
  const accion=(op)=>d.querySelector('#sm2AtencionForm button[value='+op+']');
  irBandeja();await tick();assert.ok(accion('conformar'));
  accion('observar').click();
