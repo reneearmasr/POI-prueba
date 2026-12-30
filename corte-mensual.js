@@ -1,0 +1,95 @@
+/* Corte mensual único: navegación y puertas de control verificadas por la API. */
+'use strict';
+var POICorte=(()=>{
+  let solicitud=0;
+  const rolesGlobales=['ADMIN','JEFE_UPO','JEFE_OPP','JEFE_UP'];
+  const e=v=>esc(v==null?'':String(v));
+  const num=v=>typeof v==='number'?v.toLocaleString('es-PE',{maximumFractionDigits:2}):'—';
+  const mesNombre=m=>new Intl.DateTimeFormat('es-PE',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2030,m-1,1)));
+  function estados(d,u){
+    const todas=d.unidades||[], n=todas.length;
+    const sm3=u?!!u.sm3:n>0&&todas.every(x=>x.sm3);
+    const fichas=u?u.esperadas>0&&u.validadas===u.esperadas:n>0&&todas.every(x=>x.esperadas>0&&x.validadas===x.esperadas);
+    const ceplan=u?!!u.ceplan:n>0&&todas.every(x=>x.ceplan);
+    return [!!d.activo,sm3,fichas,ceplan,!!d.cerrado];
+  }
+  function accion(d,{rol,cc}){
+    const u=d.unidades?.find(x=>x.cc===cc), [meta,sm3,fichas,ceplan,cerrado]=estados(d,u);
+    if(cerrado)return null;
+    if(rol==='ADMIN'&&!cc){
+      if(!meta)return ['cerrarMeta','Cerrar y congelar meta','Versión o referencia de la programación aprobada'];
+      if(ceplan)return ['consolidar','Consolidar corte UPO','Referencia del informe mensual'];
+      if(!d.abiertoSM1 && d.unidades.some(x=>x.sm3))return ['abrirSM1','Abrir registro físico',''];
+    }
+    if(!u)return null;
+    if(!sm3 && ['ADMIN','SEC_UP'].includes(rol))return ['fijarSM3','Fijar SM3 del mes','Referencia del extracto validado por Presupuesto'];
+    if(fichas&&!ceplan&&['ADMIN','UNIDAD'].includes(rol))return ['constancia','Registrar constancia CEPLAN','Número de reporte CEPLAN o cargo verificable'];
+    return null;
+  }
+  function render(d,ctx){
+    const labels=['Meta física cerrada','SM3 del mes','SM1/SM4 validados','Constancia CEPLAN','Consolidado UPO'];
+    const u=d.unidades?.find(x=>x.cc===ctx.cc), ok=estados(d,u), a=accion(d,ctx);
+    const filas=(d.unidades||[]).map(x=>{
+      const f=x.sm3?.financiera, v=f?.unidades?.find(y=>y.cc===x.cc);
+      return '<tr><th scope="row">'+e(x.cc)+'</th><td>'+(!f?'Pendiente':e(x.sm3.referencia)+(f.simulado?' · Simulado':'')+
+        '<br><small>Corte: '+e(f.fecha)+' · Devengado: '+num(v?.dev)+' · PIM: '+num(v?.pim)+
+        ' · Partidas comparables: '+num(v?.comparadas)+'/'+num(v?.partidas)+'</small>')+
+        '</td><td>'+num(x.validadas)+' / '+num(x.esperadas)+'</td><td>'+e(x.ceplan?.referencia||'Pendiente')+'</td></tr>';
+    }).join('');
+    return '<div class="poi-inicio-cab"><div><h2>Corte mensual único</h2><p>'+e(mesNombre(ctx.mes))+' '+e(ctx.periodo)+' · '+e(ctx.cc||'Institucional')+'</p></div>'+
+      '<span class="poi-inicio-chip">'+(d.cerrado?'Consolidado':d.activo?'En seguimiento':'Sin iniciar')+'</span></div>'+
+      '<ol class="poi-inicio-pasos">'+labels.map((l,i)=>'<li><strong>'+e(l)+'</strong><p>'+
+        (ok[i]?'Completado':i===ok.indexOf(false)?'Siguiente paso':'Pendiente')+'</p></li>').join('')+'</ol>'+
+      (d.versionMeta?'<p class="hint">Referencia de la meta congelada: <strong>'+e(d.versionMeta)+'</strong>.</p>':'<p>Este mes no tiene un corte gestionado. Si ya operó como piloto anterior, se conserva por separado.</p>')+
+      (filas?'<div class="tw"><table><thead><tr><th>Unidad</th><th>SM3 fijado</th><th>Fichas validadas</th><th>CEPLAN</th></tr></thead><tbody>'+filas+'</tbody></table></div>':'')+
+      (u?.sm3 && !d.cerrado && d.abiertoSM1 && ['ADMIN','UNIDAD','SEC_UPO'].includes(ctx.rol)?
+        '<p><button type="button" class="btn sec" data-cm-seguir>Abrir seguimiento de este mes</button></p>':'')+
+      (a?'<form data-cm-form><fieldset><legend>'+e(a[1])+'</legend>'+
+        (a[2]?'<label>'+e(a[2])+' <input class="inp" name="referencia" maxlength="300" required></label>':'')+
+        '<button type="submit" class="btn">Confirmar '+e(a[1].toLowerCase())+'</button></fieldset></form>':'')+
+      (d.informe?'<p>Informe mensual: <strong>'+e(d.informe)+'</strong>.</p>':'')+
+      (d.consolidado?.length?'<button class="btn sec" type="button" data-cm-descarga>Descargar consolidado del corte (JSON)</button>':'')+
+      '<p class="msg" data-cm-msg role="status"></p>';
+  }
+  function descarga(d,ctx){
+    const b=new Blob([JSON.stringify({periodo:ctx.periodo,mes:ctx.mes,versionMeta:d.versionMeta,
+      informe:d.informe,financieraInstitucional:d.financieraInstitucional,unidades:d.consolidado},null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(b), l=document.createElement('a');
+    l.href=url;l.download='POI_Corte_'+ctx.periodo+'-'+String(ctx.mes).padStart(2,'0')+'.json';
+    l.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  async function pintar(root,opts={}){
+    if(!root||!S.data?.roles_v2||!S.sesion)return;
+    const turno=++solicitud, token=S.token, cc0=S.cc;
+    const ctx={rol:S.sesion.rol,cc:opts.institucional?'':cc0,periodo:Number(S.per),mes:opts.mes||S.inicioMes+1};
+    if(!ctx.cc&&!rolesGlobales.includes(ctx.rol))return;
+    const vigente=()=>root.isConnected&&turno===solicitud&&token===S.token&&cc0===S.cc&&ctx.periodo===Number(S.per);
+    const call=(op,referencia='')=>api('corteMensual',{op,referencia,mes:ctx.mes,institucional:!ctx.cc});
+    root.innerHTML='<p role="status">Consultando corte mensual…</p>';
+    try{
+      const d=await call('estado');
+      if(!vigente())return;
+      if(!d?.ok){root.innerHTML='<h2>Corte mensual único</h2><p>Aún no está disponible para este ámbito. Verifica que la migración de pruebas esté instalada.</p>';return;}
+      root.innerHTML=render(d,ctx);
+      const form=root.querySelector('[data-cm-form]'), a=accion(d,ctx), msg=root.querySelector('[data-cm-msg]');
+      const seguir=root.querySelector('[data-cm-seguir]');
+      if(seguir)seguir.onclick=()=>{SM1.mes=ctx.mes-1;SM1.datos=null;SM1.error='';irTab('sgm');};
+      const boton=root.querySelector('[data-cm-descarga]');
+      if(boton)boton.onclick=()=>descarga(d,ctx);
+      if(form)form.onsubmit=async ev=>{
+        ev.preventDefault();
+        if(!vigente())return;
+        if(!window.confirm(a[1]+' para '+mesNombre(ctx.mes)+' de '+ctx.periodo+' · '+(ctx.cc||'Institucional')+'?'))return;
+        const btn=form.querySelector('button');btn.disabled=true;
+        try{
+          const r=await call(a[0],form.elements.referencia?.value.trim()||'');
+          if(!vigente())return;
+          if(!r?.ok){msg.textContent=r?.error||'No se pudo registrar el paso.';return;}
+          await pintar(root,opts);
+        }catch{if(vigente())msg.textContent='No se pudo confirmar. Actualiza antes de repetir.';}
+        finally{btn.disabled=false;}
+      };
+    }catch{if(vigente())root.textContent='No se pudo consultar el corte mensual.';}
+  }
+  return {render,accion,estados,pintar};
+})();
