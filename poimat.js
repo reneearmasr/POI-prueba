@@ -400,10 +400,10 @@ async function mostrarFolioAnexoSm2(host,base,cc,anio,soloConforme,sinFolio){
     ]);
   }catch(e){if(vigente()){if(sinFolio)sinFolio(false);else host.textContent='No se pudo consultar el folio SM2.';}}
 }
-function etiquetaBandejaSm2(f,propia=false){
+function etiquetaBandejaSm2(f){
   const estado=f.estado || 'EN_REVISION';
   const tono=estado==='CONFORME'?'verde':estado==='OBSERVADA'?'rojo':estado==='EN_REVISION'?'amarillo':'neutro';
-  const clase=propia?'chip '+({verde:'ok',rojo:'bad',amarillo:'warn',neutro:'neu'}[tono]):'sm2-estado sm2-estado--'+tono;
+  const clase='chip '+({verde:'ok',rojo:'bad',amarillo:'warn',neutro:'neu'}[tono]);
   return '<span class="'+clase+'">'+esc(estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f))+'</span>';
 }
 function fechaRegistroSm2(valor){
@@ -412,9 +412,9 @@ function fechaRegistroSm2(valor){
     esc(fechaSm2Prueba(valor))+'" datetime="'+esc(d.toISOString())+'">'+
     esc(new Intl.DateTimeFormat('es-PE',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Lima'}).format(d))+'</time>':'';
 }
-function fichaPropiaSm2(f,folio,boton){
+function fichaBandejaSm2(f,folio,boton){
   // La fecha del folio es la de registro; la fecha simulada se conserva solo en el detalle.
-  return '<li class="it"><div class="top"><b>'+esc(folio)+'</b><span data-sm2-fecha-registro>'+fechaRegistroSm2(f.creado)+'</span>'+etiquetaBandejaSm2(f,true)+
+  return '<li class="it"><div class="top"><b>'+esc(folio)+'</b><span data-sm2-fecha-registro>'+fechaRegistroSm2(f.creado)+'</span>'+etiquetaBandejaSm2(f)+
     '<span class="sp" aria-hidden="true"></span><span class="num">'+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
     '</span><span class="acc2">'+boton+'</span></div><p class="hint" data-sm2-actividad>'+esc(f.aoi)+'</p>'+
     '<div class="sm2-traza hint" data-sm2-traza>Consultando trazabilidad…</div></li>';
@@ -515,7 +515,7 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
   const pedir=(op,param)=>api('sm2Prueba',{op,cc,periodo:anio,...param});
   const consulta={...(base?{aoi:base.id}:{}),solo_conforme:!!soloConforme};
   const etiqueta=f=>'SM2-'+anio+'-'+f.folio;
-  const propia=!base && !unico && S.sesion?.rol==='UNIDAD';
+  const tarjetasBandeja=!base && !unico;
   const botonDetalle=f=>'<button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+
     '" aria-expanded="false" aria-label="Ver '+esc(etiqueta(f))+'">Ver detalle</button>';
   const enCurso=new Map();
@@ -555,14 +555,14 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
         host.innerHTML=(antes || j.solicitudes.length>20?'<div class="acts">'+
           (antes?'<button class="btn sec sm" type="button" data-lista-sm2>Ver las más recientes</button>':'')+
           (j.solicitudes.length>20?'<button class="btn sec sm" type="button" data-pag-sm2>Solicitudes anteriores</button>':'')+'</div>':'')+
-          (filas.length?'<ul class="sm2-lista-folios'+(propia?' lst sm2-lista-propia':'')+'">'+filas.map(f=>propia?
-            fichaPropiaSm2(f,etiqueta(f),botonDetalle(f)):'<li><div><strong>'+esc(etiqueta(f))+
-            '</strong><p>'+esc(f.aoi)+' · '+(!base?etiquetaBandejaSm2(f):esc(etiquetaSm2Prueba(f)))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
+          (filas.length?'<ul class="sm2-lista-folios'+(tarjetasBandeja?' lst sm2-lista-propia':'')+'">'+filas.map(f=>tarjetasBandeja?
+            fichaBandejaSm2(f,etiqueta(f),botonDetalle(f)):'<li><div><strong>'+esc(etiqueta(f))+
+            '</strong><p>'+esc(f.aoi)+' · '+esc(etiquetaSm2Prueba(f))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
             '</p></div>'+botonDetalle(f)+'</li>').join('')+
             '</ul><section class="sm2-bandeja-detalle" data-detalle-sm2 hidden aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
         if(!base && typeof POIBandeja!=='undefined')POIBandeja.filtrarEstados(host.querySelector('.sm2-lista-folios'),
           filas.map(f=>f.estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f)));
-        if(propia && filas.length){
+        if(tarjetasBandeja && filas.length){
           const tarjetas=host.querySelectorAll('.sm2-lista-propia > li');
           let pendiente=0;
           const completar=async()=>{
