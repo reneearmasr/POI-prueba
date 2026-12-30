@@ -160,6 +160,7 @@ begin
       if s ->> 'r' <> 'OPP' and coalesce(cc, '') = '' then perform poi_prueba.falla('Tu usuario no tiene centro de costo.'); end if;
       return poi_prueba.historial(s, cc, per, p);
     when 'seguimiento'      then return poi_prueba.seguimiento(s, cc, per, p);
+    when 'alertasPoi'       then return poi_prueba.alertas_poi(s, cc, per);
     when 'segRecursos'      then return poi_prueba.seg_recursos(s, cc, per, p);
     when 'cargarSiaf'       then return poi_prueba.cargar_siaf(s, p);
     when 'cargarFormatoH'   then return poi_prueba.cargar_siaf_locador(s, p);

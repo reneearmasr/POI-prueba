@@ -239,3 +239,12 @@ En **Ejecución**, debajo de cada recurso con locadores certificados aparece **L
   UPDATE poi_prueba.sm2_reloj_prueba SET fecha_simulada=NULL WHERE unico;
   ```
 - El piloto anterior de un solo mes queda como historial para la unidad. Nueva reprogramación usa el PA2 vigente; copiar un folio es opcional y no recupera celdas de meses vencidos ni bases incompatibles.
+
+## Alertas del día en Inicio
+
+Inicio muestra, en este orden: ámbito y mes, **Alertas de hoy**, resumen, corte mensual y el calendario de referencia plegado.
+
+- `Instalacion_alertas_poi.sql` (ya instalado) crea `poi_prueba.alertas_poi` y la acción de lectura `alertasPoi`. No usa IA ni devuelve nombres, RUC o DNI. Cada perfil recibe solo su ámbito; OA, UA y OGRH ven además lo que les toca derivar.
+- Reglas de la base: `supabase/funciones/alertas_poi.sql`. Título, responsable y destino de cada una: `alertas-poi.js`.
+- Umbrales de prueba: 5 días calendario de espera; devengado menor al 80 % de lo programado hasta el último mes completo del corte.
+- Las solicitudes observadas avisan 15 días, porque se reenvían con otro número.
