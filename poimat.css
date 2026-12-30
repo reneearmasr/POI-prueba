@@ -108,9 +108,19 @@
 #sm2-fecha-campo[hidden]{display:none}
 
 .sm2-lista-folios{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
-.sm2-lista-folios li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid #d3e2f4;border-radius:8px;padding:10px 12px;background:#f7faff}
+.sm2-lista-folios:not(.sm2-lista-propia)>li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid #d3e2f4;border-radius:8px;padding:10px 12px;background:#f7faff}
 .sm2-lista-folios li>div{min-width:0;overflow-wrap:anywhere}
 .sm2-lista-folios p{margin:3px 0 0}
+.sm2-lista-folios.sm2-lista-propia{display:block;margin:0}
+.sm2-lista-propia .it{background:var(--card,#fff)}
+.sm2-lista-propia .it:last-child{margin-bottom:0}
+.sm2-lista-propia .top .sp{flex:1}
+.sm2-lista-propia .top .chip{text-transform:uppercase;white-space:normal}
+.sm2-lista-propia .it p{margin-top:6px;overflow-wrap:anywhere}
+@media(max-width:560px){
+  .sm2-lista-propia .top .sp{display:none}
+  .sm2-lista-propia .it .acc2{margin-left:auto}
+}
 .sm2-estado{display:inline-block;padding:1px 8px;border:1px solid transparent;border-radius:999px;font-weight:600}
 .sm2-estado--verde{background:#dcfce7;border-color:#86efac;color:#14532d}
 .sm2-estado--amarillo{background:#fef3c7;border-color:#fcd34d;color:#713f12}
