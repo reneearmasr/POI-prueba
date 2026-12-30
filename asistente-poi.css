@@ -1,0 +1,6 @@
+.poi-chat-form{display:grid;gap:.75rem;max-width:52rem;padding:1rem;background:#eef5fe;border:1px solid #cfdef2;border-radius:.75rem}
+#asistentePregunta{width:100%;box-sizing:border-box;min-width:0}
+.poi-chat-ejemplos,.poi-chat-controles{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+#asistenteFichas{list-style:none;padding:0;display:grid;gap:.55rem;max-width:52rem}
+#asistenteFichas li{border:1px solid #cfdef2;border-radius:.65rem;padding:.7rem .85rem;overflow-wrap:anywhere;line-height:1.55}
+.poi-chat-nombre{font-weight:650;color:#153a64}
