@@ -96,7 +96,7 @@ begin
       if s ->> 'r' = 'OPP' and coalesce(cc, '') = '' then r := r || jsonb_build_object('versiones', poi_prueba.versiones((r -> 'periodo' ->> 'anio_ini')::int)); end if;
       r := poi_prueba.altas_ext(poi_prueba.cert_ext(poi_prueba.datos_ext(r, cc, per), s, cc, per), s, cc, per);
       if v2 then
-        if rol_poi<>'ADMIN' then r := r - 'cert_visto'; end if;
+        if rol_poi<>'ADMIN' and not (rol_poi='UNIDAD' and coalesce(cc,'') in ('OA','UA','OGRH')) then r := r - 'cert_visto'; end if;
         r := r || jsonb_build_object('sesion',(r->'sesion') || jsonb_build_object('rol',rol_poi),
             'centros',perfil->'centros_poi','roles_v2',true,'sm1_disponible',true,'contribucion_disponible',true,'restablecer_disponible',rol_poi='ADMIN',
             'crear_usuario_disponible',rol_poi='ADMIN','pa2_lotes',true);

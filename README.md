@@ -204,6 +204,12 @@ El menú **Reporte Gerencial** abre un tablero independiente. Las descargas sigu
 - Primero se elige actividad operativa, sec_func, tarea y recursos; luego el asunto y el detalle. Botones: Enviar, Guardar avance, Descargar borrador (Excel) y Cancelar solicitud. Es la misma pantalla del POI real.
 - `Instalacion_avance_certificacion.sql` crea el guardado de avances (`poi_prueba.cert_borrador`, acción `borradorCert`). **Ya está instalada** en la base de pruebas (28/12/2026). Guarda quien puede enviar la solicitud. Si después se reemplaza completa la función `poi_prueba.api`, hay que volver a ejecutarla; sin ella la pantalla funciona, pero oculta «Guardar avance».
 
+## Derivar certificaciones a OPP (OA, UA y OGRH)
+
+Con el rol UNIDAD, OA y UA reciben la bandeja de bienes, servicios y activos, y OGRH la de gastos de personal, y pueden derivar u observar.
+`resolver_cert` sigue comprobando el área (`cert_revisa`): las demás unidades no reciben la bandeja ni pueden derivar.
+Se instala con `Instalacion_derivar_certificaciones.sql`.
+
 ## Actividades operativas por AEI (Articulación al PEI)
 
 Cada AEI despliega sus actividades operativas con indicador, unidad, metas de los tres años y programado del primero,
