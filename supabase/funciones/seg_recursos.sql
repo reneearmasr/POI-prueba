@@ -4,10 +4,11 @@ CREATE OR REPLACE FUNCTION poi_prueba.seg_recursos(s jsonb, cc text, per0 intege
  LANGUAGE plpgsql
  STABLE
 AS $function$
-declare per int := coalesce(per0, poi_prueba.per_activo()); r jsonb;
+declare per int := coalesce(per0, poi_prueba.per_activo()); r jsonb; l jsonb;
 begin
   r := poi_prueba.seguimiento(s, cc, per, jsonb_build_object('anio', per::text));
   if jsonb_array_length(r -> 'filas') = 0 then return jsonb_build_object('ok', true, 'filas', '[]'::jsonb); end if;
+  l := poi_prueba.seg_locadores(per, r -> 'filas');
   with f as materialized (
     select x ->> 'sf' sf, (x ->> 'rb')::int rb, x ->> 'cl' cl, (x ->> 'cert')::numeric cert, (x ->> 'comp')::numeric comp,
            case when jsonb_typeof(x -> 'dev') = 'array' then (select sum(v::numeric) from jsonb_array_elements_text(x -> 'dev') v) else 0 end dev,
@@ -47,5 +48,5 @@ begin
   )
   select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('sf', sf, 'rb', rb, 'cl', cl, 't', t, 'id', id, 'ta', ta, 'tn', tn, 'num', num, 'nom', nom, 'con', concepto, 'prg', prg, 'cp', cp, 'ccps', ccps, 'no', nohay, 'modo', modo,
            'cert', cert, 'comp', comp, 'dev', dev, 'gir', gir)) order by lpad(sf, 4, '0'), rb, cl, o, id) into r from v;
-  return jsonb_build_object('ok', true, 'filas', coalesce(r, '[]'::jsonb));
+  return jsonb_build_object('ok', true, 'filas', coalesce(r, '[]'::jsonb), 'loc', l);
 end $function$;

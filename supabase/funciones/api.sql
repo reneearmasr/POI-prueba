@@ -162,6 +162,7 @@ begin
     when 'seguimiento'      then return poi_prueba.seguimiento(s, cc, per, p);
     when 'segRecursos'      then return poi_prueba.seg_recursos(s, cc, per, p);
     when 'cargarSiaf'       then return poi_prueba.cargar_siaf(s, p);
+    when 'cargarFormatoH'   then return poi_prueba.cargar_siaf_locador(s, p);
     when 'cmn'              then return poi_prueba.cmn_vista(s, cc, per);
     when 'cargarCMN'        then return poi_prueba.cargar_cmn(s, per, p);
     when 'cmnPOI'           then return poi_prueba.cmn_poi(s, cc, coalesce(per, poi_prueba.per_activo()));
