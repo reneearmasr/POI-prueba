@@ -482,6 +482,65 @@ function mostrarTrazaSm2(tarjeta,j,fila){
       (f.estado==='OBSERVADA'?'Motivo de observación':'Motivo de la observación anterior')+
       ':</strong> '+esc(observacion?.comentario?.trim()||'No registrado')+'</p>':'');
 }
+function formularioAplicacionSm2(f,j){
+  if(j.aplicacion)return '<p class="hint"><strong>Aplicado al PA2 de prueba:</strong> '+esc(j.aplicacion.referencia)+
+    ' · Vigencia: '+esc(j.aplicacion.vigencia)+' · Registrado por '+esc(j.aplicacion.actor)+'.</p>';
+  if(S.sesion?.rol!=='ADMIN'||!j.puede_preparar_aplicacion||f.estado!=='CONFORME')return '';
+  return '<section class="alt-f" data-sm2-aplica><h4>Aplicar versión al PA2 de prueba</h4>'+
+    '<p class="hint">Primero valida las metas por contribución. La aplicación requiere una referencia de aprobación de prueba y no cambia cortes congelados, fichas registradas ni presupuesto.</p>'+
+    '<div class="acts"><label>Fecha de vigencia <input class="inp" type="date" min="2027-01-01" max="2027-12-31" required></label>'+
+    '<button class="btn sec sm" type="button" data-prevalidar>Prevalidar metas</button></div>'+
+    '<p class="msg" role="status"></p><div data-plan></div></section>';
+}
+function enlazarAplicacionSm2(area,id,cc,anio,vigente){
+  const fecha=area.querySelector('input[type=date]'), boton=area.querySelector('[data-prevalidar]');
+  const salida=area.querySelector('[data-plan]'), estado=area.querySelector('[role=status]');
+  const pedir=(op,p)=>api('sm2AplicacionPrueba',{...p,op,folio:id,cc,periodo:anio});
+  let intento=0;
+  fecha.oninput=()=>{intento++;salida.replaceChildren();estado.textContent='';boton.disabled=false;};
+  boton.onclick=async()=>{
+    if(!fecha.reportValidity()||!vigente())return;
+    const turno=++intento, vigencia=fecha.value, ver=()=>vigente()&&turno===intento;
+    boton.disabled=true;salida.replaceChildren();estado.textContent='Validando las metas del folio…';
+    try{
+      const r=await pedir('prevalidar',{vigencia});
+      if(!ver())return;
+      if(!r.ok){estado.textContent=r.error||'La prevalidación no está disponible.';return;}
+      if(r.estado==='APLICADO'){estado.textContent='El folio ya está aplicado al PA2 de prueba. Actualiza la bandeja.';return;}
+      const diferencias=Array.isArray(r.diferencias)?r.diferencias:[], plan=Array.isArray(r.plan)?r.plan:[];
+      const listo=r.estado==='LISTO'&&plan.length>0&&diferencias.length===0;
+      estado.textContent=listo?'Prevalidación conforme. Aún no se modificó la programación.':'Aplicación bloqueada. Corrige las diferencias en un nuevo folio; el original se conserva.';
+      const mes=m=>POIMat.meses[Number(m)-1]||'';
+      salida.innerHTML=(diferencias.length?'<ul>'+diferencias.map(d=>'<li>'+esc([d.codigo,mes(d.mes)].filter(Boolean).join(' · '))+
+        ': '+esc(d.mensaje)+(d.tipo==='CONTRIBUCION'?' Propuesta: '+esc(d.propuesto)+'; cálculo: '+esc(d.calculado??'Sin dato')+'.':'')+'</li>').join('')+'</ul>':'')+
+        (plan.length?'<div class="mat-desborde"><table class="sm2-folio-tabla"><thead><tr><th scope="col">Nivel</th><th scope="col">Mes</th>'+
+          '<th scope="col">Meta vigente</th><th scope="col">Meta calculada</th></tr></thead><tbody>'+plan.map(p=>'<tr><th scope="row">'+esc(p.codigo)+
+          (p.derivada?' (derivada)':'')+'</th><td>'+esc(mes(p.mes))+'</td><td>'+esc(p.antes)+'</td><td>'+esc(p.despues)+'</td></tr>').join('')+
+          '</tbody></table></div>':'')+(listo?'<form class="acts"><label>Referencia de aprobación de prueba <input class="inp" name="referencia" required maxlength="300" minlength="3"></label>'+
+          '<button class="btn" type="submit">Aplicar al PA2 de prueba</button></form>':'');
+      const forma=salida.querySelector('form');
+      if(forma)forma.onsubmit=async e=>{
+        e.preventDefault();
+        if(!ver()||!forma.reportValidity())return;
+        const referencia=forma.elements.referencia.value.trim();
+        if(referencia.length<3){estado.textContent='Registra la referencia de aprobación de prueba.';return;}
+        if(!window.confirm('¿Aplicar esta versión a las metas de los meses indicados en POI-prueba?'))return;
+        const enviar=forma.querySelector('button');
+        enviar.disabled=true;estado.textContent='Aplicando al PA2 de prueba…';
+        try{
+          const v=await pedir('aplicar',{vigencia,referencia,version:r.version,plan});
+          if(!ver())return;
+          if(v.ok&&v.estado==='APLICADO'){
+            salida.replaceChildren();boton.disabled=true;fecha.disabled=true;
+            estado.textContent='Aplicado al PA2 de prueba. Seguimiento físico usará la nueva meta en los meses aplicados.';
+            if(typeof cargar==='function')cargar();
+          }else{estado.textContent=v.error||'No se confirmó la aplicación. Prevalida de nuevo.';salida.replaceChildren();}
+        }catch(err){if(ver()){estado.textContent='No se confirmó la aplicación. Prevalida antes de reintentar.';salida.replaceChildren();}}
+      };
+    }catch(err){if(ver())estado.textContent='No se pudo prevalidar el folio. Intenta de nuevo.';}
+    finally{if(ver())boton.disabled=false;}
+  };
+}
 function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
   if(!host || !cc || String(anio)!=='2027' || !S.token ||
      !['UNIDAD','SEC_UPO','JEFE_UPO','JEFE_OPP','ADMIN'].includes(S.sesion?.rol))return;
@@ -590,11 +649,12 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
       const opciones={cambios:cambioAnexo,desde:Number(f.fecha_sim.slice(5,7))-1};
       const anexo=cambioAnexo?anexoSm2(base,cc,anio,opciones):'';
       slot.innerHTML='<h3>'+esc(etiqueta(f))+' · '+esc(etiquetaSm2Prueba(f))+'</h3><p>'+esc(f.aoi)+' · Fecha simulada: '+esc(f.fecha_sim)+
-        '. No modifica la programación vigente.</p><p><strong>Sustento:</strong> '+esc(f.sustento)+'</p>'+
+        (j.aplicacion?'. Versión de prueba aplicada.':'. Este folio no modifica por sí solo la programación vigente.')+'</p><p><strong>Sustento:</strong> '+esc(f.sustento)+'</p>'+
         (anexo?(unico?anexo:'<details open><summary>Ver Anexo SM2 del folio</summary>'+anexo+'</details>'):base?'<p class="hint">La base vigente ya no coincide con el folio; se muestran las metas registradas en el envío.</p>':'')+
         (unico && anexo?'':'<div class="mat-desborde"><table class="sm2-folio-tabla"><thead><tr><th scope="col">Nivel</th><th scope="col">UM</th><th scope="col">Mes</th>'+
         '<th scope="col">Base</th><th scope="col">Propuesta</th></tr></thead><tbody>'+cuerpo+'</tbody></table></div>')+
         '<details><summary>Historial</summary><ol>'+bloqueHist+'</ol></details>'+
+        (!unico&&!soloConforme?formularioAplicacionSm2(f,j):'')+
         (anexo?'<button type="button" class="btn sec sm" data-descarga-sm2>Descargar Anexo SM2</button>':'')+
         (edita||atiende?'<div data-atencion-sm2><label>'+ (edita?'Sustento corregido':'Comentario (obligatorio para observar)')+
           '<textarea class="inp" maxlength="2500"></textarea></label><div class="acts">'+(edita?
@@ -605,6 +665,8 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
       if(descargar)descargar.onclick=()=>descargarExcelAnexoSm2(descargar,ver,etiqueta(f),base,cc,anio,opciones,[
         ['Folio',etiqueta(f)],['Estado',etiquetaSm2Prueba(f)],['Fecha simulada (Lima)',f.fecha_sim],['Sustento',f.sustento]
       ]);
+      const aplica=slot.querySelector('[data-sm2-aplica]');
+      if(aplica)enlazarAplicacionSm2(aplica,id,cc,anio,ver);
       const area=slot.querySelector('[data-atencion-sm2]');
       if(!area)return;
       const nota=area.querySelector('textarea'), msg=area.querySelector('.msg'), botones=Array.from(area.querySelectorAll('button'));
