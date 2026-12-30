@@ -1,0 +1,15 @@
+{
+  "name": "poi-prueba",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-concurrency=1"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "exceljs": "4.4.0",
+    "jsdom": "26.1.0"
+  }
+}

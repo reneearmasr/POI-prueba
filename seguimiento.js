@@ -1,6 +1,6 @@
 // Pestaña Ejecución (clave interna: seg) con la ejecución del SIAF. Solo la carga la copia de prueba; al aprobarse pasa a index.html.
 (function () {
-  var V = [['uo', 'Por unidad'], ['sf', 'Por actividad'], ['gen', 'Por genérica'], ['py', 'Por producto/proyecto'], ['fu', 'Por fuente'], ['aei', 'Por AEI (PEI)'], ['rv', 'Por recurso']], D = null, clave = null, vista = 'uo', F = {}, RX = {}, q = '', abiertos = {}, anio = '', R = null, pide = null, L = null, LX = {};
+  var V = [['uo', 'Por unidad'], ['sf', 'Por actividad'], ['gen', 'Por genérica'], ['py', 'Por producto/proyecto'], ['fu', 'Por fuente'], ['aei', 'Por AEI (PEI)'], ['rv', 'Por recurso']], D = null, clave = null, vista = 'uo', F = {}, RX = {}, q = '', abiertos = {}, anio = '', R = null, pide = null, L = null, LX = {}, concilia = false;
   var RB = { 0: 'R.O.', 9: 'R.D.R.', 13: 'D. y T.', 19: 'R.O.O.C.' };
   var st = document.createElement('style');
   st.textContent = ".sg-g{position:relative;margin:12px 0 0;padding:0 0 0 58px}.sg-w{overflow-x:auto}.sg-w>.sg-g{min-width:760px}.sg-l{display:flex;gap:20px;flex-wrap:wrap;font-size:14px;color:var(--ink)}.sg-l i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:7px;vertical-align:-2px}.sg-p{background:#F47230}.sg-d{background:#257DE0}.sg-c{position:relative;height:230px;border-bottom:2px solid var(--ink2);margin-top:26px}.sg-c>b{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--line);font-weight:400}.sg-c>b span{position:absolute;right:100%;top:-9px;margin-right:8px;font-size:12px;color:var(--mut);white-space:nowrap}.sg-b2{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr)}.sg-b2>div{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%;border-radius:6px 6px 0 0}.sg-b2>div:hover,.sg-b2>div:focus{background:rgba(18,89,195,.09);outline:none}.sg-b2>div:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}.sg-b2 i{position:relative;flex:1;max-width:28px;border-radius:4px 4px 0 0}.sg-b2 i span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:500 11.5px/16px 'IBM Plex Sans Condensed',sans-serif;color:var(--ink);white-space:nowrap}.sg-x{display:grid;grid-template-columns:repeat(12,1fr);text-align:center;margin-top:6px;font-size:12.5px;color:var(--mut)}.sg-x b{display:block;font-size:13.5px;color:var(--ink)}.sg-of{opacity:.4}.sg-t{position:absolute;z-index:5;top:0;width:220px;background:#fff;border:1px solid var(--campo,#8396AD);border-radius:8px;box-shadow:0 8px 24px rgba(15,31,61,.2);padding:10px 12px;font-size:13px;pointer-events:none}.sg-t b{display:block;margin-bottom:4px}.sg-t div{display:flex;justify-content:space-between;gap:10px}.sg-n{min-height:20px;font-size:14px;margin:10px 0 14px}#sgR .kpis{grid-template-columns:repeat(auto-fit,minmax(172px,1fr))}" +
@@ -49,9 +49,20 @@
     y.rows = l.concat(c); y.cert = s('cert'); y.comp = s('comp'); y.dev = [s('dev')]; y.gir = [s('gir')]; y.prg = null; y.nsel = l.length;
     y.nd = l.filter(function (x) { return !x.modo && !cub[x.id]; }).length; return y;
   }
+  function conciliacion(f) {
+    if(f.sinSiaf===true)return 'Solo PA3';
+    if(f.sinSiaf===false && !Array.isArray(f.prg))return 'SIAF sin programación PA3 positiva identificada';
+    return '';
+  }
+  function incidencias() {
+    var dif=D.filas.filter(function(f){return conciliacion(f);});
+    return '<p class="hint" id="sgConcNota">'+dif.length+' de '+D.filas.length+' partidas sin correspondencia en esta consulta. '+
+      'La ausencia de una partida SIAF no equivale a ejecución cero. La consulta PA3 no incluye partidas sin programación positiva.</p>';
+  }
   function filas(salvo) {
     var b = q.trim().toLowerCase(), pr = porRec(), ks = Object.keys(F).filter(function (k) { return k !== salvo && k !== 'mes' && k !== 'ta' && k !== 'rv' && sel(k).length; }), o = [];
     D.filas.forEach(function (f) {
+      if(concilia&&!conciliacion(f))return;
       if (b && [sfn(f), f.uo, f.cl, f.det, f.fin, f.pp, f.gen, f.aei, (f.aos || []).join(' ')].join(' ').toLowerCase().indexOf(b) < 0) return;
       if (!ks.every(function (k) { return pasa(f, k); })) return;
       if (!pr) { o.push(f); return; }
@@ -100,7 +111,7 @@
       w.querySelector('.ms-x').onclick = function () { F[k] = []; opciones(); resto(); };
       w.querySelector('.ms-o').onchange = function (e) { var v = e.target.value; F[k] = sel(k).filter(function (x) { return x !== v; }); if (e.target.checked) F[k].push(v); opciones(k); resto(); };
     });
-    $('sgL').onclick = function () { F = {}; q = ''; $('sgQ').value = ''; opciones(); resto(); };
+    $('sgL').onclick = function () { F = {}; q = ''; concilia=false; if($('sgConc'))$('sgConc').checked=false; $('sgQ').value = ''; opciones(); resto(); };
   }
   function grupo(f) {
     if (vista === 'uo') return [f.uo || 'Sin unidad', ''];
@@ -287,9 +298,10 @@
     if (!D) { c.innerHTML = ini + '<p class="empty">Cargando la ejecución del SIAF…</p>'; return; }
     if (D.error) { c.innerHTML = ini + '<p class="msg bad">' + esc(D.error) + '</p>'; return; }
     if (!D.filas.length) { c.innerHTML = ini + '<p class="empty">Todavía no hay ejecución del SIAF para ' + (S.cc ? 'esta unidad' : 'este periodo') + '.</p>'; return; }
-    c.innerHTML = ini + '<p class="sub">Ejecución presupuestal del SIAF ' + D.anio + ', corte ' + corte() + '. Se une con el POI por sec_func, rubro y clasificador.' + (D.anio < +YS[0] ? ' Es una prueba con datos ' + D.anio + ': lo programado sale del POI ' + D.anio + ' de la base del SIAF.' : '') + '</p>' +
+    c.innerHTML = ini + '<p class="sub">Ejecución presupuestal del SIAF ' + D.anio + ', corte ' + corte() + '. Consulta del extracto disponible; no sustituye el SM3 congelado del corte mensual. Se une con el POI por sec_func, rubro y clasificador.' + (D.anio < +YS[0] ? ' Es una prueba con datos ' + D.anio + ': lo programado sale del POI ' + D.anio + ' de la base del SIAF.' : '') + '</p>' +
       (D.simulado ? '<p class="msg bad">Datos simulados: la ejecución ' + D.anio + ' es inventada, solo para probar el detalle por recurso.</p>' : '') +
       ((D.anios || []).length > 1 ? '<div class="pnl-f">' + D.anios.map(function (x) { return '<button type="button" data-sy="' + x[0] + '" class="' + (x[0] === D.anio ? 'on' : '') + '" aria-pressed="' + (x[0] === D.anio) + '">SIAF ' + x[0] + (x[1] ? ' (simulado)' : '') + '</button>'; }).join('') + '</div>' : '') +
+      (+D.anio===+YS[0]?incidencias()+'<p><label><input id="sgConc" type="checkbox" aria-describedby="sgConcNota"'+(concilia?' checked':'')+'> Mostrar solo partidas sin correspondencia SIAF / PA3</label></p>':'')+
       filtrosHtml() + '<div class="pnl-f">' + V.filter(function (v) { return D.recursos || v[0] !== 'rv'; }).map(function (v) { return '<button type="button" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>' +
       '<div class="pnl-f"><input id="sgQ" type="search" placeholder="Buscar sec_func, partida o proyecto" aria-label="Buscar en la ejecución"><button type="button" id="sgX">Descargar Excel</button>' + (opp() && D.recursos ? '<button type="button" id="sgH" title="CSV «Gastos con clasificador» del HOGI, para ver el devengado de cada locador">Cargar Formato H</button><input type="file" id="sgHf" accept=".csv" hidden>' : '') + '</div><p class="msg" id="sgHm" role="status" hidden></p><div id="sgR"></div>';
     function marca() { c.querySelectorAll('[data-v]').forEach(function (b) { b.classList.toggle('on', b.dataset.v === vista); b.setAttribute('aria-pressed', b.dataset.v === vista); }); }
@@ -297,12 +309,13 @@
     c.querySelectorAll('[data-sy]').forEach(function (b) { b.onclick = function () { anio = b.dataset.sy; abre(); }; });
     $('sgQ').value = q; $('sgQ').oninput = function () { q = this.value; opciones(); resto(); }; $('sgX').onclick = excel; if ($('sgH')) { $('sgH').onclick = function () { $('sgHf').click(); }; $('sgHf').onchange = function () { cargaFH(this); }; }
     if ((S.cc && vista === 'uo') || (vista === 'rv' && !D.recursos)) vista = S.cc ? 'sf' : 'uo';
+    if($('sgConc'))$('sgConc').onchange=function(){concilia=this.checked;opciones();resto();};
     enlazaFiltros(); opciones(); marca(); resto(); if (D.recursos) traeRec(resto);
   }
   function abre() {
     var k = (S.cc || '') + '|' + (S.per || '') + '|' + S.token + '|' + anio; if (k === clave && D && !D.error) return;
     if (clave && clave.split('|')[0] !== (S.cc || '')) { F = {}; q = ''; }
-    clave = k; D = null; R = null; L = null; RX = {}; LX = {}; pide = null; abiertos = {}; pinta();
+    concilia=false; clave = k; D = null; R = null; L = null; RX = {}; LX = {}; pide = null; abiertos = {}; pinta();
     api('seguimiento', { anio: anio }).then(function (j) { if (k !== clave) return; D = j.ok ? j : { error: j.error || 'No se pudo cargar.' }; if (j.ok) { prepara(); if (!j.recursos) { F.ta = []; F.rv = []; } } pinta(); }).catch(function () { if (k === clave) { D = { error: 'Sin conexión.' }; pinta(); } });
   }
   document.querySelector('nav button[data-t="seg"]').addEventListener('click', abre);
