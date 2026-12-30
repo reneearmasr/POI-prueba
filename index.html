@@ -710,12 +710,16 @@ table.pm-t{font-size:12.5px}
         <button type="button" data-t="nmp">Bandeja</button>
       </div>
       <div class="poi-menu-grupo" role="group" aria-labelledby="poiMenuGestion">
-        <p id="poiMenuGestion" class="poi-menu-titulo">Gestión del POI</p>
+        <p id="poiMenuGestion" class="poi-menu-titulo">Programación y ajustes</p>
         <button type="button" data-t="prog">Programación</button>
         <button type="button" data-t="sm2">Reprogramación</button>
+        <button type="button" data-t="cmn" title="Cuadro Multianual de Necesidades (CMN)">CMN</button>
+      </div>
+      <div class="poi-menu-grupo" role="group" aria-labelledby="poiMenuSeguimiento">
+        <p id="poiMenuSeguimiento" class="poi-menu-titulo">Seguimiento y cierre</p>
+        <button id="bIrCorte" class="hidden" type="button">Corte mensual</button>
         <button type="button" data-t="seg">Ejecución financiera</button>
         <button type="button" data-t="sgm">Seguimiento físico</button>
-        <button type="button" data-t="cmn" title="Cuadro Multianual de Necesidades (CMN)">CMN</button>
       </div>
       <div class="poi-menu-grupo" role="group" aria-labelledby="poiMenuAnalisis">
         <p id="poiMenuAnalisis" class="poi-menu-titulo">Análisis y reportes</p>
@@ -890,7 +894,7 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="corte-mensual.js?v=1"></script>
-<script src="inicio-poi.js?v=4"></script>
+<script src="inicio-poi.js?v=5"></script>
 <script src="poimat.js?v=17"></script>
 <script src="contribucion-poi.js?v=1"></script>
 <script src="seguimiento-fisico.js?v=11"></script>
@@ -1950,6 +1954,16 @@ function soloLectura() {
 }
 var TABS = [['inicio', 'tInicio'], ['sm2', 'tSm2'], ['prog', 'tProg'], ['nmp', 'tNmp'], ['cmn', 'tCmn'], ['pei', 'tPei'], ['plan', 'tPlan'], ['seg', 'tSeg'], ['sgm', 'tSgm'], ['ger', 'tGer'], ['rep', 'tRep'], ['asistente', 'tAsistente']];
 function irTab(t) { document.querySelector('nav button[data-t="' + t + '"]').click(); }
+function irCortePoi() {
+  if (!S.data?.roles_v2) return;
+  if ($('tInicio').classList.contains('hidden') || !$('inicio-corte-mensual')) irTab('inicio');
+  else cerrarMenuModulosTrasSeleccion();
+  var corte = $('inicio-corte-mensual');
+  if (!corte) return;
+  corte.focus({preventScroll:true});
+  corte.scrollIntoView?.({block:'start'});
+}
+$('bIrCorte').onclick = irCortePoi;
 function menuModulos(abierto) {
   $('app').dataset.menuAbierto = String(abierto);
   $('bMenuModulos').setAttribute('aria-expanded', String(abierto));
@@ -2036,6 +2050,7 @@ function cargar() {
     document.querySelector('nav button[data-t="plan"]').classList.toggle('hidden', !puedeVerPlanPoi());
     if ((!puedeVerPlanPoi() && !$('tPlan').classList.contains('hidden')) ||
         (!puedeVerAsistentePoi() && !$('tAsistente').classList.contains('hidden'))) irTab('inicio');
+    $('bIrCorte').classList.toggle('hidden', !S.data.roles_v2 || typeof POICorte === 'undefined');
     pintarInicioPoi(); pintarProg(); pintarNmp(); pintarBandeja(); pintarCert(); pintarAltas(); soloLectura();
     window.POIBandeja?.sincronizar();
     if (!$('tHist').classList.contains('hidden')) cargarHist(false);
