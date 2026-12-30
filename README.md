@@ -215,3 +215,13 @@ Se instala con `Instalacion_derivar_certificaciones.sql`.
 Cada AEI despliega sus actividades operativas con indicador, unidad, metas de los tres años y programado del primero,
 en las mismas columnas de años que los logros del PEI. Los datos llegan en `acts` de cada AEI (`poi_prueba.pei_json`);
 se instala con `Instalacion_pei_actividades.sql` (ya aplicado). No infiere a qué indicador del PEI contribuye cada actividad.
+
+## Devengado de cada locador (Formato H)
+
+En **Ejecución**, debajo de cada recurso con locadores certificados aparece **Locadores (n)**: el total del contenedor y, al abrirlo, el certificado, compromiso, devengado, girado y saldo de cada uno.
+
+- Se enlaza por N° de CCP, sec_func, rubro, clasificador y RUC. Sin N° de CCP registrado en la certificación no hay enlace.
+- **RUC fuera de la certificación** muestra a quien tiene ejecución en un CCP del portal pero no figura en su certificación (por ejemplo, un RUC mal escrito).
+- Un mismo RUC en dos recursos del mismo CCP y partida no se reparte: el SIAF da un solo monto.
+- Solo ADMIN ve **Cargar Formato H** (CSV «Gastos con clasificador» del HOGI). El archivo se lee en el navegador y solo se envían CCP, partida, RUC y montos del clasificador 2.3.2.9.1.1; el año debe ser el del POI abierto. No subir ese CSV al repositorio.
+- Base: `Instalacion_devengado_locadores.sql` (tablas `siaf_locador` y `siaf_locador_corte`). Los datos 2027 cargados son simulados.
