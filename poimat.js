@@ -435,10 +435,20 @@ async function mostrarFolioAnexoSm2(host,base,cc,anio,soloConforme,sinFolio){
     ]);
   }catch(e){if(vigente()){if(sinFolio)sinFolio(false);else host.textContent='No se pudo consultar el folio SM2.';}}
 }
-function etiquetaBandejaSm2(f){
+function etiquetaBandejaSm2(f,propia=false){
   const estado=f.estado || 'EN_REVISION';
   const tono=estado==='CONFORME'?'verde':estado==='OBSERVADA'?'rojo':estado==='EN_REVISION'?'amarillo':'neutro';
-  return '<span class="sm2-estado sm2-estado--'+tono+'">'+esc(estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f))+'</span>';
+  const clase=propia?'chip '+({verde:'ok',rojo:'bad',amarillo:'warn',neutro:'neu'}[tono]):'sm2-estado sm2-estado--'+tono;
+  return '<span class="'+clase+'">'+esc(estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f))+'</span>';
+}
+function fichaPropiaSm2(f,folio,boton){
+  // La fecha del folio es la de envío; la fecha simulada se conserva solo en el detalle.
+  const d=f.creado?new Date(f.creado):null;
+  const fecha=d && !Number.isNaN(d.getTime())?'<time class="hint" datetime="'+esc(d.toISOString())+'">'+
+    esc(new Intl.DateTimeFormat('es-PE',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Lima'}).format(d))+'</time>':'';
+  return '<li class="it"><div class="top"><b>'+esc(folio)+'</b>'+fecha+etiquetaBandejaSm2(f,true)+
+    '<span class="sp" aria-hidden="true"></span><span class="num">'+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
+    '</span><span class="acc2">'+boton+'</span></div><p class="hint">'+esc(f.aoi)+'</p></li>';
 }
 function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
   if(!host || !cc || String(anio)!=='2027' || !S.token ||
@@ -449,6 +459,9 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
   const pedir=(op,param)=>api('sm2Prueba',{op,cc,periodo:anio,...param});
   const consulta={...(base?{aoi:base.id}:{}),solo_conforme:!!soloConforme};
   const etiqueta=f=>'SM2-'+anio+'-'+f.folio;
+  const propia=!base && !unico && S.sesion?.rol==='UNIDAD';
+  const botonDetalle=f=>'<button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+
+    '" aria-expanded="false" aria-label="Ver '+esc(etiqueta(f))+'">Ver detalle</button>';
   let listaTurno=0;
   const pag=(antes,preferido)=>{
     const intento=++listaTurno;
@@ -477,9 +490,10 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
         host.innerHTML=(antes || j.solicitudes.length>20?'<div class="acts">'+
           (antes?'<button class="btn sec sm" type="button" data-lista-sm2>Ver las más recientes</button>':'')+
           (j.solicitudes.length>20?'<button class="btn sec sm" type="button" data-pag-sm2>Solicitudes anteriores</button>':'')+'</div>':'')+
-          (filas.length?'<ul class="sm2-lista-folios">'+filas.map(f=>'<li><div><strong>'+esc(etiqueta(f))+
+          (filas.length?'<ul class="sm2-lista-folios'+(propia?' lst sm2-lista-propia':'')+'">'+filas.map(f=>propia?
+            fichaPropiaSm2(f,etiqueta(f),botonDetalle(f)):'<li><div><strong>'+esc(etiqueta(f))+
             '</strong><p>'+esc(f.aoi)+' · '+(!base?etiquetaBandejaSm2(f):esc(etiquetaSm2Prueba(f)))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
-            '</p></div><button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+'" aria-expanded="false" aria-label="Ver '+esc(etiqueta(f))+'">Ver detalle</button></li>').join('')+
+            '</p></div>'+botonDetalle(f)+'</li>').join('')+
             '</ul><section class="sm2-bandeja-detalle" data-detalle-sm2 hidden aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
         if(!base && typeof POIBandeja!=='undefined')POIBandeja.filtrarEstados(host.querySelector('.sm2-lista-folios'),
           filas.map(f=>f.estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f)));
@@ -1116,7 +1130,7 @@ function cargarBandejaSm2Prueba(abrirAnterior=false){
   host.classList.add('hidden');host.replaceChildren();
   if(!disponiblesLotesSm2(cc,anio))return;
   host.innerHTML='<section class="panel sm2-bandeja"><div class="sm2-cab"><div><h2>'+
-    (rol==='UNIDAD'?'Mis solicitudes · Reprogramación física (SM2)':'Bandeja · Reprogramación física (SM2)')+
+    (rol==='UNIDAD'?'Mis solicitudes de reprogramación física (SM2)':'Bandeja · Reprogramación física (SM2)')+
     '</h2><p class="sub">Centro de costo: '+esc(cc)+' · Periodo '+esc(anio)+'</p></div>'+
     '<button class="btn sec sm" type="button" data-sm2-actualizar>Actualizar</button></div>'+
     '<div data-sm2-folios></div><details class="sm2-bandeja-anterior" hidden>'+
