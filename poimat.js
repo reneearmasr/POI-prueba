@@ -473,7 +473,7 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
           (antes?'<button class="btn sec sm" type="button" data-lista-sm2>Ver las más recientes</button>':'')+
           (j.solicitudes.length>20?'<button class="btn sec sm" type="button" data-pag-sm2>Solicitudes anteriores</button>':'')+'</div>':'')+
           (filas.length?'<ul class="sm2-lista-folios">'+filas.map(f=>'<li><div><strong>'+esc(etiqueta(f))+
-            '</strong><p>'+esc(f.aoi)+' · '+esc(etiquetaSm2Prueba(f))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
+            '</strong><p>'+esc(f.aoi)+' · '+esc(!base && f.estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
             '</p></div><button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+'" aria-expanded="false" aria-label="Ver '+esc(etiqueta(f))+'">Ver detalle</button></li>').join('')+
             '</ul><section class="sm2-bandeja-detalle" data-detalle-sm2 hidden aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
         const slot=host.querySelector('[data-detalle-sm2]'), botones=host.querySelectorAll('[data-folio-sm2]');
