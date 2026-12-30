@@ -62,5 +62,48 @@ const fs=require('node:fs'), assert=require('node:assert/strict');
  const router=async(p)=>(await db.query('select poi_prueba.api($1::jsonb) r',[JSON.stringify({accion:'sm2Prueba',periodo:2027,cc:'DAAS',...p})])).rows[0].r;
  assert.equal((await router({op:'loteEstado'})).enviar,true);
  assert.equal((await router({op:'consultar'})).ok,true);
+ // Instalación sobre funciones reales del flujo multimes, legado y aplicación.
+ const aplica=archivo('Instalacion_aplicacion_sm2_prueba.sql');
+ await db.exec(aplica.slice(aplica.indexOf('create table'),aplica.indexOf('do $router$')));
+ const ventana=archivo('Instalacion_ventana_sm2.sql');
+ await db.exec(ventana);await db.exec(ventana);
+ const estado=async()=>await router({op:'loteEstado'});
+ const simular=async(fecha)=>db.query(`insert into poi_prueba.sm2_reloj_prueba values(true,$1)
+    on conflict (unico) do update set fecha_simulada=excluded.fecha_simulada`,[fecha]);
+ for (const [fecha,abierta,prox] of [
+   ['2026-12-25',false,'2027-01-20'],['2027-03-19',false,'2027-03-20'],
+   ['2027-03-20',true,'2027-04-20'],['2027-03-25',true,'2027-04-20'],['2027-03-26',false,'2027-04-20'],
+   ['2027-12-25',true,null],['2027-12-26',false,null],['2028-01-20',false,null]
+ ]){
+   await simular(fecha);
+   const r=await estado();
+   assert.equal(r.version_sm2,2);assert.equal(r.ventana.abierta,abierta,fecha);
+   assert.equal(r.enviar,abierta,fecha);assert.equal(r.ventana.proxima_apertura,prox,fecha);
+ }
+ await simular('2027-03-20');
+ const pm={...p,fecha:'2027-03-20',clave:'e02a0711-9999-4342-8a72-a10000000001',
+  cambios:[{...cambios[0],mes:3},{...cambios[0],mes:12}]};
+ assert.equal((await router({...pm,fecha:'2027-02-20'})).ok,false);
+ assert.equal((await router({...pm,cambios:[{...cambios[0],mes:1}]})).ok,false);
+ assert.equal((await router({...pm,cambios:[{...cambios[0],mes:2}]})).ok,false);
+ const marzo=await router(pm);
+ assert.equal(marzo.ok,true,JSON.stringify(marzo));
+ const folio=marzo.solicitud.folio;
+ await simular('2027-03-26');
+ assert.equal((await router({...pm,fecha:'2027-03-26'})).ok,false);
+ assert.equal((await api({op:'loteObservar',folio,version:1,comentario:'Revisar metas'},sec,'sector')).ok,true);
+ const corregida={op:'loteReenviar',folio,version:2,sustento:'Corregido',cambios:[{...pm.cambios[0],meta:9},pm.cambios[1]]};
+ assert.equal((await router(corregida)).ok,false);
+ assert.equal((await router({op:'loteVer',folio})).puede_reenviar,false);
+ await simular('2027-04-20');
+ assert.match((await router({op:'loteVer',folio})).motivo_no_reenviar,/meses vencidos/);
+ assert.equal((await router({...corregida,cambios:[pm.cambios[1]]})).ok,false);
+ await simular('2027-03-25');
+ assert.equal((await router({op:'loteVer',folio})).puede_reenviar,true);
+ assert.equal((await router(corregida)).solicitud.version,3);
+ assert.match((await router({op:'enviar'})).error,/piloto anterior/);
+ assert.equal((await db.query(`select has_table_privilege('anon','poi_prueba.sm2_reloj_prueba','update') as permitido`)).rows[0].permitido,false);
+ await simular(null);
+ assert.equal((await estado()).ventana.fecha,(await db.query(`select ((clock_timestamp() at time zone 'America/Lima')::date)::text as fecha`)).rows[0].fecha);
  await db.close(); console.log('SM2: 2 meses en el mismo folio, observación, corrección, conformidad, alcance y PA2 intacto.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

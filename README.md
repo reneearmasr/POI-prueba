@@ -225,3 +225,17 @@ En **Ejecución**, debajo de cada recurso con locadores certificados aparece **L
 - Un mismo RUC en dos recursos del mismo CCP y partida no se reparte: el SIAF da un solo monto.
 - Solo ADMIN ve **Cargar Formato H** (CSV «Gastos con clasificador» del HOGI). El archivo se lee en el navegador y solo se envían CCP, partida, RUC y montos del clasificador 2.3.2.9.1.1; el año debe ser el del POI abierto. No subir ese CSV al repositorio.
 - Base: `Instalacion_devengado_locadores.sql` (tablas `siaf_locador` y `siaf_locador_corte`). Los datos 2027 cargados son simulados.
+
+### Ventana de reprogramación física (SM2), solo POI-prueba
+- Después de las migraciones SM2 multimes, de subsanación y de aplicación, ejecutar **`Instalacion_ventana_sm2.sql`** de principio a fin, únicamente en el esquema de prueba. El frontend deja el alta bloqueada si no puede confirmar la regla en el servidor.
+- La fecha de control es la de Lima. Del 20 al 25, inclusive, la unidad puede enviar o subsanar cambios desde el mes de control hasta diciembre; los meses previos no admiten cambios. Consulta, historial y revisión de folios se mantienen fuera de la ventana. La aplicación conserva sus autorizaciones y no acepta meses vencidos, aunque se indique otra fecha de vigencia.
+- Para simular en laboratorio, un operador autorizado de la base puede fijar temporalmente la fecha global del SM2 (no la fecha de registro de SM1/SM4). No se simula mediante el navegador. Vaciar el valor al terminar. Ejemplo en base de **prueba**:
+  ```sql
+  INSERT INTO poi_prueba.sm2_reloj_prueba(unico,fecha_simulada)
+  VALUES (true, DATE '2027-03-20')
+  ON CONFLICT (unico) DO UPDATE SET fecha_simulada=EXCLUDED.fecha_simulada;
+
+  -- Al terminar:
+  UPDATE poi_prueba.sm2_reloj_prueba SET fecha_simulada=NULL WHERE unico;
+  ```
+- El piloto anterior de un solo mes queda como historial para la unidad. Nueva reprogramación usa el PA2 vigente; copiar un folio es opcional y no recupera celdas de meses vencidos ni bases incompatibles.
