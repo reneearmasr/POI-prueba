@@ -542,7 +542,7 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
       if(unico && !filas.length && !antes){unico.sinFolios(true);return;}
       if(unico){
         // Solo se monta un anexo. Cambiar de folio sustituye sus datos en el mismo lugar.
-        host.innerHTML='<div class="acts sm2-folio-selector"><label for="sm2-folio-selector">Folio de reprogramación</label>'+
+        host.innerHTML='<div class="acts sm2-folio-selector"><label for="sm2-folio-selector">Consultar folio</label>'+
           '<select class="inp" id="sm2-folio-selector">'+filas.map(f=>'<option value="'+esc(f.folio)+'">'+esc(etiqueta(f)+' · '+etiquetaSm2Prueba(f))+'</option>').join('')+'</select>'+
           (antes?'<button class="btn sec sm" type="button" data-lista-sm2>Ir a los más recientes</button>':'')+
           (j.solicitudes.length>20?'<button class="btn sec sm" type="button" data-pag-sm2>Ver folios anteriores</button>':'')+'</div>'+
@@ -601,7 +601,7 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
       if(!j.ok || !j.solicitud || (soloConforme && j.solicitud.estado!=='CONFORME')){
         slot.textContent='Este folio no está disponible.';return;
       }
-      const f=j.solicitud, celdas=f.cambios, edita=!unico && !soloConforme && j.puede_reenviar===true,
+      const f=j.solicitud, celdas=f.cambios, edita=!unico && !soloConforme && j.puede_reenviar===true && j.ventana?.abierta===true,
         atiende=!unico && !soloConforme && j.puede_atender===true;
       const cambioAnexo=base?recrearAnexoLoteSm2(base,celdas):null;
       const cuerpo=celdas.map((c,i)=>'<tr><th scope="row">'+esc(c.codigo+' · '+c.nombre)+'</th><td>'+esc(c.um)+'</td>'+
@@ -620,12 +620,16 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
         '<th scope="col">Base</th><th scope="col">Propuesta</th></tr></thead><tbody>'+cuerpo+'</tbody></table></div>')+
         '<details><summary>Historial</summary><ol>'+bloqueHist+'</ol></details>'+
         (!unico&&!soloConforme?formularioAplicacionSm2(f,j):'')+
+        (!unico && j.motivo_no_reenviar?'<p class="hint">'+esc(j.motivo_no_reenviar)+'</p>':'')+
+        (unico?.puedeCopiar?.()?'<button type="button" class="btn sec sm" data-copiar-sm2>Usar este folio como base</button>':'')+
         (anexo?'<button type="button" class="btn sec sm" data-descarga-sm2>Descargar Anexo SM2</button>':'')+
         (edita||atiende?'<div data-atencion-sm2><label>'+ (edita?'Sustento corregido':'Comentario (obligatorio para observar)')+
           '<textarea class="inp" maxlength="2500"></textarea></label><div class="acts">'+(edita?
           '<button class="btn" type="button" data-op-sm2="loteReenviar">Reenviar a UPO</button>':
           '<button class="btn sec" type="button" data-op-sm2="loteObservar">Observar</button><button class="btn" type="button" data-op-sm2="loteConformar">Dar conformidad técnica</button>')+
           '</div><p class="msg" role="status"></p></div>':'');
+      const copiar=slot.querySelector('[data-copiar-sm2]');
+      if(copiar)copiar.onclick=()=>{if(ver())unico.copiar(f);};
       const descargar=slot.querySelector('[data-descarga-sm2]');
       if(descargar)descargar.onclick=()=>descargarExcelAnexoSm2(descargar,ver,etiqueta(f),base,cc,anio,opciones,[
         ['Folio',etiqueta(f)],['Estado',etiquetaSm2Prueba(f)],['Fecha simulada (Lima)',f.fecha_sim],['Sustento',f.sustento]
@@ -760,9 +764,9 @@ function vistaLotesSm2(host,base,cc,anio,programacion){
   host.append(d);
 }
 function pintarSm2() {
-  const box=$('tSm2'),anio=YS[0],ambito=String(S.cc || S.sesion.cc || ''),hoy=matHoy();
+  const box=$('tSm2'),anio=YS[0],ambito=String(S.cc || S.sesion.cc || '');
   const scope=JSON.stringify([S.token,S.per,S.sesion.usuario,S.sesion.rol,ambito,anio]);
-  if(!S.sm2 || S.sm2.scope!==scope) S.sm2={scope,fecha:hoy,borradores:new Map(),idsEnvio:new Map()};
+  if(!S.sm2 || S.sm2.scope!==scope) S.sm2={scope,borradores:new Map(),idsEnvio:new Map()};
   const st=S.sm2, grupos=new Map();
   (S.data.aos || []).forEach(a=>{
     const k=a.aoi || a.id_ao;
@@ -775,83 +779,92 @@ function pintarSm2() {
     '<span id="sm2-sin-envio">El envío registra una solicitud para revisión de UPO. No aplica los cambios al POI vigente.</span></p>'+
     '<div class="sm2-campos sm2-campos-2"><div><label for="sm2-actividad">Actividad o inversión</label><select class="inp" id="sm2-actividad"><option value="">Elige una actividad…</option>'+
     Array.from(grupos).map(([id,v])=>'<option value="'+esc(id)+'">'+esc(id+' · '+(aoiDe(id)?.nombre || v[0].nombre_ao || 'Sin denominación'))+'</option>').join('')+
-    '</select></div><div id="sm2-fecha-campo"><label for="sm2-fecha">Fecha simulada (Lima)</label><input class="inp" type="date" id="sm2-fecha" value="'+esc(st.fecha)+'" min="'+esc(anio)+'-01-01" max="'+esc(anio)+'-12-31"></div></div>'+
+    '</select></div></div><p id="sm2-ventana" class="hint" role="status"></p>'+
     (grupos.size?'':'<p class="empty">No hay actividades en este ámbito. Selecciona un centro de costo si corresponde.</p>')+
     '<div id="sm2-detalle"></div></section>';
-  const det=$('sm2-detalle'), act=$('sm2-actividad'), fecha=$('sm2-fecha');
+  const det=$('sm2-detalle'), act=$('sm2-actividad'), horario=$('sm2-ventana');
   if(grupos.has(st.act)) act.value=st.act;
-  let cambiosSinGuardar=()=>false, turnoDetalle=0;
-  const arrastres=new Map(), desdeVigente=new Set();
-  function detalle(modo,preferido,consultaFallida){
+  let cambiosSinGuardar=()=>false, turnoDetalle=0, regla=null;
+  const usuarioPuede=S.sesion.rol==='UNIDAD' && S.periodo?.estado!=='CERRADO';
+  const fechaHumana=f=>/^\d{4}-\d{2}-\d{2}$/.test(f||'')?f.split('-').reverse().join('/'):'';
+  function mensajeVentana(){
+    if(!usuarioPuede)return S.periodo?.estado==='CERRADO'?'Ejercicio cerrado: solo consulta.':'Tu perfil es de solo consulta.';
+    if(!regla)return 'Comprobando la ventana de reprogramación…';
+    const v=regla.ventana;
+    if(!v)return 'No se pudo verificar la ventana de reprogramación. Actualiza la pantalla; el historial sigue disponible.';
+    const fecha='Fecha de control: '+fechaHumana(v.fecha)+' (Lima). ';
+    return fecha+(regla.enviar?'Ventana abierta del 20 al 25. Los meses anteriores al mes de control están bloqueados.':
+      'No se puede reprogramar ahora. La ventana es del 20 al 25.'+
+      (v.proxima_apertura?' Próxima apertura: '+fechaHumana(v.proxima_apertura)+'.':''));
+  }
+  function copiaFolio(base,f,mes){
+    const nodos=new Map(POIMat.lista(base).filter(POIMat.metaEditable).map(n=>[n.key,n])), valores=new Map();
+    let omitidas=0;
+    for(const c of f.cambios||[]){
+      const n=nodos.get(c.nivel), m=Number(c.mes)-1, meta=POIMat.monto(c.meta);
+      if(!n || !Number.isInteger(m) || m<mes || m>11 || n.valores[m]!==POIMat.monto(c.base) || meta===null){
+        omitidas++;continue;
+      }
+      if(meta!==n.valores[m])valores.set(JSON.stringify([n.key,m]),String(meta));
+    }
+    return {valores,omitidas,folio:f.folio};
+  }
+  function detalle(modo,preferido,copia,abrirHistorial=false){
     const turno=++turnoDetalle;
     st.act=act.value;
     cambiosSinGuardar=()=>false;
-    if(!grupos.has(st.act)){$('sm2-fecha-campo').hidden=false;det.replaceChildren();return;}
+    horario.textContent=mensajeVentana();
+    if(!grupos.has(st.act)){det.replaceChildren();return;}
     const base=POIMat.calcular(POIMat.arbol(aoiDe(st.act),grupos.get(st.act),S.data.tareas,anio,anio));
     const puedeVer=disponiblesLotesSm2(ambito,anio);
-    const soloConsulta=(typeof perfilConsultaPoi==='function' && perfilConsultaPoi()) || S.periodo?.estado==='CERRADO';
-    if(puedeVer && modo!=='editar'){
-      $('sm2-fecha-campo').hidden=true;
-      det.innerHTML=(soloConsulta?'':'<div class="acts"><button class="btn" type="button" id="sm2-nueva">Nueva reprogramación</button> <button class="btn sec" type="button" id="sm2-nueva-vigente">Nueva desde PA2 vigente</button></div>')+
-        '<div id="sm2-vista-folio" role="region" aria-label="Folio de reprogramación física"></div>';
-      const slot=$('sm2-vista-folio'), nueva=$('sm2-nueva'), limpia=$('sm2-nueva-vigente');
-      if(limpia)limpia.onclick=()=>{
-        desdeVigente.add(st.act);
-        detalle('editar');fecha.focus();
+    const fecha=regla?.ventana?.fecha;
+    const mes=POIMat.mesDesde(fecha,anio,!usuarioPuede || regla?.enviar!==true || regla?.ventana?.abierta!==true);
+    const activable=mes>=0 && POIMat.lista(base).some(POIMat.metaEditable);
+    if(modo!=='editar' || !activable){
+      det.innerHTML=(usuarioPuede?'<div class="acts"><button class="btn" type="button" id="sm2-nueva" '+
+        (activable?'':'disabled')+'>Nueva reprogramación</button></div><p class="hint">'+
+        (mes>=0 && !activable?'Esta actividad no tiene metas directas editables.':'Empieza con la programación vigente, incluidos los cambios ya aplicados.')+'</p>':'')+
+        '<details id="sm2-historial" class="sm2-anexo-folio"><summary>Historial de reprogramaciones</summary>'+
+        '<div id="sm2-vista-folio" role="region" aria-label="Folios de reprogramación física"></div></details>';
+      const historia=$('sm2-historial'),slot=$('sm2-vista-folio'),nueva=$('sm2-nueva');
+      if(nueva)nueva.onclick=()=>{detalle('editar');$('sm2-matriz')?.focus();};
+      let cargado=false;
+      const abrir=()=>{
+        if(!historia.open || cargado || turno!==turnoDetalle)return;
+        cargado=true;
+        if(!puedeVer){slot.textContent='El historial no está disponible para este ámbito.';return;}
+        const sinFolios=ok=>{
+          if(!slot.isConnected)return;
+          slot.textContent=ok?'No hay solicitudes para esta actividad.':'No se pudo consultar el historial.';
+          if(ambitoFolioSm2(base,ambito,anio))mostrarFolioAnexoSm2(slot,base,ambito,anio,false);
+        };
+        consultarLotesSm2(slot,base,ambito,anio,false,{sinFolios,folio:preferido,puedeCopiar:()=>activable,copiar:f=>{
+          if(st.borradores.has(st.act) && !window.confirm('¿Iniciar desde este folio en lugar de recuperar el borrador temporal?'))return;
+          detalle('editar',null,copiaFolio(base,f,mes));$('sm2-matriz')?.focus();
+        }});
       };
-      if(nueva)nueva.onclick=async()=>{
-        if(nueva.disabled)return;
-        const token=S.token,datos=S.data,cc=S.cc,ficha=st.act;
-        const vigente=()=>nueva.isConnected && turno===turnoDetalle && S.token===token && S.data===datos && S.cc===cc && st.act===ficha;
-        let aviso=nueva.parentElement.querySelector('[data-sm2-arrastre-msg]');
-        if(!aviso){aviso=document.createElement('p');aviso.dataset.sm2ArrastreMsg='';aviso.setAttribute('role','status');nueva.after(aviso);}
-        nueva.disabled=true;aviso.textContent='Consultando la última propuesta por acción y mes…';
-        try{
-          const pedir=(op,p)=>api('sm2Prueba',{op,cc:ambito,periodo:anio,...p});
-          const anterior=await leerArrastreSm2(base,pedir,vigente,ambitoFolioSm2(base,ambito,anio)?()=>pedir('consultar',{}):null);
-          if(!vigente())return;
-          arrastres.set(ficha,anterior);desdeVigente.delete(ficha);detalle('editar');fecha.focus();
-        }catch(err){if(vigente()){aviso.textContent=err.message+' Reintenta antes de iniciar una nueva propuesta.';nueva.disabled=false;}}
-      };
-      const sinFolios=ok=>{
-        if(!slot.isConnected)return;
-        if(ambitoFolioSm2(base,ambito,anio)){
-          mostrarFolioAnexoSm2(slot,base,ambito,anio,false,okLegacy=>{
-            if(slot.isConnected)detalle('editar',null,!ok && !okLegacy);
-          });
-        }else detalle('editar',null,!ok);
-      };
-      consultarLotesSm2(slot,base,ambito,anio,false,{sinFolios,folio:preferido});
+      historia.ontoggle=abrir;
+      if(preferido || abrirHistorial){historia.open=true;abrir();}
       return;
     }
-    $('sm2-fecha-campo').hidden=false;
-    const rows=POIMat.lista(base);
-    const limpia=desdeVigente.has(st.act);
-    const arrastre=limpia?null:arrastres.get(st.act), heredados=arrastre?.cambios || new Map();
-    const previos=arrastre?indicePropuestaSm2(POIMat.comparacion(base,null,null,heredados)):null;
-    const elegibles=new Map(rows.filter(POIMat.metaEditable).map(n=>[n.key,n]));
-    const cerrado=S.periodo?.estado==='CERRADO', permitido=!(typeof perfilConsultaPoi==='function' && perfilConsultaPoi());
-    const mes=POIMat.mesDesde(st.fecha,anio,cerrado || !permitido);
-    const abierta=mes>=0 && elegibles.size>0, mesLabel=POIMat.meses[mes];
+    const elegibles=new Map(POIMat.lista(base).filter(POIMat.metaEditable).map(n=>[n.key,n]));
+    const mesLabel=POIMat.meses[mes];
 
-    det.innerHTML=(puedeVer?'<div class="acts"><button class="btn sec" type="button" id="sm2-ver-remitidas">Ver solicitudes remitidas</button></div>':'')+
-      (limpia?'<p class="hint">Base: PA2 vigente. Solo se enviarán las celdas editadas que difieran del PA2. No se copian propuestas de otros folios.</p>':'')+
-      (consultaFallida?'<p class="hint">No se pudieron verificar los folios remitidos. Puedes trabajar el borrador y volver a consultar.</p>':'')+
-      '<p class="hint">'+(cerrado?'Periodo cerrado: solo consulta.':!permitido?'Tu perfil es de solo consulta.':mes<0?'Selecciona una fecha válida del año para simular.':!elegibles.size?
-      'No hay metas directas completas para editar.': 'Edita tu propuesta en la fila Reprogramación desde '+mesLabel+' hasta Dic. Los meses anteriores están bloqueados y los niveles calculados se actualizan automáticamente.')+'</p>'+
-      (arrastre?.origen.size?'<p class="hint"><b class="sm2-muestra-anterior">Verde: valor de una propuesta anterior</b> · <b class="sm2-muestra-nueva">Amarillo: cambio de este borrador</b>. Los folios en revisión o con conformidad técnica no modifican el POI vigente. Consulta el folio y el estado de origen en la celda resaltada cuando estén disponibles.</p>':'')+
-      (arrastre?.descartados?'<p class="hint">No se arrastraron '+arrastre.descartados+' cambios cuya base ya no coincide con la programación vigente.</p>':'')+
-      '<div id="sm2-matriz">'+anexoSm2(base,ambito,anio,{desde:mes,editables:abierta?elegibles:null,cambios:heredados,previos})+'</div>'+
-      '<label for="sm2-sustento">Sustento de la propuesta</label><textarea class="inp" id="sm2-sustento" maxlength="2500" placeholder="Explica qué cambia y por qué."'+(abierta?'':' readonly')+'></textarea>'+
-      '<div class="acts"><button class="btn sec" type="button" id="sm2-preview" '+(abierta?'':'disabled')+'>Ver impacto</button></div>'+
+    det.innerHTML='<div class="acts"><button class="btn sec" type="button" id="sm2-ver-remitidas">Volver a reprogramación</button></div>'+
+      '<p class="hint">Base: programación vigente. Edita la fila Reprogramación desde '+mesLabel+' hasta Dic. Los meses anteriores están bloqueados.</p>'+
+      (copia?'<p class="hint">Nueva solicitud basada en SM2-'+esc(anio)+'-'+esc(copia.folio)+'. El folio original no se modifica. '+
+        (copia.omitidas?esc(copia.omitidas)+(copia.omitidas===1?' celda omitida. ':' celdas omitidas. ')+'No se copian meses bloqueados, niveles calculados ni valores con una base distinta de la vigente.':'')+'</p>':'')+
+      '<div id="sm2-matriz" tabindex="-1">'+anexoSm2(base,ambito,anio,{desde:mes,editables:elegibles})+'</div>'+
+      '<label for="sm2-sustento">Sustento de la propuesta</label><textarea class="inp" id="sm2-sustento" maxlength="2500" placeholder="Explica qué cambia y por qué."></textarea>'+
+      '<div class="acts"><button class="btn sec" type="button" id="sm2-preview" >Ver impacto</button></div>'+
       '<div class="poi-form-actions"><button class="btn sec" type="button" id="sm2-cancelar">Cancelar</button><button class="btn sec" type="button" id="sm2-exportar">Descargar formato</button>'+
-      '<button class="btn sec" type="button" id="sm2-guardar" '+(abierta?'':'disabled')+'>Guardar borrador</button>'+
+      '<button class="btn sec" type="button" id="sm2-guardar" >Guardar borrador</button>'+
       '<button class="btn" type="button" id="sm2-enviar" disabled aria-describedby="sm2-sin-envio">Enviar a UPO</button></div>'+
       '<p id="sm2-mensaje" role="status"></p><div id="sm2-folio" role="status"></div><div id="sm2-impacto"></div>';
     const remitidas=$('sm2-ver-remitidas');
     if(remitidas)remitidas.onclick=()=>{
       if(act.disabled || (cambiosSinGuardar() && !window.confirm('¿Consultar los folios sin guardar estos cambios?')))return;
-      detalle('folios');
+      detalle('folios',null,null,true);
     };
 
     const matriz=$('sm2-matriz'), ins=Array.from(matriz.querySelectorAll('.sm2-mes')),
@@ -861,17 +874,17 @@ function pintarSm2() {
       c:Array.from(tr.querySelectorAll('[data-sm2-mes]')), total:tr.querySelector('.sm2-total')
     }));
     const mismo=()=>enviar.isConnected && S.token===token && S.data===datos && S.cc===centro && S.per===periodo;
-    const llave=st.act, idBorrador=JSON.stringify([llave,limpia?'vigente':'historial']), anterior=st.borradores.get(idBorrador);
+    const idBorrador=st.act, anterior=copia || st.borradores.get(idBorrador);
     const codigo=(i)=>JSON.stringify([i.dataset.sm2Key,Number(i.dataset.sm2Edit)]);
-    if(abierta && anterior){
+    if(anterior){
       ins.forEach(i=>{if(anterior.valores.has(codigo(i)))i.value=anterior.valores.get(codigo(i));});
-      sust.value=anterior.sustento;
+      sust.value=anterior.sustento || '';
     }
     const captura=()=>JSON.stringify([ins.map(i=>i.value),sust.value]);
-    let guardado=captura();
-    cambiosSinGuardar=()=>abierta && captura()!==guardado;
+    let guardado=captura(), copiaGuardada=false;
+    cambiosSinGuardar=()=>captura()!==guardado || (!!copia && !!copia.valores.size && !copiaGuardada);
     function valores(){
-      const cambios=new Map(Array.from(heredados,([k,v])=>[k,v.slice()])), celdas=new Map();
+      const cambios=new Map(), celdas=new Map();
       let invalido=null;
       for(const i of ins){
         const key=i.dataset.sm2Key, m=Number(i.dataset.sm2Edit), n=elegibles.get(key), v=POIMat.monto(i.value);
@@ -881,7 +894,7 @@ function pintarSm2() {
           continue;
         }
         i.removeAttribute('aria-invalid');
-        const previo=heredados.get(key)?.[m] ?? n.valores[m];
+        const previo=n.valores[m];
         if(v!==previo){
           if(!cambios.has(key))cambios.set(key,n.valores.slice());
           cambios.get(key)[m]=v;
@@ -897,12 +910,7 @@ function pintarSm2() {
         [f.antes,f.despues].forEach((v,prop)=>{
           const destino=pares[pos++];
           destino.c.forEach((c,i)=>{
-            const marca=estiloCeldaSm2(prop,v[i],f.antes[i],previos?.get(f.n.key)?.[i],!!previos);
-            c.classList.toggle('sm2-cambio',marca==='sm2-cambio');
-            c.classList.toggle('sm2-anterior',marca==='sm2-anterior');
-            const o=prop && marca==='sm2-anterior' && arrastre?.origen.get(JSON.stringify([f.n.key,i]));
-            c.title=o?(o.folio.startsWith('SM2-')?o.folio:'SM2-'+anio+'-'+o.folio)+' · '+etiquetaSm2Prueba(o):
-              marca==='sm2-anterior'?'Valor derivado de una propuesta anterior':marca==='sm2-cambio'&&previos?'Cambio nuevo':'';
+            c.classList.toggle('sm2-cambio',!!estiloCeldaSm2(prop,v[i],f.antes[i],null,false));
             if(!c.firstElementChild)c.textContent=numeroMat(v[i]);
           });
           destino.total.textContent=numeroMat(POIMat.anual(v,f.n.acum));
@@ -930,7 +938,7 @@ function pintarSm2() {
       act.value='';detalle();act.focus();
     };
     $('sm2-guardar').onclick=()=>{
-      if(!abierta || !mismo())return;
+      if(!mismo())return;
       const actual=revisar();
       if(!actual)return;
       const prev=st.borradores.get(idBorrador);
@@ -939,14 +947,14 @@ function pintarSm2() {
       ins.forEach(i=>guardados.delete(codigo(i)));
       actual.celdas.forEach((v,k)=>guardados.set(k,String(v)));
       st.borradores.set(idBorrador,{valores:guardados,sustento:sust.value});
-      guardado=captura();
+      guardado=captura();copiaGuardada=true;
       mensaje.textContent='Borrador temporal guardado. Puedes retomarlo en esta misma sesión o descargar el formato.';
     };
     $('sm2-preview').onclick=()=>{
       const actual=revisar();
       if(!actual)return;
       if(!actual.celdas.size || !sust.value.trim()){
-        mensaje.textContent=!actual.celdas.size?(limpia?'No hay cambios respecto del PA2 vigente.':'No hay cambios nuevos respecto de la última propuesta.'):'Escribe el sustento antes de continuar.';
+        mensaje.textContent=!actual.celdas.size?'No hay cambios respecto de la programación vigente.':'Escribe el sustento antes de continuar.';
         return;
       }
       const modelo=refrescar();
@@ -967,20 +975,13 @@ function pintarSm2() {
     $('sm2-exportar').onclick=()=>{
       const actual=revisar();
       if(!actual)return;
-      descargarExcelAnexoSm2($('sm2-exportar'),mismo,st.act+'-'+anio,base,ambito,anio,{desde:mes,cambios:actual.cambios,previos},[
+      descargarExcelAnexoSm2($('sm2-exportar'),mismo,st.act+'-'+anio,base,ambito,anio,{desde:mes,cambios:actual.cambios},[
         ['Estado','Simulación no remitida. No modifica la programación vigente.'],
-        ...(arrastre?.origen.size?[['Colores','Verde: valor de una reprogramación anterior. Amarillo: cambio nuevo.']]:[]),
-        ['Actividad',base.nombre],['Fecha simulada (Lima)',st.fecha],['Sustento',sust.value]
+        ['Actividad',base.nombre],['Fecha de control (Lima)',fecha],['Sustento',sust.value]
       ]);
     };
 
-    if(abierta && S.sesion.rol==='UNIDAD' && disponiblesLotesSm2(ambito,anio)){
-      const original=()=>enviarPiloto();
-      folio.textContent='Comprobando si el envío a UPO está habilitado…';
-      api('sm2Prueba',{op:'loteEstado',cc:ambito,periodo:anio}).then(j=>{
-        if(!mismo())return;
-        if(!j.ok || j.version_sm2!==1){original();return;}
-        if(!j.enviar){folio.textContent='El periodo está cerrado o el perfil es de solo consulta.';return;}
+    if(puedeVer && regla?.enviar===true){
         enviar.disabled=false;
         folio.textContent='Puedes enviar en un solo folio los cambios de los meses habilitados.';
         enviar.onclick=async()=>{
@@ -988,7 +989,7 @@ function pintarSm2() {
           const actual=revisar();
           if(!actual)return;
           if(!actual.celdas.size || !sust.value.trim()){
-            mensaje.textContent=!actual.celdas.size?(limpia?'Registra por lo menos un cambio respecto del PA2 vigente.':'Registra por lo menos un cambio nuevo respecto de la última propuesta.'):'Completa el sustento antes de enviar.';
+            mensaje.textContent=!actual.celdas.size?'Registra por lo menos un cambio respecto de la programación vigente.':'Completa el sustento antes de enviar.';
             return;
           }
           if(actual.celdas.size>400){mensaje.textContent='Envía como máximo 400 celdas modificadas por solicitud.';return;}
@@ -996,78 +997,48 @@ function pintarSm2() {
             const [nivel,m]=JSON.parse(k);
             return {nivel,mes:m+1,base:elegibles.get(nivel).valores[m],meta};
           });
-          // Este servidor descarta metas iguales a la programación original. No
-          // permite representar una reversión de un folio previo como una celda.
-          if(cambios.some(c=>c.base===c.meta)){
-            mensaje.textContent='La propuesta vuelve al PA2 vigente en una celda heredada. Abre «Ver solicitudes remitidas» y elige «Nueva desde PA2 vigente» para enviar solo los cambios que quieras aplicar.';
-            return;
-          }
-          const firma=JSON.stringify([st.act,st.fecha,sust.value.trim(),cambios]);
+          const firma=JSON.stringify([st.act,fecha,sust.value.trim(),cambios]);
           if(!window.confirm('¿Enviar a UPO los '+cambios.length+' cambios de esta actividad? No se aplicarán al POI vigente.'))return;
           if(!st.idsEnvio.has(firma))st.idsEnvio.set(firma,crypto.randomUUID());
           enviar.disabled=true;
-          [act,fecha,sust,...ins].forEach(el=>el.disabled=true);
+          [act,sust,...ins].forEach(el=>el.disabled=true);
           try{
-            const res=await api('sm2Prueba',{op:'loteEnviar',cc:ambito,periodo:anio,aoi:st.act,fecha:st.fecha,
+            const res=await api('sm2Prueba',{op:'loteEnviar',cc:ambito,periodo:anio,aoi:st.act,fecha:fecha,
               cambios,sustento:sust.value.trim(),clave:st.idsEnvio.get(firma)});
             if(!mismo())return;
             if(!res.ok || !res.solicitud){folio.textContent=res.error || 'No se confirmó el envío.';enviar.disabled=false;return;}
             st.idsEnvio.delete(firma);
-            st.borradores.delete(idBorrador);arrastres.delete(llave);
-            act.disabled=false;fecha.disabled=false;
+            st.borradores.delete(idBorrador);
+            act.disabled=false;
             detalle('folios',res.solicitud.folio);
             const ms=document.createElement('p');
             ms.className='sm2-aviso';ms.setAttribute('role','status');
             ms.textContent='Solicitud SM2-'+anio+'-'+res.solicitud.folio+' enviada a UPO.';
             det.prepend(ms);
           }catch(e){if(mismo()){enviar.disabled=false;folio.textContent='No se confirmó el envío. Reintenta sin cambiar la propuesta para evitar duplicar el folio.';}}
-          finally{if(mismo())[act,fecha,sust,...ins].forEach(el=>el.disabled=false);}
+          finally{if(mismo())[act,sust,...ins].forEach(el=>el.disabled=false);}
         };
-      }).catch(()=>{if(mismo())original();});
-    }
-    function enviarPiloto(){
-      folio.textContent='El envío de varios meses aún no está habilitado en la base de prueba.';
-      const nPiloto=Array.from(elegibles.values()).find(n=>n.id===casoSm2.accion && n.tipo==='Acción');
-      const piloto=abierta && nPiloto && S.sesion.rol==='UNIDAD' && ambito===casoSm2.cc && String(anio)===casoSm2.anio &&
-         st.act===casoSm2.aoi && st.fecha==='2027-06-22';
-      if(!piloto)return;
-      const mostrarEnvio=x=>{folio.textContent=x.folio+' · '+etiquetaSm2Prueba(x)+' (prueba). Consulta el historial en Bandeja. Meta vigente sin cambios.';enviar.disabled=true;};
-      folio.textContent='Comprobando si el envío de prueba está habilitado…';
-      api('sm2Prueba',{op:'consultar'}).then(j=>{
-        if(!mismo())return;
-        if(j.ok && j.solicitud){mostrarEnvio(j.solicitud);return;}
-        enviar.disabled=!(j.ok && j.habilitado);
-        folio.textContent=enviar.disabled?'Envío no disponible para este caso en la base de pruebas.':
-          'Caso piloto habilitado: cambia únicamente junio de la acción '+casoSm2.accion+' a 35 y registra el sustento.';
-      }).catch(()=>{if(mismo())folio.textContent='No se pudo consultar el servicio de prueba.';});
-      enviar.onclick=async()=>{
-        if(!mismo() || enviar.disabled)return;
-        const actual=revisar();
-        if(!actual)return;
-        if(actual.celdas.size!==1 || actual.celdas.get(JSON.stringify([nPiloto.key,casoSm2.mes]))!==35 || !sust.value.trim()){
-          folio.textContent='El envío piloto admite solo 35 en junio para la acción '+casoSm2.accion+' y exige sustento. Guarda o descarga por separado los demás cambios.';
-          return;
-        }
-        if(!window.confirm('¿Enviar a revisión UPO la solicitud SM2 de prueba de DAAS? No se aplicará a la programación vigente.'))return;
-        enviar.disabled=true;
-        try{
-          const j=await api('sm2Prueba',{op:'enviar',fecha:st.fecha,aoi:st.act,accion_sm2:nPiloto.id,meta:35,sustento:sust.value});
-          if(!mismo())return;
-          if(j.ok && j.solicitud)mostrarEnvio(j.solicitud);
-          else {folio.textContent=j.error || 'No se pudo confirmar el envío.';enviar.disabled=false;}
-        }catch(e){if(mismo()){folio.textContent='No se pudo confirmar el envío. Puedes volver a consultar o reintentar sin duplicar el folio.';enviar.disabled=false;}}
-      };
     }
   }
   act.onchange=()=>{
     if(cambiosSinGuardar() && !window.confirm('¿Cambiar de actividad sin guardar los cambios?')){act.value=st.act;return;}
     detalle();
   };
-  fecha.onchange=()=>{
-    if(cambiosSinGuardar() && !window.confirm('¿Cambiar la fecha sin guardar los cambios?')){fecha.value=st.fecha;return;}
-    st.fecha=fecha.value;detalle('editar');
-  };
   detalle();
+  if(usuarioPuede && disponiblesLotesSm2(ambito,anio)){
+    const token=S.token,datos=S.data,per=S.per,cc=S.cc;
+    const mismo=()=>det.isConnected && S.token===token && S.data===datos && S.cc===cc && S.per===per;
+    api('sm2Prueba',{op:'loteEstado',cc:ambito,periodo:anio}).then(j=>{
+      if(!mismo())return;
+      regla=j?.ok && j.version_sm2===2 && j.ventana?j:{};
+      const abierto=$('sm2-historial')?.open;
+      if(abierto){
+        horario.textContent=mensajeVentana();
+        const n=$('sm2-nueva');
+        if(n && regla.enviar===true)detalle('folios',null,null,true);
+      }else detalle();
+    }).catch(()=>{if(mismo()){regla={};horario.textContent=mensajeVentana();}});
+  }else if(usuarioPuede){regla={};horario.textContent=mensajeVentana();}
 }
 
 /* Alta masiva PA2: la UI propone el árbol, el servidor resuelve códigos y guarda toda la operación. */
@@ -1238,7 +1209,7 @@ function cargarBandejaSm2Prueba(abrirAnterior=false){
     const hist=j.historial || [{evento:'ENVIADA',actor:s.solicitante,fecha:s.fecha_envio}];
     const puedeAtender=rol==='SEC_UPO' && j.puede_atender===true;
     const esObservada=rol==='UNIDAD' && s.estado==='OBSERVADA';
-    const puedeReenviar=esObservada && j.puede_reenviar===true && j.subsanacion_meta===true;
+    const puedeReenviar=false; // El piloto de un mes queda como registro histórico.
     lista.innerHTML='<p><strong>'+esc(etiquetaSm2Prueba(s))+'</strong> · Junio 2027. No modifica la programación vigente.</p>'+
       '<p>AOI00171700169 · Acción 0089.1.2 · PMIAP, etapa 2</p>'+
       '<p>Junio: '+esc(s.meta_vigente)+' → '+esc(s.meta_propuesta)+' · Anual: '+esc(s.anual_vigente)+' → '+esc(s.anual_propuesta)+'</p>'+
