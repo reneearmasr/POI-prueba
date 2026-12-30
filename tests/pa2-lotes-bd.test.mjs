@@ -44,9 +44,26 @@ const previous=(actual.slice(0,inicio)+actual.slice(fin))
   .replace(",'pa2AltaLote','pa2AltasRevision','pa2ResolverLote'","")
   .replace(",'pa2_lotes',true","");
 
-await db.exec(previous);
-await db.exec(sql('Instalacion_altas_multiples_pa2.sql'));
-await db.exec(sql('Instalacion_altas_multiples_pa2.sql'));
+const migracion=sql('Instalacion_altas_multiples_pa2.sql');
+const router=async()=>(await db.query("select pg_get_functiondef('poi_prueba.api(jsonb)'::regprocedure) as ddl")).rows[0].ddl;
+const incompat=previous.replace("'contribucionGuardar') and not poi_prueba.roles_accion(", "'contribucionGuardar') and (not poi_prueba.roles_accion(")
+  .replace("rol_poi, accion, p->>'op') then", "rol_poi, accion, p->>'op')) then");
+assert.notEqual(incompat,previous);
+await db.exec(incompat);
+const sinInstalar=await router();
+await assert.rejects(db.exec(migracion), /router instalado no es compatible/);
+await db.exec('rollback');
+assert.equal(await router(),sinInstalar);
+assert.equal((await db.query("select to_regclass('poi_prueba.pa2_lote_revision') as tabla")).rows[0].tabla,null);
+const compatible=previous.replace("rol_poi, accion, p->>'op') then", "rol_poi, case when accion='borradorCert' then 'enviarCert' else accion end, p->>'op') then");
+assert.notEqual(compatible,previous);
+await db.exec(compatible);
+await db.exec(migracion);
+const instalado=await router();
+assert.match(instalado,/accion not in \('reporteGerencial','sm1Datos'/);
+assert.match(instalado,/case when accion='borradorCert' then 'enviarCert' else accion end/);
+await db.exec(migracion);
+assert.equal(await router(),instalado);
 const act=async (accion,extra={},token='unidad',cc='A')=>(await db.query('select poi_prueba.api($1::jsonb) as res',[JSON.stringify({accion,aoi:'X',periodo:2027,cc,token,destino:'EDICION',...extra})])).rows[0].res;
 const rows=async(q)=>(await db.query(q)).rows;
 const falla=async(p,re)=>{const r=await p;assert.equal(r.ok,false);assert.match(r.error,re);};
