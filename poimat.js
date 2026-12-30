@@ -781,7 +781,7 @@ function pintarSm2() {
   const det=$('sm2-detalle'), act=$('sm2-actividad'), fecha=$('sm2-fecha');
   if(grupos.has(st.act)) act.value=st.act;
   let cambiosSinGuardar=()=>false, turnoDetalle=0;
-  const arrastres=new Map();
+  const arrastres=new Map(), desdeVigente=new Set();
   function detalle(modo,preferido,consultaFallida){
     const turno=++turnoDetalle;
     st.act=act.value;
@@ -792,9 +792,13 @@ function pintarSm2() {
     const soloConsulta=(typeof perfilConsultaPoi==='function' && perfilConsultaPoi()) || S.periodo?.estado==='CERRADO';
     if(puedeVer && modo!=='editar'){
       $('sm2-fecha-campo').hidden=true;
-      det.innerHTML=(soloConsulta?'':'<div class="acts"><button class="btn" type="button" id="sm2-nueva">Nueva reprogramación</button></div>')+
+      det.innerHTML=(soloConsulta?'':'<div class="acts"><button class="btn" type="button" id="sm2-nueva">Nueva reprogramación</button> <button class="btn sec" type="button" id="sm2-nueva-vigente">Nueva desde PA2 vigente</button></div>')+
         '<div id="sm2-vista-folio" role="region" aria-label="Folio de reprogramación física"></div>';
-      const slot=$('sm2-vista-folio'), nueva=$('sm2-nueva');
+      const slot=$('sm2-vista-folio'), nueva=$('sm2-nueva'), limpia=$('sm2-nueva-vigente');
+      if(limpia)limpia.onclick=()=>{
+        desdeVigente.add(st.act);
+        detalle('editar');fecha.focus();
+      };
       if(nueva)nueva.onclick=async()=>{
         if(nueva.disabled)return;
         const token=S.token,datos=S.data,cc=S.cc,ficha=st.act;
@@ -806,7 +810,7 @@ function pintarSm2() {
           const pedir=(op,p)=>api('sm2Prueba',{op,cc:ambito,periodo:anio,...p});
           const anterior=await leerArrastreSm2(base,pedir,vigente,ambitoFolioSm2(base,ambito,anio)?()=>pedir('consultar',{}):null);
           if(!vigente())return;
-          arrastres.set(ficha,anterior);detalle('editar');fecha.focus();
+          arrastres.set(ficha,anterior);desdeVigente.delete(ficha);detalle('editar');fecha.focus();
         }catch(err){if(vigente()){aviso.textContent=err.message+' Reintenta antes de iniciar una nueva propuesta.';nueva.disabled=false;}}
       };
       const sinFolios=ok=>{
@@ -822,7 +826,8 @@ function pintarSm2() {
     }
     $('sm2-fecha-campo').hidden=false;
     const rows=POIMat.lista(base);
-    const arrastre=arrastres.get(st.act), heredados=arrastre?.cambios || new Map();
+    const limpia=desdeVigente.has(st.act);
+    const arrastre=limpia?null:arrastres.get(st.act), heredados=arrastre?.cambios || new Map();
     const previos=arrastre?indicePropuestaSm2(POIMat.comparacion(base,null,null,heredados)):null;
     const elegibles=new Map(rows.filter(POIMat.metaEditable).map(n=>[n.key,n]));
     const cerrado=S.periodo?.estado==='CERRADO', permitido=!(typeof perfilConsultaPoi==='function' && perfilConsultaPoi());
@@ -830,6 +835,7 @@ function pintarSm2() {
     const abierta=mes>=0 && elegibles.size>0, mesLabel=POIMat.meses[mes];
 
     det.innerHTML=(puedeVer?'<div class="acts"><button class="btn sec" type="button" id="sm2-ver-remitidas">Ver solicitudes remitidas</button></div>':'')+
+      (limpia?'<p class="hint">Base: PA2 vigente. Solo se enviarán las celdas editadas que difieran del PA2. No se copian propuestas de otros folios.</p>':'')+
       (consultaFallida?'<p class="hint">No se pudieron verificar los folios remitidos. Puedes trabajar el borrador y volver a consultar.</p>':'')+
       '<p class="hint">'+(cerrado?'Periodo cerrado: solo consulta.':!permitido?'Tu perfil es de solo consulta.':mes<0?'Selecciona una fecha válida del año para simular.':!elegibles.size?
       'No hay metas directas completas para editar.': 'Edita tu propuesta en la fila Reprogramación desde '+mesLabel+' hasta Dic. Los meses anteriores están bloqueados y los niveles calculados se actualizan automáticamente.')+'</p>'+
@@ -855,7 +861,7 @@ function pintarSm2() {
       c:Array.from(tr.querySelectorAll('[data-sm2-mes]')), total:tr.querySelector('.sm2-total')
     }));
     const mismo=()=>enviar.isConnected && S.token===token && S.data===datos && S.cc===centro && S.per===periodo;
-    const llave=st.act, anterior=st.borradores.get(llave);
+    const llave=st.act, idBorrador=JSON.stringify([llave,limpia?'vigente':'historial']), anterior=st.borradores.get(idBorrador);
     const codigo=(i)=>JSON.stringify([i.dataset.sm2Key,Number(i.dataset.sm2Edit)]);
     if(abierta && anterior){
       ins.forEach(i=>{if(anterior.valores.has(codigo(i)))i.value=anterior.valores.get(codigo(i));});
@@ -927,12 +933,12 @@ function pintarSm2() {
       if(!abierta || !mismo())return;
       const actual=revisar();
       if(!actual)return;
-      const prev=st.borradores.get(llave);
+      const prev=st.borradores.get(idBorrador);
       const guardados=new Map(prev?.valores || []);
       // Conserva las celdas de otro corte, pero no las aplica cuando quedan bloqueadas.
       ins.forEach(i=>guardados.delete(codigo(i)));
       actual.celdas.forEach((v,k)=>guardados.set(k,String(v)));
-      st.borradores.set(llave,{valores:guardados,sustento:sust.value});
+      st.borradores.set(idBorrador,{valores:guardados,sustento:sust.value});
       guardado=captura();
       mensaje.textContent='Borrador temporal guardado. Puedes retomarlo en esta misma sesión o descargar el formato.';
     };
@@ -940,7 +946,7 @@ function pintarSm2() {
       const actual=revisar();
       if(!actual)return;
       if(!actual.celdas.size || !sust.value.trim()){
-        mensaje.textContent=!actual.celdas.size?'No hay cambios nuevos respecto de la última propuesta.':'Escribe el sustento antes de continuar.';
+        mensaje.textContent=!actual.celdas.size?(limpia?'No hay cambios respecto del PA2 vigente.':'No hay cambios nuevos respecto de la última propuesta.'):'Escribe el sustento antes de continuar.';
         return;
       }
       const modelo=refrescar();
@@ -982,7 +988,7 @@ function pintarSm2() {
           const actual=revisar();
           if(!actual)return;
           if(!actual.celdas.size || !sust.value.trim()){
-            mensaje.textContent=!actual.celdas.size?'Registra por lo menos un cambio nuevo respecto de la última propuesta.':'Completa el sustento antes de enviar.';
+            mensaje.textContent=!actual.celdas.size?(limpia?'Registra por lo menos un cambio respecto del PA2 vigente.':'Registra por lo menos un cambio nuevo respecto de la última propuesta.'):'Completa el sustento antes de enviar.';
             return;
           }
           if(actual.celdas.size>400){mensaje.textContent='Envía como máximo 400 celdas modificadas por solicitud.';return;}
@@ -993,7 +999,7 @@ function pintarSm2() {
           // Este servidor descarta metas iguales a la programación original. No
           // permite representar una reversión de un folio previo como una celda.
           if(cambios.some(c=>c.base===c.meta)){
-            mensaje.textContent='Un cambio vuelve al valor de la programación original. El servicio de prueba no admite revertir un folio previo desde un nuevo envío. Coordina con UPO antes de continuar.';
+            mensaje.textContent='La propuesta vuelve al PA2 vigente en una celda heredada. Abre «Ver solicitudes remitidas» y elige «Nueva desde PA2 vigente» para enviar solo los cambios que quieras aplicar.';
             return;
           }
           const firma=JSON.stringify([st.act,st.fecha,sust.value.trim(),cambios]);
@@ -1007,7 +1013,7 @@ function pintarSm2() {
             if(!mismo())return;
             if(!res.ok || !res.solicitud){folio.textContent=res.error || 'No se confirmó el envío.';enviar.disabled=false;return;}
             st.idsEnvio.delete(firma);
-            st.borradores.delete(llave);arrastres.delete(llave);
+            st.borradores.delete(idBorrador);arrastres.delete(llave);
             act.disabled=false;fecha.disabled=false;
             detalle('folios',res.solicitud.folio);
             const ms=document.createElement('p');
