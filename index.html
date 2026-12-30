@@ -638,6 +638,7 @@ table.pm-t{font-size:12.5px}
 <link rel="stylesheet" href="reporte-gerencial.css?v=2">
 <link rel="stylesheet" href="menu-poi.css?v=2">
 <link rel="stylesheet" href="locadores-cert.css?v=1">
+<link rel="stylesheet" href="bandeja-procesos.css?v=1">
 </head>
 <body>
 <div class="poi-test-notice">COPIA DE PRUEBA <span>·</span> Lo que hagas aquí no cambia el POI real</div>
@@ -757,14 +758,25 @@ table.pm-t{font-size:12.5px}
     </div>
     <div id="tCmn" class="hidden"><div id="cmnBox"></div></div>
     <div id="tNmp" class="hidden">
-      <div id="poiBandejaLotesSm2" class="hidden"></div>
-      <div class="subt" role="tablist"><button type="button" data-s="sNmp" class="on">Modificaciones presupuestarias (NMP)</button><button type="button" data-s="sCert">Certificaciones solicitadas</button></div>
-      <div id="sCert" class="hidden"><div id="certBox"></div></div>
-      <div id="sNmp">
+      <section class="panel bandeja-cab" aria-labelledby="bandejaTitulo">
+        <h2 id="bandejaTitulo">Bandeja</h2><p class="sub" id="bandejaAmbito"></p>
+        <div id="bandejaGrupos" class="bandeja-grupos" role="group" aria-label="Procesos de la bandeja"></div>
+      </section>
+      <section id="sSm2" class="hidden"><div id="poiBandejaLotesSm2" class="hidden"></div><p class="panel hidden" id="bandejaSm2Aviso"></p></section>
+      <section id="sSm1" class="panel hidden"><div id="bandejaFisico"></div></section>
+      <section id="sSm3" class="panel hidden"><div id="bandejaFinanciero"></div></section>
+      <section id="sCert" class="hidden"><div id="certBox"></div></section>
+      <section id="sNmp">
+      <div class="panel hidden" id="bandejaNotasAmbito"></div>
       <div class="panel hidden" id="pBandeja">
         <h2>Bandeja OPP · solicitudes por revisar</h2>
         <p class="sub">Todas las áreas. Al aprobar, el crédito y la anulación pasan al saldo de cada partida y los Anexos 02 y 03 actualizan el PA 2 y el PA 3 del área.</p>
         <div class="lst bnd" id="nBandeja"></div>
+      </div>
+      <div class="panel" id="nmpPropias">
+        <h2 id="nmpPropiasTitulo">Mis solicitudes</h2>
+        <p class="sub" id="nmpPropiasAyuda">OPP revisa cada solicitud. Cuando la aprueba, los saldos de tu área se actualizan.</p>
+        <div class="lst" id="nList"></div>
       </div>
       <div class="panel" id="nmpEditor">
         <h2>Nueva solicitud de modificación presupuestaria</h2>
@@ -785,12 +797,7 @@ table.pm-t{font-size:12.5px}
         <p class="hint">Guardar un borrador no lo envía a OPP ni modifica la programación. Los montos se actualizan según el flujo de aprobación vigente.</p>
         <ul class="det" id="nDet"></ul>
       </div>
-      <div class="panel">
-        <h2>Mis solicitudes</h2>
-        <p class="sub">OPP revisa cada solicitud. Cuando la aprueba, los saldos de tu área se actualizan.</p>
-        <div class="lst" id="nList"></div>
-      </div>
-      </div>
+      </section>
     </div>
     <div id="tPei" class="hidden"><div id="peiBox"></div></div>
     <div id="tPlan" class="hidden"><div id="planBox"></div></div>
@@ -939,8 +946,9 @@ function api(accion, extra) {
     (usr?.rol==='SEC_UPO' && ['formular','validar','conformar'].includes(extra?.op)) ||
     (usr?.rol==='SEC_UP' && extra?.op==='conformar'));
   var accesoSm2 = accion==='sm2Prueba' && (['consultar','loteEstado','loteListar','loteVer'].includes(extra?.op) || (usr?.rol==='SEC_UPO' && ['observar','conformar','loteObservar','loteConformar'].includes(extra?.op)));
+  var accesoBandeja = accion==='bandejaProcesos' && (extra?.op==='presupuesto' || (usr?.rol==='SEC_UP' && ['resolverNMP','resolverCert'].includes(extra?.op)));
   var accesoCorte = accion==='corteMensual' && (extra?.op==='estado' || (usr?.rol==='SEC_UP' && extra?.op==='fijarSM3'));
-  if (perfilConsultaPoi() && !accesoCorte && !accesoSm2 && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
+  if (perfilConsultaPoi() && !accesoBandeja && !accesoCorte && !accesoSm2 && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
   var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
   if (esLogin || !usr) { b.cc = ''; b.periodo = ''; }
   else if (S.data && S.data.roles_v2) {
@@ -1972,7 +1980,7 @@ document.querySelectorAll('nav button[data-t]').forEach(function (b) {
     TABS.forEach(function (t) { $(t[1]).classList.toggle('hidden', b.dataset.t !== t[0]); });
     if (b.dataset.t === 'inicio' && S.data) pintarInicioPoi();
     if (b.dataset.t === 'sm2' && S.data) pintarSm2();
-    if (b.dataset.t === 'nmp' && S.data) { cargarBandejaSm2Prueba(); consultarBorradoresNmp(); }
+    if (b.dataset.t === 'nmp' && S.data) window.POIBandeja?.pintar();
     if (b.dataset.t === 'sgm' && S.data) pintarSeguimientoFisico();
     if (b.dataset.t === 'cmn') pintarCmn();
     if (b.dataset.t === 'pei') pintarPei();
@@ -2029,6 +2037,7 @@ function cargar() {
     if ((!puedeVerPlanPoi() && !$('tPlan').classList.contains('hidden')) ||
         (!puedeVerAsistentePoi() && !$('tAsistente').classList.contains('hidden'))) irTab('inicio');
     pintarInicioPoi(); pintarProg(); pintarNmp(); pintarBandeja(); pintarCert(); pintarAltas(); soloLectura();
+    window.POIBandeja?.sincronizar();
     if (!$('tHist').classList.contains('hidden')) cargarHist(false);
     if (!$('tSm2').classList.contains('hidden')) pintarSm2();
     if (!$('tSgm').classList.contains('hidden')) pintarSeguimientoFisico();
@@ -3474,7 +3483,7 @@ function pintarNmp() {
   $('nmpEditor').classList.toggle('hidden', !notaEditable());
   pintarNmpForm();
   if (!$('tNmp').classList.contains('hidden')) consultarBorradoresNmp();
-  var l = S.data.nmp;
+  var l = S.data.nmp || [];
   $('nList').innerHTML = l.length ? l.map(function (n) {
     var est = (n.estado || '').toUpperCase(), cls = est.indexOf('APROB') === 0 ? 'ok' : est.indexOf('OBSERV') === 0 ? 'bad' : 'info';
     return '<div class="it"><div class="top"><b>' + esc(n.numero) + '</b><span class="hint">' + esc(n.fecha) + '</span><span class="chip ' + cls + '">' + esc(n.estado) + '</span>' + (n.version ? '<span class="hint">' + esc(n.version) + '</span>' : '') + '<span class="sp" style="flex:1"></span><span class="num">S/ ' + fmt(n.credito) + '</span>' +
@@ -4461,6 +4470,7 @@ function certDestino() {
 function pintarCert() {
   var box = $('certBox'); if (!box || !S.data) return;
   var opp = esAdminPoi();
+  if (!opp && !esUnidadPoi()) { box.replaceChildren(); return; }
   if (opp && !S.cc) {
     var l = S.data.cert_bandeja || [], pend = l.filter(function (c) { return c.estado === 'ENVIADO'; }), prev = l.filter(function (c) { return c.estado === 'POR DERIVAR'; }), otras = l.filter(function (c) { return c.estado !== 'ENVIADO' && c.estado !== 'POR DERIVAR'; });
     box.innerHTML = '<div class="panel"><h2>Bandeja OPP · certificaciones por revisar</h2><p class="sub">Solicitudes que OA u OGRH ya derivaron a OPP. La UP las atiende en un máximo de 2 días hábiles desde que las recibe por SGD. Cada línea está vinculada a un recurso del PA 3 (sec_func.tarea.recurso) y no supera su saldo por certificar. Para registrar una solicitud elige un centro de costo.</p>' +
@@ -4585,7 +4595,7 @@ function certRecursos(items) {
   items.forEach(function (i) { var k = i.recurso + '|' + i.clasificador; (g[k] = g[k] || { recurso: i.recurso, clasificador: i.clasificador, monto: 0 }).monto = r2(g[k].monto + Number(i.monto || 0)); });
   return Object.keys(g).map(function (k) { return g[k]; });
 }
-function certNum(n) { return (S.data.cert || []).concat(S.data.cert_bandeja || [], S.data.cert_visto || []).find(function (x) { return x.numero === n; }); }
+function certNum(n) { return (S.data.cert || []).concat(S.data.cert_bandeja || [], S.data.cert_visto || [], S.data.bandejaCertAmbito || []).find(function (x) { return x.numero === n; }); }
 function enlazarCertLista(box) {
   box.querySelectorAll('[data-cp]').forEach(function (b) {
     b.onclick = function () {
@@ -4627,7 +4637,9 @@ function enlazarCertLista(box) {
         if (!confirm(ca.base ? '¿Aprobar la ' + CERT_TIPO[ca.tipo].toLowerCase() + ' ' + num + ' de ' + ca.base + ' por S/ ' + fmtS(Math.abs(ca.total)) + '?' + (ca.tipo === 'REBAJA' ? '\n\nVerifica antes en el SIAF que ese monto no esté comprometido. Al aprobarla, el saldo queda disponible para el área.' : '') : '¿Aprobar la certificación ' + num + '?')) return;
       }
       b.disabled = true;
-      api('resolverCert', { numero: num, estado: est, observacion: obs, siaf: siaf }).then(function (j) {
+      var parametros = { numero: num, estado: est, observacion: obs, siaf: siaf };
+      var llamada = b.closest('[data-bandeja-presupuesto]') ? api('bandejaProcesos', Object.assign({op:'resolverCert'}, parametros)) : api('resolverCert', parametros);
+      llamada.then(function (j) {
         if (!j.ok) { b.disabled = false; alert(j.error || 'No se pudo registrar.'); return; }
         S.flashCert = num + (est === 'DERIVADO' ? ' derivada a OPP.' : est === 'APROBADO' ? ' aprobada.' : ' observada.'); cargar();
       }).catch(function () { b.disabled = false; });
@@ -4927,7 +4939,6 @@ function pintarAltas() {
 
 // ---------- OPP: bandeja de NMP ----------
 function pintarBandeja() {
-  if (!$("tNmp").classList.contains("hidden")) cargarBandejaSm2Prueba();
   var opp = esAdminPoi();
   $('pBandeja').classList.toggle('hidden', !opp);
   if (!opp) return;
@@ -5259,8 +5270,10 @@ $('bCl').onclick = function () {
     if (j.ok) ['cA', 'cN', 'cR'].forEach(function (k) { $(k).value = ''; });
   });
 };
-if (S.token) { $('bLogin').disabled = true; cargar(); }
+
 </script>
 <script src="seguimiento.js?v=10"></script>
+<script src="bandeja-procesos.js?v=1"></script>
+<script>if (S.token) { $('bLogin').disabled = true; cargar(); }</script>
 </body>
 </html>
