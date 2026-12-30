@@ -203,3 +203,9 @@ El menú **Reporte Gerencial** abre un tablero independiente. Las descargas sigu
 ### Solicitud de certificación por pasos
 - Primero se elige actividad operativa, sec_func, tarea y recursos; luego el asunto y el detalle. Botones: Enviar, Guardar avance, Descargar borrador (Excel) y Cancelar solicitud. Es la misma pantalla del POI real.
 - `Instalacion_avance_certificacion.sql` crea el guardado de avances (`poi_prueba.cert_borrador`, acción `borradorCert`). **Ya está instalada** en la base de pruebas (28/12/2026). Guarda quien puede enviar la solicitud. Si después se reemplaza completa la función `poi_prueba.api`, hay que volver a ejecutarla; sin ella la pantalla funciona, pero oculta «Guardar avance».
+
+## Actividades operativas por AEI (Articulación al PEI)
+
+Cada AEI despliega sus actividades operativas con indicador, unidad, metas de los tres años y programado del primero,
+en las mismas columnas de años que los logros del PEI. Los datos llegan en `acts` de cada AEI (`poi_prueba.pei_json`);
+se instala con `Instalacion_pei_actividades.sql` (ya aplicado). No infiere a qué indicador del PEI contribuye cada actividad.
