@@ -91,32 +91,30 @@ function pintarInicioPoi() {
       'Reporte de seguimiento publicado','Referencia: semestral 31 de julio; anual 31 de marzo del año siguiente.',
       'Abrir reportes','rep']
   ];
-  root.innerHTML = '<section class="poi-inicio-panel" aria-labelledby="inicio-titulo">' +
-    '<div class="poi-inicio-cab"><div><h2 id="inicio-titulo">Tu seguimiento del mes</h2>' +
-    '<p>Copia de prueba · Datos de prueba</p></div><span class="poi-inicio-chip">Copia de prueba</span></div>' +
-    '<div class="poi-inicio-contexto"><div><label for="inicio-periodo">Periodo de seguimiento</label>' +
+  // Orden: ámbito y mes, alertas del día, indicadores, corte y, plegado, el calendario de referencia.
+  root.innerHTML = '<section class="poi-inicio-panel poi-inicio-tope" aria-labelledby="inicio-titulo">' +
+    '<div class="poi-inicio-cab"><div><h2 id="inicio-titulo">Inicio</h2>' +
+    '<p>Lo pendiente de hoy y el resumen de tu ámbito.</p></div><span class="poi-inicio-chip">Copia de prueba</span></div>' +
+    '<div class="poi-inicio-contexto"><div><span>Ámbito consultado</span><strong>' + esc(detalleAmbito) + '</strong>' +
+    (esPanel ? '<small>Centros de costo distintos con registros en el panel del ejercicio consultado.</small>' : '') +
+    '</div><div><label for="inicio-periodo">Mes</label>' +
     '<select class="inp" id="inicio-periodo">' + INICIO_MESES.map(function (m, i) {
       return '<option value="' + i + '"' + (i === S.inicioMes ? ' selected' : '') + '>' + m + ' ' + anio + '</option>';
-    }).join('') + '</select><small>Consulta la programación y el estado del corte de este mes.</small></div>' +
-    '<div><span>Ámbito consultado</span><strong>' + esc(detalleAmbito) + '</strong>' +
-    (esPanel ? '<small>Centros de costo distintos con registros en el panel del ejercicio consultado.</small>' : '') +
-    '</div></div>' +
-    '<div class="poi-inicio-accion"><div><span>Siguiente acción</span><strong>Consulta el corte para saber qué paso corresponde.</strong></div>' +
-    '<button type="button" data-inicio-ir="' + (hayCorte ? 'corte' : 'prog') + '">' + (hayCorte ? 'Consultar corte mensual' : 'Abrir programación') + ' <span aria-hidden="true">→</span></button></div>' +
-    '<div class="poi-inicio-datos"><h3>Indicadores disponibles</h3>' +
-    '<p>El mes cambia el monto PA3. Las demás tarjetas resumen el ámbito seleccionado.</p></div>' +
-    '<div class="poi-inicio-kpis" id="inicio-indicadores" aria-live="polite"></div>' +
-    '<p class="poi-inicio-nota">Las tarjetas de programación no miden la cobertura del seguimiento. Consulta las fichas validadas en el corte mensual.</p></section>' +
-    '<section class="poi-inicio-panel poi-inicio-flujo" aria-labelledby="inicio-flujo"><div class="poi-inicio-cab">' +
-    '<div><h2 id="inicio-flujo">Flujo de seguimiento del POI</h2>' +
-    '<p>De la actualización de metas a la publicación del reporte institucional.</p></div><span class="poi-inicio-chip gris">Calendario de referencia</span></div>' +
-    '<ol class="poi-inicio-pasos">' + pasos.map(function (p) {
+    }).join('') + '</select></div></div></section>' +
+    (typeof POIAlertas !== 'undefined' ? '<section class="poi-inicio-panel" id="inicio-alertas" aria-labelledby="alTit"></section>' : '') +
+    '<section class="poi-inicio-panel" aria-labelledby="inicio-resumen"><div class="poi-inicio-datos"><h2 id="inicio-resumen">Resumen</h2>' +
+    '<p>El mes elegido solo cambia el monto PA3. Las tarjetas no miden la cobertura del seguimiento.</p></div>' +
+    '<div class="poi-inicio-kpis" id="inicio-indicadores" aria-live="polite"></div></section>' +
+    '<section class="poi-inicio-panel poi-inicio-flujo"><details><summary><span id="inicio-flujo">Flujo de seguimiento del POI</span>' +
+    '<small>Calendario de referencia: reprogramación, seguimiento mensual y publicación</small></summary>' +
+    '<ol class="poi-inicio-pasos" aria-labelledby="inicio-flujo">' + pasos.map(function (p) {
       return '<li><div class="poi-inicio-paso-cab"><b>' + p[0] + '</b><div><strong>' + p[1] +
         '</strong><small>' + p[2] + '</small></div></div><h3>' + p[3] + '</h3><p>' + p[4] +
         '</p><div class="poi-inicio-resultado"><span>Resultado esperado</span><strong>' + p[5] + '</strong><p>' + p[6] +
         '</p></div><button type="button" data-inicio-ir="' + p[8] + '">' + p[7] +
         '<span aria-hidden="true">→</span></button></li>';
-    }).join('') + '</ol></section>';
+    }).join('') + '</ol></details></section>';
+  if (typeof POIAlertas !== 'undefined') POIAlertas.pintar($('inicio-alertas'));
   if (hayCorte) {
     var tarjetaCorte=document.createElement('section');
     tarjetaCorte.className='poi-inicio-panel'; tarjetaCorte.id='inicio-corte-mensual';

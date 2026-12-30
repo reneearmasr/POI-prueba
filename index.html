@@ -632,7 +632,7 @@ table.pm-t{font-size:12.5px}
 .pm3 td.r-blq{background:#f1f4f8;color:var(--mut);cursor:not-allowed}
 </style>
 <link rel="stylesheet" href="login-poi.css?v=1">
-<link rel="stylesheet" href="inicio-poi.css?v=3">
+<link rel="stylesheet" href="inicio-poi.css?v=4">
 <link rel="stylesheet" href="poimat.css?v=14">
 <link rel="stylesheet" href="seguimiento-fisico.css?v=9">
 <link rel="stylesheet" href="reporte-gerencial.css?v=2">
@@ -894,7 +894,8 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="corte-mensual.js?v=3"></script>
-<script src="inicio-poi.js?v=6"></script>
+<script src="alertas-poi.js?v=1"></script>
+<script src="inicio-poi.js?v=7"></script>
 <script src="poimat.js?v=28"></script>
 <script src="contribucion-poi.js?v=2"></script>
 <script src="seguimiento-fisico.js?v=13"></script>
@@ -936,7 +937,7 @@ function puedeGestionarUsuariosPoi() { return !!(S.data?.roles_v2 && S.sesion?.r
 function esUnidadPoi() { return !!(S.sesion && ['AREA','UNIDAD'].includes(S.sesion.rol)); }
 function puedeElegirPoi() { return esAdminPoi() || !!(S.data && S.data.roles_v2 && (S.data.centros || []).length > 1); }
 function perfilConsultaPoi() { return !!(S.data && S.data.roles_v2 && !esAdminPoi() && !esUnidadPoi()); }
-var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','segRecursos','cmn','cmnPOI','anexoB4','contenidoMinimo','sm1Datos','sm1Descargar','contribucionDatos','reporteGerencial','pa2AltasRevision']);
+var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','segRecursos','alertasPoi','cmn','cmnPOI','anexoB4','contenidoMinimo','sm1Datos','sm1Descargar','contribucionDatos','reporteGerencial','pa2AltasRevision']);
 var POI_ADMIN_API = new Set(['usuarios','guardarRol','restablecerClave','crearUsuario','exportar','cargarAPM','cargarCMN',
   'nuevoPeriodo','cerrarVersion','resolverNMP','resolverAlta']);
 function api(accion, extra) {

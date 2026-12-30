@@ -40,7 +40,7 @@ begin
     ) then raise exception using errcode='PT401', message='La sesión cambió. Vuelve a ingresar.'; end if;
     perfil := poi_prueba.roles_perfil(s->>'u');
     rol_poi := perfil->>'rol_poi';
-    if accion not in ('reporteGerencial','sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
+    if accion not in ('alertasPoi','reporteGerencial','sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
       perform poi_prueba.falla('Tu rol no permite esta operación.');
     end if;
     cc := poi_prueba.roles_centro(perfil, p->>'cc');
@@ -160,6 +160,7 @@ begin
       if s ->> 'r' <> 'OPP' and coalesce(cc, '') = '' then perform poi_prueba.falla('Tu usuario no tiene centro de costo.'); end if;
       return poi_prueba.historial(s, cc, per, p);
     when 'seguimiento'      then return poi_prueba.seguimiento(s, cc, per, p);
+    when 'alertasPoi'       then return poi_prueba.alertas_poi(s, cc, per);
     when 'segRecursos'      then return poi_prueba.seg_recursos(s, cc, per, p);
     when 'cargarSiaf'       then return poi_prueba.cargar_siaf(s, p);
     when 'cargarFormatoH'   then return poi_prueba.cargar_siaf_locador(s, p);
