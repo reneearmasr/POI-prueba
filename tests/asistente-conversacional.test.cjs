@@ -33,3 +33,31 @@ test('consulta conversacional respeta periodo, fuente y seguimiento de solo lect
  assert.equal(w.calls.length,n);
  dom.window.close();
 });
+test('sugerencias cambian por rol y el folio usa solo la ruta autorizada',async()=>{
+ const dom=new JSDOM('<div id="tAsistente"></div>',{runScripts:'outside-only'});
+ const w=dom.window,d=w.document;
+ w.eval(`const $=id=>document.getElementById(id),esc=String;
+  const S=window.S={cc:'DFS',per:2027,token:'t',sesion:{rol:'UNIDAD'},data:{sm1_disponible:true}};
+  const puedeVerAsistentePoi=()=>true;
+  window.calls=[];
+  const api=async(accion,p)=>{window.calls.push([accion,p]);return {ok:true,
+     solicitud:{folio:11,cc:window.otroCentro?'B':'DFS',periodo:2027,aoi:'AOI00171700041',estado:'OBSERVADA',solicitante:'usuario.uo'},
+     historial:[{version:2,evento:'OBSERVADA',actor:'sectorista',comentario:'Adjuntar sustento'},{version:1,evento:'ENVIADA'}]};};
+ `+fuente+`pintarAsistentePoi();`);
+ const consulta=async q=>{d.querySelector('#asistentePregunta').value=q;d.querySelector('#asistenteConsulta').click();await new Promise(r=>setImmediate(r));};
+ assert.match(d.querySelector('.poi-chat-ejemplos').textContent,/Fichas por subsanar/);
+ await consulta('¿Qué pasó con SM2-2027-11?');
+ assert.match(d.querySelector('#asistenteEstado').textContent,/SM2-2027-11 · DFS · Observada/);
+ assert.match(d.querySelector('#asistenteFichas').textContent,/Última actuación: Observación · sectorista.*Motivo de observación: Adjuntar sustento/);
+ assert.deepEqual(JSON.parse(JSON.stringify(w.calls)),[['sm2Prueba',{op:'loteVer',folio:'11'}]]);
+ await consulta('SM2-2028-11'); assert.equal(w.calls.length,1);
+ w.otroCentro=true;
+ await consulta('folio 11'); assert.doesNotMatch(d.querySelector('#tAsistente').textContent,/Adjuntar sustento/);
+ w.eval("S.sesion.rol='SEC_UPO'; pintarAsistentePoi();");
+ assert.match(d.querySelector('.poi-chat-ejemplos').textContent,/Fichas por revisar/);
+ w.eval("S.sesion.rol='JEFE_UP'; pintarAsistentePoi();");
+ assert.match(d.querySelector('.poi-chat-ejemplos').textContent,/Ejecución financiera/);
+ await consulta('folio 11');
+ assert.equal(w.calls.length,2);
+ dom.window.close();
+});
