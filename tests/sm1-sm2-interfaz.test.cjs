@@ -417,7 +417,7 @@ const html=readFileSync('index.html','utf8');
  const lote=d.querySelector('#poiBandejaLotesSm2 [data-folio-sm2]');
  const bandeja=d.getElementById('poiBandejaLotesSm2');
  assert.equal(bandeja.querySelectorAll('h2').length,1);
- assert.match(bandeja.querySelector('h2').textContent,/Mis solicitudes · Reprogramación física/);
+ assert.match(bandeja.querySelector('h2').textContent,/Mis solicitudes de reprogramación física/);
  assert.equal(bandeja.querySelectorAll('[data-folio-sm2]').length,2);
  assert.equal(bandeja.querySelector('.sm2-bandeja-anterior').open,false);
  assert.equal(bandeja.querySelector('.sm2-bandeja-anterior').hidden,false);
