@@ -41,7 +41,7 @@ function inicioIndicadores(d, rol, cc, anio, mes) {
     ['Programación financiera · ' + INICIO_MESES[mes], mensual, 'PA3 del mes · no es ejecución', true],
     ['Actividades operativas cargadas', actividades, 'Fichas AOI · periodo consultado'],
     ['Metas funcionales cargadas', metas, 'Secuencias funcionales · periodo consultado'],
-    ['Metas con programación completa', completas, 'Control de programación · no son fichas validadas'],
+    ['Metas con programación completa', completas, 'Secuencias con ficha, meta física y cuadre presupuestal/CMN conformes. No equivale a fichas de seguimiento validadas.'],
     [opp ? 'NMP por revisar' : 'NMP en revisión', nmp, 'Bandeja de modificaciones · estado actual'],
     [opp ? 'Certificaciones por atender' : 'Certificaciones enviadas', cert, 'Bandeja de certificaciones · estado actual']
   ];
@@ -62,7 +62,7 @@ var INICIO_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
 function pintarInicioPoi() {
   var root = $('tInicio'), d = S.data, anio = Number(YS[0]);
   var lima = new Intl.DateTimeFormat('es-PE', {timeZone:'America/Lima',
-    day:'2-digit', month:'2-digit', year:'numeric'});
+    month:'2-digit', year:'numeric'});
   var hoy = lima.formatToParts(new Date()).reduce(function (o, p) {
     o[p.type] = p.value;
     return o;
@@ -98,9 +98,9 @@ function pintarInicioPoi() {
     '<select class="inp" id="inicio-periodo">' + INICIO_MESES.map(function (m, i) {
       return '<option value="' + i + '"' + (i === S.inicioMes ? ' selected' : '') + '>' + m + ' ' + anio + '</option>';
     }).join('') + '</select><small>Consulta la programación y el estado del corte de este mes.</small></div>' +
-    '<div><span>Fecha de referencia SM2</span><strong>' + hoy.day + '/' + hoy.month + '/' + hoy.year +
-    '</strong><small>Ventana de referencia: días 20–25 (hora de Lima).</small></div>' +
-    '<div><span>Ámbito autorizado</span><strong>' + esc(detalleAmbito) + '</strong></div></div>' +
+    '<div><span>Ámbito consultado</span><strong>' + esc(detalleAmbito) + '</strong>' +
+    (esPanel ? '<small>Centros de costo distintos con registros en el panel del ejercicio consultado.</small>' : '') +
+    '</div></div>' +
     '<div class="poi-inicio-accion"><div><span>Siguiente acción</span><strong>Consulta el corte para saber qué paso corresponde.</strong></div>' +
     '<button type="button" data-inicio-ir="' + (hayCorte ? 'corte' : 'prog') + '">' + (hayCorte ? 'Consultar corte mensual' : 'Abrir programación') + ' <span aria-hidden="true">→</span></button></div>' +
     '<div class="poi-inicio-datos"><h3>Indicadores disponibles</h3>' +
