@@ -9,32 +9,44 @@ const histories={
     {evento:'REENVIADA',actor:'unidad.dfs'}]
 };
 const escape=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-let activos=0,maxActivos=0;
+let activos=0,maxActivos=0;const llamadas=[];
 const c=vm.createContext({document:d,$:id=>d.getElementById(id),esc:escape,S:{cc:'DFS',token:'nominal',per:2027,sesion:{rol:'SEC_UPO'},data:{roles_v2:true,centros:['DFS']}},YS:[2027],
  api:async(a,p)=>{
+  llamadas.push(p);
   if(p.op==='loteListar')return {ok:true,solicitudes:folios};
   activos++;maxActivos=Math.max(maxActivos,activos);
   await new Promise(setImmediate);
   activos--;
-  return {ok:true,solicitud:folios.find(f=>f.folio===+p.folio),historial:histories[p.folio]||[]};
+  return {ok:true,solicitud:folios.find(f=>f.folio===+p.folio),historial:histories[p.folio]||[],puede_atender:c.S.sesion.rol==='SEC_UPO' && +p.folio===5};
  }});
 vm.runInContext(fs.readFileSync('poimat.js','utf8'),c);
 (async()=>{
-  c.cargarBandejaSm2Prueba();
-  await new Promise(setImmediate);
-  const lista=[...d.querySelectorAll('.sm2-lista-folios li')];
-  assert.deepEqual(lista.map(el=>el.querySelector('p').textContent.split(' · ')[1]),['Atendido','Observada por UPO','En revisión UPO']);
-  lista[0].querySelector('button').click();await new Promise(setImmediate);await new Promise(setImmediate);
-  assert.match(d.querySelector('[data-detalle-sm2] h3').textContent,/Conformidad técnica UPO/);
-  assert.equal(folios[0].estado,'CONFORME');
-  c.S.sesion={rol:'UNIDAD'};
-  folios[0].creado='2026-12-30T02:00:00Z'; // Para Lima aún es el 29, no la fecha simulada.
+  folios[0].creado='2026-12-30T02:00:00Z'; // Para Lima aún es 29 de diciembre.
   folios[1].creado='fecha sin formato';
   folios[1].celdas=4;
+  const tick=()=>new Promise(setImmediate);
   c.cargarBandejaSm2Prueba();
-  await new Promise(setImmediate);await new Promise(setImmediate);
+  await tick();await tick();
+  assert.match(d.querySelector('h2').textContent,/Bandeja.*Reprogramación física/);
+  const lista=[...d.querySelectorAll('.sm2-lista-propia.lst > li.it')];
+  assert.deepEqual(lista.map(el=>el.querySelector('.chip').textContent),['Atendido','Observada por UPO','En revisión UPO']);
+  assert.equal(lista[0].querySelector('time').textContent,'29/12/2026');
+  assert.equal(lista[1].querySelector('.num').textContent,'4 cambios');
+  assert.match(lista[1].querySelector('[data-sm2-traza]').textContent,/Observó: upo.segunda.*Motivo de observación: Revisar <meta> de junio/);
+  const modelo=lista.map(el=>el.innerHTML);
+  lista[0].querySelector('button').click();await tick();await tick();
+  assert.match(d.querySelector('[data-detalle-sm2] h3').textContent,/Conformidad técnica UPO/);
+  lista[2].querySelector('button').click();await tick();await tick();
+  assert.ok(d.querySelector('[data-op-sm2=loteObservar]'));
+  assert.ok(d.querySelector('[data-op-sm2=loteConformar]'));
+  assert.equal(folios[0].estado,'CONFORME');
+  assert.ok(llamadas.every(p=>p.cc==='DFS' && ['loteListar','loteVer'].includes(p.op)));
+  c.S.sesion={rol:'UNIDAD'};
+  c.cargarBandejaSm2Prueba();
+  await tick();await tick();
   const propias=[...d.querySelectorAll('.sm2-lista-propia.lst > li.it')];
   assert.equal(propias.length,3);
+  assert.deepEqual(propias.map(el=>el.innerHTML),modelo);
   assert.match(d.querySelector('h2').textContent,/Mis solicitudes de reprogramación física/);
   assert.equal(propias[0].querySelector('.top b').textContent,'SM2-2027-7');
   assert.equal(propias[0].querySelector('time').textContent,'29/12/2026');
@@ -57,5 +69,5 @@ vm.runInContext(fs.readFileSync('poimat.js','utf8'),c);
   assert.match(d.querySelector('[data-detalle-sm2] h3').textContent,/SM2-2027-6 · Observada por UPO/);
   propias[1].querySelector('.acc2 button').click();
   assert.equal(d.querySelector('[data-detalle-sm2]').hidden,true);
-  console.log('OK: estados y detalle intactos; tarjetas propias con fecha Lima, semáforo y acciones.');
+  console.log('OK: Unidad y Sectorista comparten las mismas tarjetas; se conservan las acciones por rol y ámbito.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
