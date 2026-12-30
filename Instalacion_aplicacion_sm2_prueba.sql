@@ -8,6 +8,22 @@ do $$ begin
  perform 'poi_prueba.sm1_ficha'::regclass;
  perform 'poi_prueba.tot(numeric[],boolean)'::regprocedure;
 end $$;
+-- Usa Repr. cuando está presente. Contribuye solo es el respaldo de cargas antiguas.
+-- Se reemplaza exclusivamente el selector de la función activa, sin tocar los cortes.
+do $repr$
+declare
+ f text:=pg_get_functiondef('poi_prueba.sm1_nodos(jsonb,text,integer)'::regprocedure);
+ anterior text:=$s$case when z ? 'contribuye' then z->>'contribuye' else z->>'repr' end$s$;
+ vigente text:=$s$case when z ? 'repr' then z->>'repr' else z->>'contribuye' end$s$;
+begin
+ if position(vigente in f)=0 then
+   if position(anterior in f)=0 then
+      raise exception 'Regla de jerarquía SM1 incompatible; no se instaló el ajuste SM2.';
+   end if;
+   execute replace(f,anterior,vigente);
+ end if;
+end $repr$;
+
 create table if not exists poi_prueba.sm2_aplicacion_prueba(
  folio bigint primary key references poi_prueba.sm2_lote(folio),
  version integer not null, referencia text not null, vigencia date not null,

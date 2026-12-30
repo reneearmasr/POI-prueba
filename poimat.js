@@ -37,8 +37,8 @@ var POIMat = (function () {
       (tareas || []).filter(function(t){return t.id_ao===a.id_ao && !t.eliminar;}).sort(function(a,b){return String(a.codigo).localeCompare(String(b.codigo),'es',{numeric:true});}).forEach(function(t){
         var c=String(t.codigo), trozos=c.split('.');
         var n=nodo(trozos.length===1?'Tarea':'Acción',sf+'.'+c,t.nombre,t.um,t.acum,(t.y || {})[y],[],
-          Object.prototype.hasOwnProperty.call(t,'contribuye') ? si(t.contribuye) : si(t.repr));
-        n.representativa=t.repr; n.key='tar:'+a.id_ao+':'+c; n.ao=a.id_ao; n.codigo=c; n.propio=si(t.propio);
+          Object.prototype.hasOwnProperty.call(t,'repr') ? si(t.repr) : si(t.contribuye));
+        n.representativa=n.contribuye; n.key='tar:'+a.id_ao+':'+c; n.ao=a.id_ao; n.codigo=c; n.propio=si(t.propio);
         var padre=ix.get(trozos.slice(0,-1).join('.'));
         if(trozos.length>1 && !padre) n.huerfano=true;
         (padre || seq).hijos.push(n); ix.set(c,n);
@@ -47,83 +47,48 @@ var POIMat = (function () {
     });
     raiz.key='aoi:'+raiz.id; return raiz;
   }
-  function sumas(h) { return meses.map(function(_,i){return h.reduce(function(v,n){return v+cent(n.valores[i]);},0)/100;}); }
-  function calcular(n, vigente, cambio) {
-    var h=n.hijos.map(function(k){return calcular(k,vigente,cambio);});
-    var r=Object.assign({},n,{hijos:h,valores:n.fuente.slice(),metodo:'Registro directo',automatico:false,detalle:''});
-    var aplicables=n.tipo==='Actividad' ?
-      (h.some(function(a){return si(a.representativa);})?h.filter(function(a){return si(a.representativa);}):h)
-      :h.filter(function(a){return a.contribuye && !a.huerfano;});
-    if(h.length){
-      if(n.propio) r.metodo='Registro directo';
-      else if(!aplicables.length) r.metodo='Directo · Sin hijos contribuyentes';
-      else if(!um(n.um) || aplicables.some(function(k){return um(k.um)!==um(n.um);})) r.metodo='Directo · Revisar UM';
-      else if(aplicables.some(function(k){return !completo(k.valores) || k.metodo==='Directo · Metas incompletas';})) r.metodo='Directo · Metas incompletas';
-      else {
-        var sum=sumas(aplicables);
-        if(vigente ? vigente.get(n.key)?.automatico : completo(n.fuente) && sum.every(function(v,i){return cent(v)===cent(n.fuente[i]);})){
-          r.valores=sum; r.metodo='Suma · PA2'; r.automatico=true;
-        } else if (!completo(n.fuente)) r.metodo='Directo · Metas incompletas';
-        else {
-          r.metodo='Directo · Diferencia con el PA2';
-          r.detalle=meses.filter(function(_,i){return cent(sum[i])!==cent(n.fuente[i]);}).join(', ');
-        }
-      }
-    }
-    if(n.huerfano) r.metodo='Directo · Revisar jerarquía';
-    if(cambio && cambio.key === n.key && !r.automatico) r.valores=cambio.valores.slice();
-    r.anual=anual(r.valores,n.acum);
-    return r;
+  // Repr. de la tarea decide su aporte a ambos agregados. La secuencia
+  // agrupa las tareas, no se vuelve a sumar como otra meta del AOI.
+  function hijosCalculo(n,hijos) {
+    var aporta=function(k){return k.contribuye && !k.huerfano;};
+    return n.tipo==='Actividad'
+      ? hijos.flatMap(function(k){return k.hijos.filter(function(t){return t.tipo==='Tarea' && aporta(t);});})
+      : hijos.filter(aporta);
+  }
+  function calcular(n) {
+    var h=n.hijos.map(calcular), k=hijosCalculo(n,h);
+    var unidad=um(n.um);
+    var automatico=!!unidad && k.length>0 && k.every(function(x){return um(x.um)===unidad;});
+    var valores=automatico?n.fuente.map(function(_,i){
+      return k.some(function(x){return x.valores[i]===null;})?null:k.reduce(function(total,x){return total+cent(x.valores[i]);},0)/100;
+    }):n.fuente.slice();
+    return Object.assign({},n,{hijos:h,valores:valores,automatico:automatico,anual:anual(valores,n.acum),
+      metodo:n.huerfano?'Directo · Revisar jerarquía':automatico?'Suma · Repr. Sí':k.length?'Directo · Revisar UM':
+        h.length?'Directo · Sin hijos contribuyentes':'Registro directo'});
   }
   function lista(n) { return [n].concat(n.hijos.flatMap(lista)); }
-  function proponer(raiz,key,v) {
-    var base=calcular(raiz); var m=new Map(lista(base).map(function(n){return [n.key,n];}));
-    return calcular(raiz,m,{key:key,valores:v});
+  function proponer(raiz,key,v) {return calcular(ajustar(raiz,new Map([[key,v]])));}
+  function ajustar(n,cambios){
+    return Object.assign({},n,{fuente:!n.automatico && cambios.has(n.key)?cambios.get(n.key):n.fuente,hijos:n.hijos.map(function(h){return ajustar(h,cambios);})});
   }
-  // Comparación SM2: reconstruir solo la rama afectada, sin cambiar el PA2 recibido.
-  // La base calculada y la simulación usan exactamente las mismas reglas.
-  function comparacion(base, key, v, cambios) {
-    var avisos=[];
-    function recorrer(n) {
-      var hijos=n.hijos.map(recorrer), antes=n.valores, despues=antes, afectado=false;
-      var cambio=cambios?.get(n.key) || (n.key===key ? v : null);
-      var aplicables=n.tipo==='Actividad'
-        ? (hijos.some(function(h){return si(h.n.representativa);}) ? hijos.filter(function(h){return si(h.n.representativa);}) : hijos)
-        : hijos.filter(function(h){return h.n.contribuye && !h.n.huerfano;});
-      var cambianHijos=aplicables.some(function(h){return h.afectado;});
-      var sumarTarea=n.tipo==='Tarea' && cambianHijos;
-      if(cambio && !sumarTarea){
-        despues=cambio;
-        afectado=antes.some(function(x,i){return x!==despues[i];});
-      } else if(cambianHijos && (!n.propio || sumarTarea)){
-        var unidad=um(n.um);
-        if(!unidad || aplicables.some(function(h){return um(h.n.um)!==unidad || !completo(h.antes) || !completo(h.despues) || h.bloqueado;})){
-          avisos.push('No se recalculó '+n.tipo+' '+n.id+': faltan metas completas o unidades de medida compatibles.');
-          return {n:n,hijos:hijos,antes:antes,despues:despues,afectado:true,bloqueado:true};
-        }
-        var sumAntes=sumas(aplicables.map(function(h){return {valores:h.antes};}));
-        var sumDespues=sumas(aplicables.map(function(h){return {valores:h.despues};}));
-        if(sumarTarea && (n.propio || cambio)){
-          // Una meta directa no oculta la suma de acciones aportantes en los meses modificados.
-          // Los otros meses y la programación de origen conservan sus cifras.
-          despues=antes.map(function(x,i){
-            return aplicables.some(function(h){return h.antes[i]!==h.despues[i];}) ? sumDespues[i] : (cambio ? cambio[i] : x);
-          });
-          if(cambio && cambio.some(function(x,i){return x!==antes[i] && x!==despues[i];})){
-            avisos.push('En '+n.tipo+' '+n.id+' prevalece la suma de las acciones contribuyentes en los meses reprogramados por acción.');
-          }
-        } else {
-          antes=sumAntes;
-          despues=sumDespues;
-          if(n.valores.some(function(x,i){return x!==antes[i];})){
-            avisos.push('La programación comparativa de '+n.tipo+' '+n.id+' se calculó a partir de sus niveles contribuyentes; puede diferir del valor registrado en PA2.');
-          }
-        }
-        afectado=antes.some(function(x,i){return x!==despues[i];});
-      }
-      return {n:n,hijos:hijos,antes:antes,despues:despues,afectado:afectado};
+  function comparacion(base,key,v,cambios){
+    var ediciones=new Map(cambios || []), avisos=[];
+    if(key && v)ediciones.set(key,v);
+    var propuesta=calcular(ajustar(base,ediciones));
+    function ver(n,p){
+      var hijos=n.hijos.map(function(k,i){return ver(k,p.hijos[i]);}), antes=n.valores, despues=p.valores;
+      var candidatos=n.tipo==='Actividad'?hijos.flatMap(function(seq){return seq.hijos;}):hijos;
+      var llaves=new Set(hijosCalculo(n,n.hijos).map(function(k){return k.key;}));
+      var afectados=candidatos.some(function(k){return llaves.has(k.n.key) && (k.afectado || k.bloqueado);});
+      var bloqueado=afectados && (n.metodo.includes('Revisar UM') || candidatos.some(function(k){return llaves.has(k.n.key) && k.bloqueado;}));
+      if(bloqueado && n.metodo.includes('Revisar UM'))avisos.push('No se recalculó '+n.tipo+' '+n.id+': se requieren unidades de medida compatibles.');
+      else if(n.automatico && n.fuente.some(function(x,i){return x!==null && x!==antes[i];}))
+        avisos.push('La programación calculada de '+n.tipo+' '+n.id+' puede diferir del valor registrado en PA2.');
+      if(n.automatico && ediciones.has(n.key) && ediciones.get(n.key).some(function(x,i){return x!==antes[i] && x!==despues[i];}))
+        avisos.push('En '+n.tipo+' '+n.id+' prevalece la suma por Repr. Sí. La cifra distinta registrada en el folio no se aplica.');
+      return {n:n,hijos:hijos,antes:antes,despues:despues,bloqueado:bloqueado,afectado:antes.some(function(x,i){return x!==despues[i];})};
     }
-    return {raiz:recorrer(base),avisos:avisos};
+    return {raiz:ver(base,propuesta),avisos:avisos};
   }
   function metaEditable(n){
     return !n.automatico && n.anual!==null && !n.huerfano && !!um(n.um) &&
@@ -136,7 +101,7 @@ var POIMat = (function () {
        Number(f[1])!==Number(anio))return -1;
     return +f[2]-1;
   }
-  return {meses:meses,arbol:arbol,calcular:calcular,comparacion:comparacion,lista:lista,proponer:proponer,metaEditable:metaEditable,mesDesde:mesDesde,monto:monto,anual:anual,completo:completo,ruta:ruta,um:um};
+  return {meses:meses,arbol:arbol,calcular:calcular,hijosCalculo:hijosCalculo,comparacion:comparacion,lista:lista,proponer:proponer,metaEditable:metaEditable,mesDesde:mesDesde,monto:monto,anual:anual,completo:completo,ruta:ruta,um:um};
 })();
 
 function pintarPa2Agrupada(box,x,aos) {
@@ -706,9 +671,9 @@ function recrearAnexoLoteSm2(base,celdas){
   const nodos=new Map(POIMat.lista(base).map(n=>[n.key,n])), cambios=new Map();
   for(const c of celdas){
     const n=nodos.get(c.nivel), i=c.mes-1;
-    if(!n || i<0 || i>11 || n.valores[i]!==c.base || POIMat.monto(c.meta)===null)return null;
+    if(!n || i<0 || i>11 || (n.automatico?n.fuente[i]:n.valores[i])!==Number(c.base) || POIMat.monto(c.meta)===null)return null;
     if(!cambios.has(n.key))cambios.set(n.key,n.valores.slice());
-    cambios.get(n.key)[i]=c.meta;
+    cambios.get(n.key)[i]=Number(c.meta);
   }
   return cambios;
 }
@@ -724,6 +689,7 @@ async function leerArrastreSm2(base,pedir,vigente,legado){
     if(!activa(f))return;
     for(const c of celdas){
       const m=Number(c.mes)-1,n=nodos.get(c.nivel), k=JSON.stringify([c.nivel,m]);
+      if(n?.automatico)continue; // No heredar valores históricos guardados en niveles derivados.
       if(vistos.has(k))continue;vistos.add(k);
       const meta=POIMat.monto(c.meta);
       if(!n || !Number.isInteger(m) || m<0 || m>11 || n.valores[m]!==POIMat.monto(c.base) || meta===null){
