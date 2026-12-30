@@ -105,6 +105,7 @@ var POIGerencial = (() => {
   }
   function evolucion(d){
     const fis=d.evolucion?.fisica, fin=d.evolucion?.financiera;
+    if(d.sinSerieGestionada)return {fin:'',fis:'',aviso:'La evolución histórica no se recalcula con metas o extractos nuevos cuando existen cortes mensuales congelados.'};
     if(!fis||!fin)return {fin:'',fis:'',aviso:'Las series mensuales requieren la actualización del dashboard en Supabase de pruebas.'};
     return {fin:grafico('Evolución financiera mensual','Montos mensuales en soles según el extracto disponible. PA3 y devengado comparable comparten las partidas del mes; el extracto no conserva un PIM histórico. * Corte parcial.',
       'Base de comparación',fin,[{nom:'Devengado SIAF',valor:r=>r.devengado},{nom:'Devengado comparable',valor:r=>r.dev_par},{nom:'Programado PA3 comparable',valor:r=>r.prg_par}],'moneda',d.mes),
@@ -240,6 +241,9 @@ var POIGerencial = (() => {
       try{
         const d=await api('reporteGerencial',{periodo:anio,mes:st.mes,institucional:st.global});
         if(!root.isConnected||turno!==actualiza||estado!==st||S.token!==token)return;
+        if(d?.gestionado && typeof POICorte!=='undefined'){
+          st.datos=null; await POICorte.pintar(cont,{mes:d.mes,institucional:st.global}); return;
+        }
         if(!d?.ok)throw Error(d?.error||'No se obtuvo el reporte.');
         st.datos=d;presentar(d);
       }catch(e){

@@ -854,11 +854,12 @@ table.pm-t{font-size:12.5px}
 <div class="loading hidden" id="load">Cargando…</div>
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
-<script src="inicio-poi.js?v=3"></script>
+<script src="corte-mensual.js?v=1"></script>
+<script src="inicio-poi.js?v=4"></script>
 <script src="poimat.js?v=17"></script>
 <script src="contribucion-poi.js?v=1"></script>
-<script src="seguimiento-fisico.js?v=10"></script>
-<script src="reporte-gerencial.js?v=2"></script>
+<script src="seguimiento-fisico.js?v=11"></script>
+<script src="reporte-gerencial.js?v=3"></script>
 <script src="asistente-poi.js?v=1"></script>
 <script src="alta-usuarios-poi.js?v=1"></script>
 <script>
@@ -909,7 +910,8 @@ function api(accion, extra) {
     (usr?.rol==='SEC_UPO' && ['formular','validar','conformar'].includes(extra?.op)) ||
     (usr?.rol==='SEC_UP' && extra?.op==='conformar'));
   var accesoSm2 = accion==='sm2Prueba' && (['consultar','loteEstado','loteListar','loteVer'].includes(extra?.op) || (usr?.rol==='SEC_UPO' && ['observar','conformar','loteObservar','loteConformar'].includes(extra?.op)));
-  if (perfilConsultaPoi() && !accesoSm2 && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
+  var accesoCorte = accion==='corteMensual' && (extra?.op==='estado' || (usr?.rol==='SEC_UP' && extra?.op==='fijarSM3'));
+  if (perfilConsultaPoi() && !accesoCorte && !accesoSm2 && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
   var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
   if (esLogin || !usr) { b.cc = ''; b.periodo = ''; }
   else if (S.data && S.data.roles_v2) {

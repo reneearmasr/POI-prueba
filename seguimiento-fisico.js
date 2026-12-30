@@ -171,13 +171,13 @@ function pintarSeguimientoFisico(){
   const fmt=(v,vacio='Sin registro')=>v==null?vacio:typeof v==='number'?fmt2(v):esc(v);
   const pct=v=>v==null?'Sin registro':typeof v==='number'?fmt2(v)+' %':esc(v);
   const reglaNueva=SM1.datos?.metas_contribucion===true;
-  const trees=arboles(S.data,anio,reglaNueva||!conectado), fichas=new Map((SM1.datos?.fichas||[]).map(f=>[f.aoi,f]));
+  const trees=arboles(SM1.datos?.gestionado?(SM1.datos.baseCorte||{}):S.data,anio,reglaNueva||!conectado), fichas=new Map((SM1.datos?.fichas||[]).map(f=>[f.aoi,f]));
   const estado=a=>fichas.get(a.id)?.estado||'SIN_REGISTRO';
   const estadoTxt=a=>SM1.datos?(estados[estado(a)]||'Estado no reconocido'):'Sin datos de seguimiento';
   const estadoFicha=a=>esc(estadoTxt(a));
   const ejec=(a,f,i,validado)=>ejecutar(a,((validado?f?.validado:f?.reportado)||{})[i+1]||{});
   const tree=trees.find(a=>a.id===SM1.ficha);
-  const aviso=SM1.cargando?'Consultando ejecución…':SM1.error||(!conectado?'Solo consulta de la programación PA2. La API de seguimiento físico aún no está habilitada en esta base.':SM1.datos&&!SM1.datos.abierto?'Corte sin ventana de registro habilitada: solo consulta.':SM1.datos&&!reglaNueva?'El cálculo por contribución en el registro requiere actualizar la base de pruebas.':'');
+  const aviso=SM1.cargando?'Consultando ejecución…':SM1.error||(!conectado?'Solo consulta de la programación PA2. La API de seguimiento físico aún no está habilitada en esta base.':SM1.datos?.gestionado&&!SM1.datos.habilitadoUnidad?'No hay SM3 fijado para esta unidad o el corte ya se consolidó.':SM1.datos&&!SM1.datos.abierto?'Corte sin ventana de registro habilitada: solo consulta.':SM1.datos&&!reglaNueva?'El cálculo por contribución en el registro requiere actualizar la base de pruebas.':'');
   const avisoHtml=aviso?'<p role="status" class="sm1-aviso">'+esc(aviso)+(SM1.error?' <button type="button" id="sm1Retry">Reintentar</button>':'')+'</p>':'';
   function reintentar(){if($('sm1Retry'))$('sm1Retry').onclick=()=>{SM1.error='';pintarSeguimientoFisico();};}
   if(!tree){
@@ -221,7 +221,8 @@ function pintarSeguimientoFisico(){
   const cr=serie(idxR,tree.key), cv=serie(idxV,tree.key);
   const delta=(e,m)=>e==null||m==null?'Sin registro':fmt2(e-m);
   const resumen=(titulo,meta,rep,val)=>'<div class="sm1-card"><h3>'+titulo+'</h3><p>Meta '+fmt(meta,'—')+' '+esc(tree.um)+'</p><div class="sm1-tabla"><table><thead><tr><th>Indicador</th><th>Reportado · UO</th><th>Validado · Planeamiento</th></tr></thead><tbody><tr><th>Ejecución</th><td>'+fmt(rep)+'</td><td>'+fmt(val)+'</td></tr><tr><th>Avance</th><td>'+pct(avance(rep,meta))+'</td><td>'+pct(avance(val,meta))+'</td></tr><tr><th>Desviación</th><td>'+delta(rep,meta)+'</td><td>'+delta(val,meta)+'</td></tr></tbody></table></div></div>';
-  const editable=f?.puede_editar===true, revisable=f?.puede_revisar===true;
+  const habilitado=!SM1.datos?.gestionado||SM1.datos.abierto;
+  const editable=habilitado&&f?.puede_editar===true, revisable=habilitado&&f?.puede_revisar===true;
   const controles=(f?.observacion?'<p class="sm1-aviso">Observación: '+esc(f.observacion)+'</p>':'')+
     ((editable||revisable||f?.estado)?'<h3 class="sm1-seccion">SM4 · Sustento</h3><div class="sm1-card" id="sm1SustentoPanel">'+
     [['sm1Sustento','Análisis y justificación','sustento'],['sm1Evidencia','Evidencia o referencia','evidencia'],['sm1Medidas','Medidas correctivas','medidas']].map(([id,l,key])=>'<label>'+l+'<textarea id="'+id+'" maxlength="2500" '+(!editable?'readonly':'')+'>'+esc(f?.[key]||'')+'</textarea></label>').join('')+

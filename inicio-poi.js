@@ -92,21 +92,20 @@ function pintarInicioPoi() {
   ];
   root.innerHTML = '<section class="poi-inicio-panel" aria-labelledby="inicio-titulo">' +
     '<div class="poi-inicio-cab"><div><h2 id="inicio-titulo">Tu seguimiento del mes</h2>' +
-    '<p>Copia de prueba · Datos de prueba</p></div><span class="poi-inicio-chip">Sin plazo SM1/SM4 configurado en esta copia</span></div>' +
+    '<p>Copia de prueba · Datos de prueba</p></div><span class="poi-inicio-chip">Copia de prueba</span></div>' +
     '<div class="poi-inicio-contexto"><div><label for="inicio-periodo">Periodo de seguimiento</label>' +
     '<select class="inp" id="inicio-periodo">' + INICIO_MESES.map(function (m, i) {
       return '<option value="' + i + '"' + (i === S.inicioMes ? ' selected' : '') + '>' + m + ' ' + anio + '</option>';
-    }).join('') + '</select><small>Cambia el monto mensual de programación; no modifica el corte oficial.</small></div>' +
+    }).join('') + '</select><small>Consulta la programación y el estado del corte de este mes.</small></div>' +
     '<div><span>Fecha de referencia SM2</span><strong>' + hoy.day + '/' + hoy.month + '/' + hoy.year +
     '</strong><small>Ventana de referencia: días 20–25 (hora de Lima).</small></div>' +
     '<div><span>Ámbito autorizado</span><strong>' + esc(detalleAmbito) + '</strong></div></div>' +
-    '<div class="poi-inicio-accion"><div><span>Siguiente acción</span><strong>Revisa la programación del periodo.</strong></div>' +
+    '<div class="poi-inicio-accion"><div><span>Siguiente acción</span><strong>Consulta el corte para saber qué paso corresponde.</strong></div>' +
     '<button type="button" data-inicio-ir="prog">Abrir programación <span aria-hidden="true">→</span></button></div>' +
     '<div class="poi-inicio-datos"><h3>Indicadores disponibles</h3>' +
     '<p>El mes cambia el monto PA3. Las demás tarjetas resumen el ámbito seleccionado.</p></div>' +
     '<div class="poi-inicio-kpis" id="inicio-indicadores" aria-live="polite"></div>' +
-    '<p class="poi-inicio-nota"><b>Cobertura y estados del seguimiento:</b> no disponibles en esta copia. ' +
-    'Seguimiento aún no registra fichas mensuales; los datos de Programación y Bandeja no sustituyen esos indicadores.</p></section>' +
+    '<p class="poi-inicio-nota">Las tarjetas de programación no miden la cobertura del seguimiento. Consulta las fichas validadas en el corte mensual.</p></section>' +
     '<section class="poi-inicio-panel poi-inicio-flujo" aria-labelledby="inicio-flujo"><div class="poi-inicio-cab">' +
     '<div><h2 id="inicio-flujo">Flujo de seguimiento del POI</h2>' +
     '<p>De la actualización de metas a la publicación del reporte institucional.</p></div><span class="poi-inicio-chip gris">Calendario de referencia</span></div>' +
@@ -117,10 +116,17 @@ function pintarInicioPoi() {
         '</p></div><button type="button" data-inicio-ir="' + p[8] + '">' + p[7] +
         '<span aria-hidden="true">→</span></button></li>';
     }).join('') + '</ol></section>';
+  if (typeof POICorte !== 'undefined' && S.data.roles_v2) {
+    var tarjetaCorte=document.createElement('section');
+    tarjetaCorte.className='poi-inicio-panel'; tarjetaCorte.id='inicio-corte-mensual';
+    root.insertBefore(tarjetaCorte,root.querySelector('.poi-inicio-flujo'));
+    POICorte.pintar(tarjetaCorte);
+  }
   pintarIndicadoresInicio();
   $('inicio-periodo').onchange = function () {
     S.inicioMes = Number(this.value);
     pintarIndicadoresInicio();
+    if (typeof POICorte !== 'undefined') POICorte.pintar($('inicio-corte-mensual'));
   };
   root.querySelectorAll('[data-inicio-ir]').forEach(function (b) {
     b.onclick = function () {
