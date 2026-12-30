@@ -435,6 +435,11 @@ async function mostrarFolioAnexoSm2(host,base,cc,anio,soloConforme,sinFolio){
     ]);
   }catch(e){if(vigente()){if(sinFolio)sinFolio(false);else host.textContent='No se pudo consultar el folio SM2.';}}
 }
+function etiquetaBandejaSm2(f){
+  const estado=f.estado || 'EN_REVISION';
+  const tono=estado==='CONFORME'?'verde':estado==='OBSERVADA'?'rojo':estado==='EN_REVISION'?'amarillo':'neutro';
+  return '<span class="sm2-estado sm2-estado--'+tono+'">'+esc(estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f))+'</span>';
+}
 function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
   if(!host || !cc || String(anio)!=='2027' || !S.token ||
      !['UNIDAD','SEC_UPO','JEFE_UPO','JEFE_OPP','ADMIN'].includes(S.sesion?.rol))return;
@@ -473,7 +478,7 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
           (antes?'<button class="btn sec sm" type="button" data-lista-sm2>Ver las más recientes</button>':'')+
           (j.solicitudes.length>20?'<button class="btn sec sm" type="button" data-pag-sm2>Solicitudes anteriores</button>':'')+'</div>':'')+
           (filas.length?'<ul class="sm2-lista-folios">'+filas.map(f=>'<li><div><strong>'+esc(etiqueta(f))+
-            '</strong><p>'+esc(f.aoi)+' · '+esc(!base && f.estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
+            '</strong><p>'+esc(f.aoi)+' · '+(!base?etiquetaBandejaSm2(f):esc(etiquetaSm2Prueba(f)))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
             '</p></div><button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+'" aria-expanded="false" aria-label="Ver '+esc(etiqueta(f))+'">Ver detalle</button></li>').join('')+
             '</ul><section class="sm2-bandeja-detalle" data-detalle-sm2 hidden aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
         const slot=host.querySelector('[data-detalle-sm2]'), botones=host.querySelectorAll('[data-folio-sm2]');
