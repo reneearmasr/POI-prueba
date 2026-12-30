@@ -18,12 +18,12 @@ var POICorte=(()=>{
     if(cerrado)return null;
     if(rol==='ADMIN'&&!cc){
       if(!meta)return ['cerrarMeta','Cerrar y congelar meta','Versión o referencia de la programación aprobada'];
-      if(ceplan)return ['consolidar','Consolidar corte UPO','Referencia del informe mensual'];
-      if(!d.abiertoSM1 && d.unidades.some(x=>x.sm3))return ['abrirSM1','Abrir registro físico',''];
+      if(sm3&&fichas&&ceplan)return ['consolidar','Consolidar corte UPO','Referencia del informe mensual'];
+      if(!d.abiertoSM1 && d.unidades.length)return ['abrirSM1','Abrir registro físico',''];
     }
     if(!u)return null;
-    if(!sm3 && ['ADMIN','SEC_UP'].includes(rol))return ['fijarSM3','Fijar SM3 del mes','Referencia del extracto validado por Presupuesto'];
     if(fichas&&!ceplan&&['ADMIN','UNIDAD'].includes(rol))return ['constancia','Registrar constancia CEPLAN','Número de reporte CEPLAN o cargo verificable'];
+    if(!sm3 && ['ADMIN','SEC_UP'].includes(rol))return ['fijarSM3','Fijar SM3 del mes','Referencia del extracto validado por Presupuesto'];
     return null;
   }
   function render(d,ctx){
@@ -40,11 +40,11 @@ var POICorte=(()=>{
     return '<div class="poi-inicio-cab"><div><h2>Corte mensual único</h2><p>'+e(mesNombre(ctx.mes))+' '+e(ctx.periodo)+' · '+e(ctx.cc||'Institucional')+'</p></div>'+
       '<span class="poi-inicio-chip">'+(d.cerrado?'Consolidado':d.activo?'En seguimiento':'Sin iniciar')+'</span></div>'+
       '<ol class="poi-inicio-pasos">'+labels.map((l,i)=>'<li><strong>'+e(l)+'</strong><p>'+
-        (ok[i]?'Completado':i===ok.indexOf(false)?'Siguiente paso':'Pendiente')+'</p><small>'+e(responsables[i])+'</small></li>').join('')+'</ol>'+
+        (ok[i]?'Completado':i===1&&d.activo?'Pendiente para el cierre':i===2&&d.abiertoSM1?'Registro abierto':i===ok.indexOf(false)&&!d.activo?'Siguiente paso':'Pendiente')+'</p><small>'+e(responsables[i])+'</small></li>').join('')+'</ol>'+
       (d.versionMeta?'<p class="hint">Referencia de la meta congelada: <strong>'+e(d.versionMeta)+'</strong>.</p>':'<p>Este mes no tiene un corte gestionado. Si ya operó como piloto anterior, se conserva por separado.</p>')+
-      (d.activo&&!ok[1]?'<p class="hint">Si el extracto no identifica partidas de una unidad, Presupuesto debe conciliar la diferencia. No se registra como ejecución cero.</p>':'')+
+      (d.activo&&!ok[1]?'<p class="hint">El registro físico no requiere SM3. El SM3 del mismo mes sí es obligatorio para el cierre consolidado. Si el extracto no identifica partidas de una unidad, Presupuesto debe conciliar la diferencia. No se registra como ejecución cero.</p>':'')+
       (filas?'<div class="tw"><table><thead><tr><th>Unidad</th><th>SM3 fijado</th><th>Fichas validadas</th><th>CEPLAN</th></tr></thead><tbody>'+filas+'</tbody></table></div>':'')+
-      (u?.sm3 && !d.cerrado && d.abiertoSM1 && ['ADMIN','UNIDAD','SEC_UPO'].includes(ctx.rol)?
+      (u && !d.cerrado && d.abiertoSM1 && ['ADMIN','UNIDAD','SEC_UPO'].includes(ctx.rol)?
         '<p><button type="button" class="btn sec" data-cm-seguir>Abrir seguimiento de este mes</button></p>':'')+
       (a?'<form data-cm-form><fieldset><legend>'+e(a[1])+'</legend>'+
         (a[2]?'<label>'+e(a[2])+' <input class="inp" name="referencia" maxlength="300" required></label>':'')+
