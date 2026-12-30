@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInContext} from 'node:vm';
+import {JSDOM} from 'jsdom';
 import {PGlite} from '@electric-sql/pglite';
 const db=new PGlite(), read=f=>readFileSync(f,'utf8');
 try{
@@ -32,6 +34,8 @@ await db.exec(`
    ('2','Resolución',true,true,430),('2.1','Resolución',false,true,400),('2.2','Resolución',false,true,30),
    ('2.3','Resolución',false,false,99),('3','Informe',true,false,10)) v(k,um,propio,repr,meta);
  update poi_prueba.pm2_tarea set m_a1[11]=432,m_a1[12]=433 where codigo='2';
+ update poi_prueba.pm2_tarea set m_a1[11]=401 where codigo='2.1';
+ update poi_prueba.ao set pa_m[11]=432,pa_m[12]=433 where id_ao='S1';
  `);
 for(const name of ['falla','tot'])await db.exec(read('supabase/funciones/'+name+'.sql'));
 await db.exec(read('supabase/seguimiento_fisico/sm1.sql'));
@@ -55,7 +59,7 @@ const call=async(extra={})=>(await db.query('select poi_prueba.api($1::jsonb) r'
 const apply=(plan,e={})=>call({op:'aplicar',version:2,referencia:'VERSION-POI-PRUEBA-01',plan,...e});
 let r=await call();
 assert.equal(r.estado,'BLOQUEADO');
-assert.deepEqual(r.diferencias.filter(x=>x.tipo==='CONTRIBUCION').map(x=>[x.mes,x.propuesto,x.calculado]),[[11,406,430],[12,410,130]]);
+assert.deepEqual(r.diferencias.filter(x=>x.tipo==='CONTRIBUCION').map(x=>[x.mes,x.propuesto,x.calculado]),[[11,406,431],[12,410,130]]);
 assert.equal((await apply(r.plan)).ok,false);
 assert.equal((await call({token:'unidad'})).ok,false);
 assert.equal((await call({token:'revisor'})).ok,false);
@@ -79,11 +83,28 @@ assert.equal((await apply(r.plan.slice(1),{folio:okfolio})).ok,false);
 const applied=await apply(r.plan,{folio:okfolio});
 assert.equal(applied.estado,'APLICADO',JSON.stringify(applied));
 assert.equal((await apply(r.plan,{folio:okfolio})).ok,false);
-assert.deepEqual((await db.query("select codigo,m_a1[11] nov,m_a1[12] dic from poi_prueba.pm2_tarea where codigo like '2%' order by codigo")).rows.map(x=>[x.codigo,+x.nov,+x.dic]),[['2',432,130],['2.1',400,100],['2.2',30,30],['2.3',99,99]]);
-assert.equal(Number((await db.query("select meta_a1 from poi_prueba.ao where id_ao='S1'")).rows[0].meta_a1),4860);
+assert.deepEqual((await db.query("select codigo,m_a1[11] nov,m_a1[12] dic from poi_prueba.pm2_tarea where codigo like '2%' order by codigo")).rows.map(x=>[x.codigo,+x.nov,+x.dic]),[['2',432,130],['2.1',401,100],['2.2',30,30],['2.3',99,99]]);
+assert.equal(Number((await db.query("select meta_a1 from poi_prueba.ao where id_ao='S1'")).rows[0].meta_a1),4862);
 const ger=(await db.query("select poi_prueba.reporte_gerencial(2027,'DFS',false,'12') j")).rows[0].j;
 assert.equal(ger.fisica[0].meta,130);
+const portalDatos=(await db.query("select poi_prueba.datos('{}','DFS',2027) j")).rows[0].j;
+const dom=new JSDOM('<main id="poiFisico"></main>',{runScripts:'outside-only'});
+const w=dom.window;
+runInContext(read('poimat.js'),dom.getInternalVMContext());
+runInContext(read('seguimiento-fisico.js'),dom.getInternalVMContext());
+w.YS=[2027];portalDatos.aos.forEach(a=>{a.sec_func=a.sec_func_2027;});
+w.$=id=>w.document.getElementById(id);w.esc=String;w.fmt2=String;
+w.S={token:'prueba',data:portalDatos,cc:'DFS',per:2027,periodo:{anio_ini:2027,estado:'ACTIVO'},sesion:{usuario:'prueba'}};
+w.eval('SM1.mes=11; SM1.ficha="AOI00171700041"; pintarSeguimientoFisico();');
+assert.match(w.document.body.textContent,/Diciembre 2027/);
+const row=k=>[...w.document.querySelectorAll('tr')].find(x=>x.textContent.includes(k));
+assert.match(row('Secuencia 0023').cells[3].textContent,/130/);
+assert.match(row('Tarea 0023.2').cells[3].textContent,/130/);
+assert.match(row('Acción 0023.2.1').cells[3].textContent,/100/);
+w.eval('SM1.mes=10; pintarSeguimientoFisico();');
+assert.match(row('Secuencia 0023').cells[3].textContent,/431/);
+dom.window.close();
 assert.equal((await db.query("select poi_prueba.sm2_lote_api('unidad',poi_prueba.roles_perfil('unidad'),$1::jsonb) j",[{op:'loteVer',folio:okfolio,cc:'DFS',periodo:2027}])).rows[0].j.aplicacion.referencia,'VERSION-POI-PRUEBA-01');
 assert.equal((await db.query("select has_table_privilege('anon','poi_prueba.sm2_aplicacion_prueba','select') p")).rows[0].p,false);
-console.log('SM2: 410 vs 130 y 406 vs 430 bloqueados; versión consistente aplicada al PA2; SM1 y reporte usan 130 sin alterar noviembre.');
+console.log('SM2: 410 vs 130 y 406 vs 431 bloqueados; versión consistente aplicada al PA2; SM1 y reporte usan 130 sin alterar noviembre.');
 }finally{await db.close();}

@@ -14,37 +14,14 @@ var POIFisico = (() => {
   function lecturaValidada(reportado,validado) {
     return validado!=null?'Validado':reportado!=null?'Pendiente de validación':'Sin registro';
   }
-  const contribuyentes = hijos => hijos.filter(k=>k.contribuye&&!k.huerfano);
-  function hijosCalculo(n,hijos) {
-    // La secuencia es un agrupador. La meta de la actividad nace de sus tareas.
-    return n.tipo==='Actividad'
-      ? hijos.flatMap(k=>contribuyentes(k.hijos).filter(t=>t.tipo==='Tarea'))
-      : contribuyentes(hijos);
-  }
-  function calcularMetas(n) {
-    const hijos=n.hijos.map(calcularMetas), aplican=hijosCalculo(n,hijos);
-    const unidad=POIMat.um(n.um);
-    const compatible=unidad && aplican.every(k=>POIMat.um(k.um)===unidad);
-    const automatico=aplican.length>0 && !!compatible;
-    const valores=automatico ? n.fuente.map((_,i)=>{
-      const metas=aplican.map(k=>k.valores[i]);
-      return metas.includes(null) ? null : metas.reduce((s,v)=>s+Math.round((v+Number.EPSILON)*100),0)/100;
-    }) : n.fuente.slice();
-    const metodo=n.huerfano?'Directo · Revisar jerarquía':automatico?'Suma · Contribuye Sí':
-      aplican.length?'Directo · Revisar UM':'Registro directo';
-    return {...n,hijos,valores,automatico,metodo,porContribucion:true};
-  }
   function ejecutar(n,v) {
-    const hijos=n.hijos.map(k=>ejecutar(k,v));
-    const positivos=hijos.filter(k=>/^(s[ií]|true|1|x)$/i.test(String(k.representativa).trim()));
-    const aplican=n.porContribucion ? hijosCalculo(n,hijos) :
-      n.tipo==='Actividad' ? (positivos.length?positivos:hijos) : contribuyentes(hijos);
+    const hijos=n.hijos.map(k=>ejecutar(k,v)), aplican=POIMat.hijosCalculo(n,hijos);
     return {...n,hijos,ejecutado:n.automatico ? (aplican.length && aplican.every(k=>k.ejecutado!=null) ? red(aplican.reduce((a,k)=>a+k.ejecutado,0)) : null) : num(v[n.key])};
   }
-  function arboles(datos,anio,porContribucion=true) {
+  function arboles(datos,anio) {
     const g=new Map();
     for(const a of datos.aos||[]){const id=a.aoi||a.id_ao;if(!id)continue;if(!g.has(id))g.set(id,[]);g.get(id).push(a);}
-    return Array.from(g,([id,aos]) =>(porContribucion?calcularMetas:POIMat.calcular)(POIMat.arbol((datos.aoi||[]).find(x=>x.codigo===id),aos,datos.tareas||[],anio,anio)));
+    return Array.from(g,([id,aos]) =>POIMat.calcular(POIMat.arbol((datos.aoi||[]).find(x=>x.codigo===id),aos,datos.tareas||[],anio,anio)));
   }
   return {meses,estados,acumulado,avance,lecturaValidada,ejecutar,arboles};
 })();
@@ -180,7 +157,7 @@ function pintarSeguimientoFisico(){
   const fmt=(v,vacio='Sin registro')=>v==null?vacio:typeof v==='number'?fmt2(v):esc(v);
   const pct=(v,vacio='Sin registro')=>v==null?vacio:typeof v==='number'?fmt2(v)+' %':esc(v);
   const reglaNueva=SM1.datos?.metas_contribucion===true;
-  const trees=arboles(SM1.datos?.gestionado?(SM1.datos.baseCorte||{}):S.data,anio,reglaNueva||!conectado), fichas=new Map((SM1.datos?.fichas||[]).map(f=>[f.aoi,f]));
+  const trees=arboles(SM1.datos?.gestionado?(SM1.datos.baseCorte||{}):S.data,anio), fichas=new Map((SM1.datos?.fichas||[]).map(f=>[f.aoi,f]));
   const estado=a=>fichas.get(a.id)?.estado||'SIN_REGISTRO';
   const estadoTxt=a=>SM1.datos?(estados[estado(a)]||'Estado no reconocido'):'Sin datos de seguimiento';
   const estadoFicha=a=>esc(estadoTxt(a));
