@@ -7,7 +7,7 @@
 .poi-inicio-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .poi-inicio-chip{padding:6px 9px;color:#123f71;background:#e1efff;border-radius:7px;font-size:12px;font-weight:650}
 .poi-inicio-chip.gris{background:#f2f7ff;color:#244870;border:1px solid var(--ini-line);border-radius:16px}
-.poi-inicio-contexto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+.poi-inicio-contexto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
 #tInicio .poi-inicio-contexto label,.poi-inicio-contexto span,.poi-inicio-contexto small{display:block;color:var(--ini-sub);font-size:12px;margin:0 0 5px}
 .poi-inicio-contexto strong{display:block;font-size:16px;margin:7px 0}
 .poi-inicio-contexto select{min-height:38px;width:100%;margin:0 0 4px}
