@@ -7,7 +7,7 @@ const POIChat = (() => {
     [/\b(validad\w*|aprobadas?)\b/, ['VALIDADO']],
     [/\b(pendient\w*|sin registro|faltan)\b/, ['SIN_REGISTRO','BORRADOR','OBSERVADO','EN_CORRECCION','REMITIDO','SUBSANADO']]
   ];
-  const ruido = new Set('que como cual cuanto cuantos cuantas es esta estan de del el la los las un una mi mis me en por para a y al con sin buscar busca dame muestra encontrar ver quiero necesito ten tengo hay actividad actividades operativa operativas ficha fichas fisica fisico seguimiento estado estados mes ano meta metas vigente reprogramada reprogramado programada programado avance avances ejecucion ejecutado reportadas reportada reportado validado validada validadas validados pendiente pendientes enero febrero marzo abril mayo junio julio agosto setiembre septiembre octubre noviembre diciembre lugar donde se registra registro'.split(' '));
+  const ruido = new Set('que debo deben como cual cuanto cuantos cuantas es esta estan de del el la los las un una mi mis me en por para a y al con sin buscar busca dame muestra encontrar ver quiero necesito ten tengo hay actividad actividades operativa operativas ficha fichas fisica fisico seguimiento estado estados mes ano meta metas vigente reprogramada reprogramado programada programado avance avances ejecucion ejecutado reportadas reportada reportado validado validada validadas validados pendiente pendientes enero febrero marzo abril mayo junio julio agosto setiembre septiembre octubre noviembre diciembre lugar donde se registra registro'.split(' '));
   function interpretar(pregunta, meses){
     const q=normal(pregunta);
     const mes=meses.findIndex(m=>new RegExp('\\b'+normal(m)+'\\b').test(q.replace(/\bseptiembre\b/g,'setiembre')))+1;
@@ -21,7 +21,22 @@ const POIChat = (() => {
     const palabras=(texto.match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!ruido.has(w)&&w!==anio);
     return {mes,anio,codigo,estados:detalle?null:grupo?.[1],detalle,guia:orientacion?tema:'',tema,palabras};
   }
-  return {normal,interpretar};
+  const perfilesSm2=['UNIDAD','SEC_UPO','JEFE_UPO','JEFE_OPP','ADMIN'];
+  function folio(pregunta){
+    const q=normal(pregunta);
+    const completo=q.match(/\bsm2[-\s]+(20\d{2})[-\s]+([1-9]\d{0,17})\b/);
+    if(completo) return {anio:completo[1],id:completo[2]};
+    if(/\bsm2[-\s]+20\d{2}[-\s]/.test(q)) return null;
+    const corto=q.match(/\b(?:folio\s*(?:n[°º.]\s*|#\s*)?|sm2\s+)([1-9]\d{0,17})\b/)||q.trim().match(/^([1-9]\d{0,17})$/);
+    return corto?{anio:q.match(/\bde\s+(20\d{2})\b/)?.[1],id:corto[1]}:null;
+  }
+  function sugerencias(rol){
+    if(['UNIDAD','AREA'].includes(rol)) return [['¿Qué fichas debo subsanar?','Fichas por subsanar'],['Fichas pendientes','Fichas pendientes'],['¿Dónde veo mis solicitudes?','Mis solicitudes']];
+    if(rol==='SEC_UPO') return [['Fichas por revisar','Fichas por revisar'],['Fichas observadas','Fichas observadas'],['¿Dónde veo mis solicitudes?','Abrir Bandeja']];
+    if(rol==='SEC_UP'||rol==='JEFE_UP') return [['¿Dónde veo la ejecución financiera?','Ejecución financiera'],['¿Dónde veo mis solicitudes?','Abrir Bandeja'],['Fichas validadas','Fichas físicas validadas']];
+    return [['Fichas validadas','Fichas validadas'],['Fichas pendientes','Fichas pendientes por centro'],['¿Dónde veo mis solicitudes?','Abrir Bandeja']];
+  }
+  return {normal,interpretar,folio,sugerencias,perfilesSm2};
 })();
 function pintarAsistentePoi() {
   const host = $('tAsistente');
@@ -45,22 +60,22 @@ function pintarAsistentePoi() {
   const mesActual = window.SM1?.mes;
   const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'];
   host.innerHTML = '<section class="panel"><h2>Asistente POI</h2>' +
-    '<p>Consulta los estados del seguimiento físico de un centro autorizado. No registra ni valida fichas.</p>' +
+    '<p>Consulta el seguimiento físico o busca un folio SM2 dentro de tu ámbito. El asistente no modifica registros.</p>' +
     '<p><strong>Ámbito:</strong> ' + (centro ? esc(centro) : 'Sin centro seleccionado') +
     ' · <strong>Periodo:</strong> ' + esc(periodo || 'No disponible') + '</p>' +
     '<form id="asistenteForm" class="poi-chat-form">' +
     '<label for="asistentePregunta"><strong>¿Qué quieres encontrar?</strong></label>' +
     '<input class="inp" id="asistentePregunta" maxlength="180" placeholder="Ej.: ¿Qué fichas están observadas en enero?" autocomplete="off">' +
     '<div class="poi-chat-ejemplos" aria-label="Preguntas sugeridas">' +
-    '<button type="button" class="btn sec sm" data-pregunta="Fichas observadas">Fichas observadas</button>' +
-    '<button type="button" class="btn sec sm" data-pregunta="Fichas pendientes">Fichas pendientes</button>' +
-    '<button type="button" class="btn sec sm" data-pregunta="¿Dónde veo mis solicitudes?">Dónde veo mis solicitudes</button></div>' +
+    POIChat.sugerencias(rol).map(([q,t])=>'<button type="button" class="btn sec sm" data-pregunta="'+esc(q)+'">'+esc(t)+'</button>').join('') +
+    (POIChat.perfilesSm2.includes(rol)?'<button type="button" class="btn sec sm" id="asistenteBuscarFolio">Buscar folio SM2</button>':'')+'</div>' +
     '<div class="poi-chat-controles"><label for="asistenteMes">Mes de seguimiento</label> <select class="inp" id="asistenteMes">' +
     meses.map((m,i)=>'<option value="' + (i+1) + '"' + (mesActual === i ? ' selected' : '') + '>' + m + '</option>').join('') +
     '</select> <button class="btn" type="submit" id="asistenteConsulta">Consultar</button></div></form>' +
     '<p id="asistenteEstado" role="status" aria-live="polite"></p><ul id="asistenteFichas"></ul></section>';
   const btn = $('asistenteConsulta'), estado = $('asistenteEstado'), lista = $('asistenteFichas'), sel = $('asistenteMes');
-  if (!centro || !S.data?.sm1_disponible) {
+  const admiteFolio=POIChat.perfilesSm2.includes(rol)&&String(periodo)==='2027';
+  if (!centro || (!S.data?.sm1_disponible && !admiteFolio)) {
     btn.disabled = true;
     estado.textContent = centro ? 'El seguimiento físico aún no está habilitado.' : 'Selecciona un centro de costo para consultar sus fichas.';
   }
@@ -71,6 +86,59 @@ function pintarAsistentePoi() {
     pregunta.value=b.dataset.pregunta;
     form.requestSubmit();
   });
+  const atajoFolio=$('asistenteBuscarFolio');
+  if(atajoFolio) atajoFolio.onclick=()=>{
+    pregunta.value='Folio '; pregunta.focus();
+    estado.textContent='Escribe el número. Ejemplos: «folio 11» o «SM2-2027-11».';
+    lista.replaceChildren();
+  };
+  const elemento=(tag,t)=>{const el=document.createElement(tag);el.textContent=t;return el;};
+  const fechaLima=x=>{
+    const raw=String(x||'');
+    if(/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw.split('-').reverse().join('/');
+    const d=new Date(raw);
+    return Number.isNaN(d.valueOf())?'Fecha no disponible':d.toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'short',timeStyle:'short'});
+  };
+  async function buscarFolio(consulta){
+    if(!admiteFolio||!centro||(consulta.anio&&consulta.anio!==String(periodo))){
+      estado.textContent='La búsqueda de folios SM2 requiere un centro autorizado y el ejercicio 2027. No puedo consultar ese folio desde el ámbito actual.';
+      return;
+    }
+    btn.disabled=true; sel.disabled=true; estado.textContent='Consultando folio SM2…';
+    try{
+      const j=await api('sm2Prueba',{op:'loteVer',folio:consulta.id});
+      if(!vigente()) return;
+      const f=j?.solicitud;
+      if(!j?.ok||!f||String(f.folio)!==consulta.id||String(f.periodo)!==String(periodo)||String(f.cc)!==String(centro)){
+        estado.textContent='No encontré ese folio SM2 en el ámbito consultado.';
+        return;
+      }
+      const nombres={EN_REVISION:'En revisión UPO',OBSERVADA:'Observada',CONFORME:'Conformidad técnica'};
+      const eventos={ENVIADA:'Envío a UPO',OBSERVADA:'Observación',REENVIADA:'Reenvío',CONFORME:'Conformidad técnica',APLICADO:'Aplicación'};
+      const hist=(Array.isArray(j.historial)?j.historial:[]).slice().sort((a,b)=>Number(a.version||0)-Number(b.version||0));
+      const ultima=hist.at(-1), observacion=hist.slice().reverse().find(h=>h.evento==='OBSERVADA'&&h.comentario);
+      const orden='SM2-'+periodo+'-'+consulta.id;
+      estado.textContent=orden+' · '+centro+' · '+(j.aplicacion?'Aplicada al PA2 de prueba':nombres[f.estado]||'Estado no disponible');
+      const li=elemento('li','');
+      li.append(elemento('strong',f.aoi||'AOI no disponible'),
+        elemento('div','Registró: '+(f.solicitante||'No disponible')+' · '+fechaLima(f.creado)));
+      if(ultima) li.append(elemento('div','Última actuación: '+(eventos[ultima.evento]||'Movimiento')+
+        ' · '+(ultima.actor||'Usuario no disponible')+' · '+fechaLima(ultima.fecha)));
+      if(observacion) li.append(elemento('div',(f.estado==='OBSERVADA'?'Motivo de observación: ':'Última observación del historial: ')+observacion.comentario));
+      if(hist.length){
+        const detalle=elemento('details',''), items=elemento('ol','');
+        detalle.append(elemento('summary','Ver historial del folio'),items);
+        hist.forEach(h=>items.append(elemento('li',(eventos[h.evento]||'Movimiento')+' · '+(h.actor||'Usuario no disponible')+
+          ' · '+fechaLima(h.fecha)+(h.comentario?' · '+h.comentario:''))));
+        li.append(detalle);
+      }
+      const b=elemento('button',rol==='UNIDAD'?'Abrir Mis solicitudes':'Abrir Bandeja');
+      b.type='button'; b.className='btn sec sm';
+      b.onclick=()=>{if(vigente()){irTab('nmp'); document.querySelector('[data-bandeja-grupo="sSm2"]')?.click();}};
+      li.append(b);lista.append(li);
+    }catch{if(vigente()) estado.textContent='No pude consultar el folio. Intenta nuevamente.';}
+    finally{btn.disabled=false;sel.disabled=false;}
+  }
   sel.onchange = () => { lista.replaceChildren(); estado.textContent = 'Consulta el mes seleccionado.'; };
   form.onsubmit = e => { e.preventDefault(); consultar(); };
   btn.onclick = e => { e.preventDefault(); consultar(); };
@@ -78,10 +146,15 @@ function pintarAsistentePoi() {
     if (!vigente() || sel.disabled) return;
     const consulta=POIChat.interpretar(pregunta.value,meses);
     lista.replaceChildren();
+    const folio=POIChat.folio(pregunta.value);
+    if(folio) return buscarFolio(folio);
+    const q=POIChat.normal(pregunta.value);
+    if (/\b(donde|en que modulo)\b/.test(q)&&/\bfinancier/.test(q)) consulta.guia='seg';
     if (consulta.guia) {
       const guias={
         sm2:['Ve a Reprogramación física (SM2). Allí puedes consultar la programación vigente y el historial de folios.','sm2'],
         nmp:['En Mis solicitudes (Unidad) o Bandeja (sectorista o jefatura), elige notas de modificación presupuestal, certificaciones o reprogramaciones.','nmp'],
+        seg:['En Ejecución financiera puedes consultar los montos del corte y su fuente.','seg'],
         sgm:['En Seguimiento físico, selecciona el mes y abre la ficha desde el nombre de la actividad. Allí encontrarás SM1 y SM4.','sgm']
       };
       const [frase,tab]=guias[consulta.guia];
@@ -92,6 +165,10 @@ function pintarAsistentePoi() {
         b.onclick=()=>{if(vigente()) irTab(tab);};
         li.append(b); lista.append(li);
       }
+      return;
+    }
+    if(/\b(folio|sm2)\b/.test(q)&&!consulta.detalle){
+      estado.textContent='Indica el folio SM2, por ejemplo «SM2-2027-11». Para otras solicitudes, usa la Bandeja.';
       return;
     }
     if (/\b(financier[oa]s?|devengad\w*|pim|pia|siaf|presupuest\w*)\b/.test(POIChat.normal(pregunta.value)) || (consulta.tema==='sm2' && !consulta.detalle) || consulta.tema==='nmp') {
