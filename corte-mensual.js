@@ -37,13 +37,16 @@ var POICorte=(()=>{
         ' · Partidas comparables: '+num(v?.comparadas)+'/'+num(v?.partidas)+'</small>')+
         '</td><td>'+num(x.validadas)+' / '+num(x.esperadas)+'</td><td>'+e(x.ceplan?.referencia||'Pendiente')+'</td></tr>';
     }).join('');
+    const n=(d.unidades||[]).length, listas=(d.unidades||[]).filter(x=>x.esperadas>0&&x.validadas===x.esperadas).length;
+    const tabla='<div class="tw"><table class="cm-tabla"><thead><tr><th>Unidad</th><th>SM3 fijado</th><th>Fichas validadas</th><th>CEPLAN</th></tr></thead><tbody>'+filas+'</tbody></table></div>';
     return '<div class="poi-inicio-cab"><div><h2>Corte mensual único</h2><p>'+e(mesNombre(ctx.mes))+' '+e(ctx.periodo)+' · '+e(ctx.cc||'Institucional')+'</p></div>'+
       '<span class="poi-inicio-chip">'+(d.cerrado?'Consolidado':d.activo?'En seguimiento':'Sin iniciar')+'</span></div>'+
-      '<ol class="poi-inicio-pasos">'+labels.map((l,i)=>'<li><strong>'+e(l)+'</strong><p>'+
+      '<ol class="poi-inicio-pasos cm-pasos">'+labels.map((l,i)=>'<li'+(ok[i]?' class="listo"':'')+'><strong>'+e(l)+'</strong><p>'+
         (ok[i]?'Completado':i===1&&d.activo?'Pendiente para el cierre':i===2&&d.abiertoSM1?'Registro abierto':i===ok.indexOf(false)&&!d.activo?'Siguiente paso':'Pendiente')+'</p><small>'+e(responsables[i])+'</small></li>').join('')+'</ol>'+
-      (d.versionMeta?'<p class="hint">Referencia de la meta congelada: <strong>'+e(d.versionMeta)+'</strong>.</p>':'<p>Este mes no tiene un corte gestionado. Si ya operó como piloto anterior, se conserva por separado.</p>')+
+      (d.versionMeta?'<p class="hint">Referencia de la meta congelada: <strong>'+e(String(d.versionMeta).replace(/[.\s]+$/,''))+'</strong>.</p>':'<p>Este mes no tiene un corte gestionado. Si ya operó como piloto anterior, se conserva por separado.</p>')+
       (d.activo&&!ok[1]?'<p class="hint">El registro físico no requiere SM3. El SM3 del mismo mes sí es obligatorio para el cierre consolidado. Si el extracto no identifica partidas de una unidad, Presupuesto debe conciliar la diferencia. No se registra como ejecución cero.</p>':'')+
-      (filas?'<div class="tw"><table><thead><tr><th>Unidad</th><th>SM3 fijado</th><th>Fichas validadas</th><th>CEPLAN</th></tr></thead><tbody>'+filas+'</tbody></table></div>':'')+
+      // Con varias unidades la tabla va plegada: el resumen dice cuántas ya validaron sus fichas.
+      (!filas?'':n===1?tabla:'<details class="cm-unidades"><summary>Avance por unidad <small>'+listas+' de '+n+' con todas sus fichas validadas</small></summary>'+tabla+'</details>')+
       (u && !d.cerrado && d.abiertoSM1 && ['ADMIN','UNIDAD','SEC_UPO'].includes(ctx.rol)?
         '<p><button type="button" class="btn sec" data-cm-seguir>Abrir seguimiento de este mes</button></p>':'')+
       (a?'<form data-cm-form><fieldset><legend>'+e(a[1])+'</legend>'+
