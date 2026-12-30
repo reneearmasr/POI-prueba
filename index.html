@@ -610,6 +610,7 @@ table.pm-t{font-size:12.5px}
 <link rel="stylesheet" href="seguimiento-fisico.css?v=9">
 <link rel="stylesheet" href="reporte-gerencial.css?v=2">
 <link rel="stylesheet" href="menu-poi.css?v=2">
+<link rel="stylesheet" href="locadores-cert.css?v=1">
 </head>
 <body>
 <div class="poi-test-notice">COPIA DE PRUEBA <span>·</span> Lo que hagas aquí no cambia el POI real</div>
@@ -861,6 +862,7 @@ table.pm-t{font-size:12.5px}
 <script src="reporte-gerencial.js?v=2"></script>
 <script src="asistente-poi.js?v=1"></script>
 <script src="alta-usuarios-poi.js?v=1"></script>
+<script src="locadores-cert.js?v=1"></script>
 <script>
 var CFG = window.POI_CONFIG || {};
 var API = String(CFG.url || '').replace(/\/+$/, '') + '/rest/v1/rpc/poi_api_prueba';
@@ -4233,7 +4235,7 @@ function certGuardar() {
   certEstado();
 }
 // Deja el formulario en blanco; el avance guardado en el portal se conserva
-function certLimpiar() { S.certL = []; S.certAs = ''; S.certJu = ''; S.certB = {}; S.certEd = null; try { sessionStorage.removeItem(certClaveS()); guardaPrueba.removeItem(certClave()); } catch (e) {} }
+function certLimpiar() { locReiniciar(); S.certL = []; S.certAs = ''; S.certJu = ''; S.certB = {}; S.certEd = null; try { sessionStorage.removeItem(certClaveS()); guardaPrueba.removeItem(certClave()); } catch (e) {} }
 function certEstado() {
   var c = $('ctEst'), g = $('bCtGua'), b = S.certB || {}, suc = certSucia(), ro = S.periodo && S.periodo.estado === 'CERRADO'; if (!c || !g) return;
   g.classList.toggle('hidden', !certEnBase()); g.disabled = !!ro || !suc || !!b.guardando; $('bCtCan').disabled = certVacia() && !b.bid;
@@ -4286,7 +4288,7 @@ function cancelarCert() {
 window.addEventListener('beforeunload', function (ev) { if (certSucia()) { ev.preventDefault(); ev.returnValue = ''; } });
 function certCargar() {
   if (S.certCc === S.cc + '|' + S.per) return;
-  S.certCc = S.cc + '|' + S.per; S.certL = []; S.certAs = ''; S.certJu = ''; S.certAj = null; S.certSel = { act: '', ao: '', tar: '', m: {} }; S.certEd = null; S.certB = {};
+  S.certCc = S.cc + '|' + S.per; S.certL = []; S.certAs = ''; S.certJu = ''; S.certAj = null; S.certSel = { act: '', ao: '', tar: '', m: {} }; S.certEd = null; S.certB = {}; locReiniciar();
   if (certEnBase()) try { var ses = JSON.parse(sessionStorage.getItem(certClaveS()) || 'null'); if (ses) { certPoner(ses.d); S.certB = ses.b || {}; delete S.certB.guardando; return; } } catch (e) {}
   // Borradores guardados antes sin el área: solo se recuperan si todas sus líneas son de esta área
   try { var vk = 'poi.cert.' + S.per + '.', v = S.cc && guardaPrueba.getItem(vk); if (v) { var vl = (JSON.parse(v).lineas || []).filter(function (l) { return l.id_rec; }); if (vl.length && vl.every(function (l) { return recId(l.id_rec); })) { if (!guardaPrueba.getItem(certClave())) guardaPrueba.setItem(certClave(), v); guardaPrueba.removeItem(vk); } } } catch (e) {}
@@ -4334,7 +4336,7 @@ function enlazarCertSel() {
     var ids = Object.keys(q.m), orden = recsCert().map(function (r) { return r.id; }), ini = S.certL.length;
     // cada recurso entra junto a los de su misma tarea
     orden.filter(function (id) { return ids.indexOf(id) >= 0; }).forEach(function (id) {
-      var l = nuevaLinea(), r = recId(id), pos = -1; l.id_rec = id;
+      var l = nuevaLinea(), r = recId(id), pos = -1; l.id_rec = id; locAbrir(id);
       S.certL.forEach(function (x, i) { var y = x.id_rec && recId(x.id_rec); if (y && y.id_ao === r.id_ao && y.tarea === r.tarea) pos = i; });
       S.certL.splice(pos < 0 ? S.certL.length : pos + 1, 0, l);
     });
@@ -4360,7 +4362,7 @@ function pintarCert() {
       (otras.length ? '<div class="panel"><h2>Solicitudes resueltas</h2><div class="lst">' + otras.map(function (c) { return certItemHtml(c, false); }).join('') + '</div></div>' : '');
     enlazarCertLista(box); return;
   }
-  certCargar();
+  certCargar(); locOrdenar();
   var recs = recsCert(), ro = S.periodo && S.periodo.estado === 'CERRADO';
   var opcs = function (sel) { return '<option value="">Recurso del PA 3…</option>' + recs.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === sel ? ' selected' : '') + '>' + esc(codRec(r) + ' · ' + r.nombre) + '</option>'; }).join(''); };
   var inp = function (l, c, cls, ph) { return '<input class="' + (cls || 'sx') + ' c-in" data-c="' + c + '" value="' + esc(l[c] == null ? '' : l[c]) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '>'; };
@@ -4376,12 +4378,13 @@ function pintarCert() {
     '<h3 class="ct-p">2. Asunto y justificación</h3><label for="ctAs">Asunto o requerimiento</label><input class="inp" id="ctAs" value="' + esc(S.certAs || '') + '" placeholder="Ej. Requerimiento 42 locadores de servicio">' +
     '<label for="ctJu">Justificación de la certificación (va en el Anexo N° 04)</label><textarea class="inp" id="ctJu" rows="3" placeholder="Finalidad para la que se pide el crédito presupuestario">' + esc(S.certJu || '') + '</textarea>' +
     '<p class="hint">Sustento que se adjunta por SGD. <b>Bienes y servicios:</b> TdR o especificaciones técnicas, pedido SIGA, cuadro comparativo o indagación de mercado, solicitud formal del área y, si es tecnología, opinión técnica de la UTI. <b>Personal:</b> reporte «Presupuesto Anual del Personal» del AIRHSP.</p>' +
-    '<h3 class="ct-p" id="ctDetTit">3. Detalle de la solicitud</h3><p class="hint">Completa los datos y la cuantía de cada línea. Si un recurso es para varias personas o proveedores, duplica su línea con ⧉.</p>' +
+    '<h3 class="ct-p" id="ctDetTit">3. Detalle de la solicitud</h3><p class="hint">Completa los datos y la cuantía de cada línea. Los recursos de <b>locadores</b> (clasificador ' + LOC_CLAS + ') se abren con «Ingresar locadores» para registrar a cada persona. En los demás, si son varios proveedores, duplica la línea con ⧉.</p>' +
     '<div class="acts"><label class="btn sec sm" for="fCt">Importar Excel del formato</label><input type="file" id="fCt" accept=".xlsx,.xls" class="vh"><span class="msg" id="ctImp"></span></div>' +
-    '<div class="tw"><table class="ct"><thead><tr><th>#</th><th class="l">Recurso (PA 3)</th><th>Fuente</th><th>Clasificador</th><th>Código ítem SIGA</th><th>Descripción ítem SIGA</th><th>Órgano</th><th>Descripción del objeto del servicio</th><th>N° armadas</th><th>Plazo (días)</th><th>Nombre</th><th>RUC</th><th>Teléfono</th><th>Correo</th><th>DNI</th><th>Valor de la cuantía (S/)</th><th></th></tr></thead><tbody>' +
+    locCajas() + '<div class="tw' + (S.certL.length && S.certL.every(esLoc) ? ' hidden' : '') + '"><table class="ct"><thead><tr><th>#</th><th class="l">Recurso (PA 3)</th><th>Fuente</th><th>Clasificador</th><th>Código ítem SIGA</th><th>Descripción ítem SIGA</th><th>Órgano</th><th>Descripción del objeto del servicio</th><th>N° armadas</th><th>Plazo (días)</th><th>Nombre</th><th>RUC</th><th>Teléfono</th><th>Correo</th><th>DNI</th><th>Valor de la cuantía (S/)</th><th></th></tr></thead><tbody>' +
     (S.certL.length ? '' : '<tr><td class="l" colspan="17"><span class="hint">Aún no hay líneas. Elige los recursos en el paso 1' + (recs.length ? '' : ' cuando se importe el PA') + ' o importa el Excel del formato.</span></td></tr>') +
     S.certL.map(function (l, i) {
-      var r = l.id_rec && recId(l.id_rec), d = r ? datosRec(r) : null, ant = i && S.certL[i - 1].id_rec && recId(S.certL[i - 1].id_rec), a = r && aoDe(r.id_ao);
+      if (esLoc(l)) return '';
+      var r = l.id_rec && recId(l.id_rec), d = r ? datosRec(r) : null, prv = S.certL.slice(0, i).filter(function (x) { return !esLoc(x); }).pop(), ant = prv && prv.id_rec && recId(prv.id_rec), a = r && aoDe(r.id_ao);
       return (r && !(ant && ant.id_ao === r.id_ao && ant.tarea === r.tarea) ? '<tr class="ct-g"><td class="l" colspan="17"><div><b>' + esc(actDe(a).n) + '</b><span>Sec_func <b>' + esc(d.sec_func) + '</b>' + (actDe(a).n !== nAoNom(a) ? ' · ' + esc(nAoNom(a)) : '') + ' · Tarea <b>' + esc(d.tarea) + '</b> ' + esc(d.tarea_nombre) + '</span></div></td></tr>' : '') +
         '<tr data-i="' + i + '"' + (l.id_rec && !r ? ' class="bad"' : '') + '><td class="num">' + (i + 1) + '</td><td class="l">' + (r && S.certEd !== l ? '<span class="mono">' + esc(codRec(r)) + '</span> · ' + esc(r.nombre) + ' <button class="mini c-cam" type="button" title="Cambiar el recurso de esta línea">Cambiar</button>' : '<select class="c-rec" aria-label="Recurso de la línea ' + (i + 1) + '">' + opcs(l.id_rec) + '</select>') + (l.ref && !r ? '<div class="uo dn">No existe en el PA 3: ' + esc(l.ref) + '</div>' : '') + '</td>' +
         '<td>' + (d ? esc(d.fuente) : '') + '</td><td class="mono">' + (d ? esc(d.clasificador) : '') + '</td>' +
@@ -4551,6 +4554,7 @@ function enlazarCert(box) {
     tr.querySelector('.c-dup').onclick = function () { var c = nuevaLinea(l); c.nombre = ''; c.ruc = ''; c.telefono = ''; c.correo = ''; c.dni = ''; S.certL.splice(+tr.dataset.i + 1, 0, c); certGuardar(); pintarCert(); };
     tr.querySelector('.c-del').onclick = function () { S.certL.splice(+tr.dataset.i, 1); certGuardar(); pintarCert(); };
   });
+  enlazarLoc(box);
   $('bCtXls').onclick = function () { var b = this; b.disabled = true; cargarExcelJS(function () { xlsCert(certBorrador()).then(function () { b.disabled = false; }, function () { b.disabled = false; }); }); };
   $('bCertGo').onclick = enviarCert;
 }
@@ -4571,13 +4575,15 @@ function enviarCert() {
   if (vias.OA && vias.OGRH) err.push('Separa la solicitud en dos: una con los gastos de personal (van por OGRH) y otra con los bienes, servicios y activos (van por OA).');
   S.certL.forEach(function (l, i) {
     if (!l.id_rec || !recId(l.id_rec)) err.push('Línea ' + (i + 1) + ': elige el recurso del PA 3.');
+    if (esLoc(l)) return; // los locadores se revisan por persona
     if (!(Number(l.monto) > 0)) err.push('Línea ' + (i + 1) + ': escribe el valor de la cuantía.');
     if (l.dni && !/^\d{8}$/.test(String(l.dni).trim())) err.push('Línea ' + (i + 1) + ': el DNI debe tener 8 dígitos.');
     if (l.ruc && !/^\d{11}$/.test(String(l.ruc).trim())) err.push('Línea ' + (i + 1) + ': el RUC debe tener 11 dígitos.');
   });
-  if (err.length) { m.className = 'msg bad'; m.textContent = 'Revisa la solicitud:'; det.innerHTML = err.slice(0, 20).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join(''); return; }
+  err = err.concat(locErrores());
+  if (err.length) { m.className = 'msg bad'; m.textContent = 'Revisa la solicitud:'; det.innerHTML = err.slice(0, 20).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + (err.length > 20 ? '<li>Y ' + (err.length - 20) + ' observaciones más.</li>' : ''); return; }
   var tot = S.certL.reduce(function (s, l) { return s + (Number(l.monto) || 0); }, 0);
-  if (!confirm('Se enviará a ' + dest + (dest === 'OPP' ? '' : ', que la deriva a OPP,') + ' la solicitud de certificación de ' + S.certL.length + (S.certL.length === 1 ? ' línea' : ' líneas') + ' por S/ ' + fmtS(tot) + '. ¿Continuar?')) return;
+  if (!confirm('Se enviará a ' + dest + (dest === 'OPP' ? '' : ', que la deriva a OPP,') + ' la solicitud de certificación de ' + S.certL.length + (S.certL.length === 1 ? ' línea' : ' líneas') + ' por S/ ' + fmtS(tot) + '.' + locAvisos() + '\n\n¿Continuar?')) return;
   var b = $('bCertGo'); b.disabled = true; m.className = 'msg'; m.textContent = 'Enviando…';
   api('enviarCert', { asunto: S.certAs || '', justificacion: S.certJu || '', borrador: (S.certB && S.certB.bid) || '', items: S.certL.map(function (l) { var o = { id_rec: l.id_rec }; CERT_CAMPOS.forEach(function (c) { o[c] = String(l[c] == null ? '' : l[c]).trim(); }); return o; }) }).then(function (j) {
     b.disabled = false;
@@ -4618,7 +4624,7 @@ function importarCert(f) {
           nuevas.push(l);
         }
         if (!nuevas.length) throw new Error('El archivo no tiene líneas.');
-        S.certL = S.certL.concat(nuevas); certGuardar(); pintarCert();
+        S.certL = S.certL.filter(function (l) { return !(esLoc(l) && locVacia(l) && nuevas.some(function (x) { return x.id_rec === l.id_rec; })); }).concat(nuevas); certGuardar(); pintarCert();
         var m2 = $('ctImp'); m2.className = 'msg ' + (sinRec ? 'bad' : 'ok'); m2.textContent = nuevas.length + ' líneas importadas de ' + f.name + (sinRec ? '. ' + sinRec + ' con un recurso que no existe en el PA 3: elige el recurso en esas líneas.' : '.');
       } catch (e) { msg.className = 'msg bad'; msg.textContent = e.message; }
     });
