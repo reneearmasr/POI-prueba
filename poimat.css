@@ -113,3 +113,9 @@
 .sm2-lista-folios p{margin:3px 0 0}
 .sm2-bandeja-detalle:not([hidden]),.sm2-bandeja-anterior:not([hidden]){margin:12px 0 0;border:1px solid #d3e2f4;border-radius:8px;padding:12px;overflow-wrap:anywhere}
 .sm2-bandeja-anterior summary{cursor:pointer;color:#18375e;font-weight:600}
+
+/* Distingue valores retomados de folios previos frente a cambios del borrador. */
+.sm2-anexo-tabla .sm2-anterior,.sm2-muestra-anterior{background:#cdeee7;color:#084c43;font-weight:700}
+.sm2-anexo-tabla td.sm2-anterior .sm2-mes{background:#e2f6f1;border-color:#5b998a;color:#084c43}
+.sm2-anexo-tabla td.sm2-cambio .sm2-mes,.sm2-muestra-nueva{background:#ffe196;color:#3a2907}
+.sm2-muestra-anterior,.sm2-muestra-nueva{border-radius:4px;padding:2px 5px}
