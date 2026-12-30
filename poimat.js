@@ -87,26 +87,39 @@ var POIMat = (function () {
     function recorrer(n) {
       var hijos=n.hijos.map(recorrer), antes=n.valores, despues=antes, afectado=false;
       var cambio=cambios?.get(n.key) || (n.key===key ? v : null);
-      if(cambio){
+      var aplicables=n.tipo==='Actividad'
+        ? (hijos.some(function(h){return si(h.n.representativa);}) ? hijos.filter(function(h){return si(h.n.representativa);}) : hijos)
+        : hijos.filter(function(h){return h.n.contribuye && !h.n.huerfano;});
+      var cambianHijos=aplicables.some(function(h){return h.afectado;});
+      var sumarTarea=n.tipo==='Tarea' && cambianHijos;
+      if(cambio && !sumarTarea){
         despues=cambio;
         afectado=antes.some(function(x,i){return x!==despues[i];});
-      } else if (!n.propio && hijos.some(function(h){return h.afectado;})){
-        var aplicables=n.tipo==='Actividad'
-          ? (hijos.some(function(h){return si(h.n.representativa);}) ? hijos.filter(function(h){return si(h.n.representativa);}) : hijos)
-          : hijos.filter(function(h){return h.n.contribuye && !h.n.huerfano;});
-        if(aplicables.some(function(h){return h.afectado;})){
-          var unidad=um(n.um);
-          if(!unidad || aplicables.some(function(h){return um(h.n.um)!==unidad || !completo(h.antes) || !completo(h.despues) || h.bloqueado;})){
-            avisos.push('No se recalculó '+n.tipo+' '+n.id+': faltan metas completas o unidades de medida compatibles.');
-            return {n:n,hijos:hijos,antes:antes,despues:despues,afectado:true,bloqueado:true};
+      } else if(cambianHijos && (!n.propio || sumarTarea)){
+        var unidad=um(n.um);
+        if(!unidad || aplicables.some(function(h){return um(h.n.um)!==unidad || !completo(h.antes) || !completo(h.despues) || h.bloqueado;})){
+          avisos.push('No se recalculó '+n.tipo+' '+n.id+': faltan metas completas o unidades de medida compatibles.');
+          return {n:n,hijos:hijos,antes:antes,despues:despues,afectado:true,bloqueado:true};
+        }
+        var sumAntes=sumas(aplicables.map(function(h){return {valores:h.antes};}));
+        var sumDespues=sumas(aplicables.map(function(h){return {valores:h.despues};}));
+        if(sumarTarea && (n.propio || cambio)){
+          // Una meta directa no oculta la suma de acciones aportantes en los meses modificados.
+          // Los otros meses y la programación de origen conservan sus cifras.
+          despues=antes.map(function(x,i){
+            return aplicables.some(function(h){return h.antes[i]!==h.despues[i];}) ? sumDespues[i] : (cambio ? cambio[i] : x);
+          });
+          if(cambio && cambio.some(function(x,i){return x!==antes[i] && x!==despues[i];})){
+            avisos.push('En '+n.tipo+' '+n.id+' prevalece la suma de las acciones contribuyentes en los meses reprogramados por acción.');
           }
-          antes=sumas(aplicables.map(function(h){return {valores:h.antes};}));
-          despues=sumas(aplicables.map(function(h){return {valores:h.despues};}));
-          afectado=antes.some(function(x,i){return x!==despues[i];});
+        } else {
+          antes=sumAntes;
+          despues=sumDespues;
           if(n.valores.some(function(x,i){return x!==antes[i];})){
             avisos.push('La programación comparativa de '+n.tipo+' '+n.id+' se calculó a partir de sus niveles contribuyentes; puede diferir del valor registrado en PA2.');
           }
         }
+        afectado=antes.some(function(x,i){return x!==despues[i];});
       }
       return {n:n,hijos:hijos,antes:antes,despues:despues,afectado:afectado};
     }
