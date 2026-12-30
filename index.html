@@ -893,13 +893,13 @@ table.pm-t{font-size:12.5px}
 <div class="loading hidden" id="load">Cargando…</div>
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
-<script src="corte-mensual.js?v=1"></script>
+<script src="corte-mensual.js?v=2"></script>
 <script src="inicio-poi.js?v=5"></script>
-<script src="poimat.js?v=21"></script>
-<script src="contribucion-poi.js?v=1"></script>
-<script src="seguimiento-fisico.js?v=11"></script>
-<script src="reporte-gerencial.js?v=3"></script>
-<script src="asistente-poi.js?v=1"></script>
+<script src="poimat.js?v=22"></script>
+<script src="contribucion-poi.js?v=2"></script>
+<script src="seguimiento-fisico.js?v=12"></script>
+<script src="reporte-gerencial.js?v=4"></script>
+<script src="asistente-poi.js?v=2"></script>
 <script src="alta-usuarios-poi.js?v=1"></script>
 <script src="locadores-cert.js?v=1"></script>
 <script>
@@ -1157,7 +1157,7 @@ function pintarCmn() {
   $('cmnBox').innerHTML = '<p class="empty">Cargando el Cuadro de Necesidades…</p>';
   api('cmn').then(function (j) {
     if (!j.ok) { $('cmnBox').innerHTML = '<p class="empty">' + esc(j.error || 'No se pudo cargar.') + '</p>'; return; }
-    var intro = '<div class="panel"><h2>Cuadro Multianual de Necesidades (CMN)</h2><p class="sub">El POI Multianual es insumo del CMN (fase de identificación) y el costeo de cada actividad sale de valorizar sus bienes y servicios (Guía CEPLAN, tabla 9). Aquí se comparal PA 3 con el CMN del SIGA por actividad (meta), clasificador y año. Solo entran bienes y servicios (2.3) y activos (2.6); personal (2.1), pensiones (2.2) y CAS se costean aparte.</p>' +
+    var intro = '<div class="panel"><h2>Cuadro Multianual de Necesidades (CMN)</h2><p class="sub">El POI Multianual es insumo del CMN (fase de identificación) y el costeo de cada actividad sale de valorizar sus bienes y servicios (Guía CEPLAN, tabla 9). Aquí se compara el PA 3 con el CMN del SIGA por actividad (meta), clasificador y año. Solo entran bienes y servicios (2.3) y activos (2.6); personal (2.1), pensiones (2.2) y CAS se costean aparte.</p>' +
       '<ol class="circ"><li><b>POI Multianual</b><span>Actividades, metas y costeo (PA 1–PA 3)</span></li><li><b>CMN · identificación</b><span>Ítems SIGA de cada recurso</span></li><li><b>Programación de presupuesto</b><span>Techo APM y proyecto de ley</span></li><li><b>PIA y POI Anual</b><span>Consistencia y PAC</span></li></ol></div>';
     var html = intro + (opp && !S.cc ? cmnResumen(j) : cmnCentro(j)) + cmnReportes() + (opp ? cmnCarga() : '');
     $('cmnBox').innerHTML = html;
@@ -1181,9 +1181,20 @@ function cmnCentro(j) {
   var yrs = (j.anios || []).map(String), Y = S.cmnY && YS.indexOf(S.cmnY) >= 0 ? S.cmnY : YS[0]; S.cmnY = Y;
   var fs = (j.filas || []).filter(function (f) { return String(f.anio) === Y; }), car = yrs.indexOf(Y) >= 0;
   var aos = {}; (S.data.aos || []).forEach(function (a) { aos[a.id_ao] = a; });
-  var grupos = {}; fs.forEach(function (f) { var k = f.id_ao || ('meta ' + f.meta); (grupos[k] = grupos[k] || []).push(f); });
+  var grupos;
   var nmps = {}; if (Y === YS[0]) (j.nmp || []).forEach(function (x) { nmps[x.id_ao + '|' + ck(x.clasificador)] = x.notas; });
   var est = function (f) { var e = estCmn(f, car), nt = nmps[f.id_ao + '|' + ck(f.clasificador)]; return e[0] === 'warn' && nt ? ['info', 'Falta actualizar el CMN por ' + nt, e[2]] : e; }, hayNmp = Object.keys(nmps).length;
+  var fil = ['todos', 'warn', 'info', 'ok', 'neu'].indexOf(S.cmnFiltro) >= 0 ? S.cmnFiltro : 'todos';
+  var visibles = fs.filter(function(f){return fil === 'todos' || est(f)[0] === fil;});
+  grupos = Object.create(null);
+  visibles.forEach(function(f){var k=f.id_ao || ('meta ' + f.meta); (grupos[k] = grupos[k] || []).push(f);});
+  var items = new Map();
+  (j.items || []).forEach(function(i){
+    if (String(i.anio) !== String(Y)) return;
+    var k = JSON.stringify([String(i.meta || ''), ck(i.clasificador)]);
+    if (!items.has(k)) items.set(k, []);
+    items.get(k).push(i);
+  });
   var T = { p: 0, n: 0, c: 0, d: 0, x: 0 }; fs.forEach(function (f) { var e = est(f); T.p += +f.prio; T.c += +f.cmn; if (e[0] === 'warn') { T.d += Math.abs(e[2]); T.x++; } });
   var cab = '<div class="panel"><h2>Cuadre POI – CMN · ' + esc(S.cc || (S.sesion && S.sesion.cc) || '') + '</h2><p class="sub">' +
     (yrs.length ? 'CMN del SIGA cargado para ' + yrs.join(', ') + '. El cuadre compara el CMN con lo programado en el PA 3, con tolerancia de S/ 1.' : 'Aún no se ha cargado el CMN del SIGA para este centro de costo. Mientras tanto se muestra el costeo del POI que irá al CMN. Registra el código de ítem SIGA de cada recurso en el PA 3 para facilitar el cruce.') + '</p>' +
@@ -1191,12 +1202,20 @@ function cmnCentro(j) {
     '<div class="cmn-k"><div><span>Programado POI ' + Y + '</span><b class="num">S/ ' + fmt(T.p) + '</b></div><div><span>CMN SIGA</span><b class="num">' + (car ? 'S/ ' + fmt(T.c) : '—') + '</b></div><div><span>Por cuadrar</span><b class="num ' + (!car ? '' : T.x ? 'dn' : 'd0') + '">' + (!car ? '—' : T.x ? T.x + (T.x === 1 ? ' partida' : ' partidas') + ' · S/ ' + fmt(T.d) : hayNmp ? 'Solo por NMP' : 'Todo cuadra') + '</b></div></div>' +
     (hayNmp ? '<p class="hint">' + hayNmp + (hayNmp === 1 ? ' partida difiere' : ' partidas difieren') + ' solo por notas de modificación aprobadas. No deja incompleta la actividad: coordina con Abastecimiento la actualización del CMN.</p>' : '');
   if (!fs.length) return cab + '<p class="empty">No hay bienes, servicios ni activos programados para ' + Y + '.</p></div>';
+  cab += '<div class="acts"><label for="cmnFiltroEstado">Estado del cuadre</label> <select id="cmnFiltroEstado" class="inp">' +
+    [['todos','Todos'],['warn','Por conciliar'],['info','Pendiente por nota de modificación'],['ok','Conciliado'],['neu','Archivo no cargado']].map(function(x){
+      return '<option value="' + x[0] + '"' + (x[0] === fil ? ' selected' : '') + '>' + x[1] + '</option>';
+    }).join('') + '</select><span class="hint" role="status">' + visibles.length + ' de ' + fs.length + ' partidas</span></div>';
+  if (!visibles.length) return cab + '<p class="empty">No hay partidas con este estado en ' + esc(Y) + '.</p></div>';
   return cab + '<div class="tw"><table class="cmn-t"><thead><tr><th class="l">Clasificador</th><th>Programado POI (S/)</th><th>CMN SIGA (S/)</th><th>Diferencia (S/)</th><th>Estado</th></tr></thead><tbody>' +
     Object.keys(grupos).map(function (k) {
       var a = aos[k], tit = a ? '<b>' + esc(k) + '</b> · ' + esc(a.nombre_ao || a.finalidad) + ' <span class="hint">meta ' + esc(grupos[k][0].meta || '') + '</span>' : '<b>Meta ' + esc(grupos[k][0].meta || '?') + ' del CMN</b> <span class="hint">no coincide con ninguna actividad (sec_func) de este centro de costo</span>';
       return '<tr class="grp"><td class="l" colspan="5">' + tit + '</td></tr>' + grupos[k].map(function (f) {
         var e = est(f), tot = r2(+f.prio), d = e[2];
-        return '<tr><td class="l mono">' + esc(f.clasificador) + (f.desc ? ' <span class="hint">' + esc(f.desc) + '</span>' : '') + '</td><td class="num"><b>' + fmt2(tot) + '</b></td><td class="num">' + (car ? fmt2(f.cmn) + (f.items ? ' <span class="hint">(' + f.items + ' ítems)</span>' : '') : '—') + '</td><td class="num ' + (car ? (e[0] === 'ok' ? 'd0' : 'dn') : '') + '">' + (car ? fmt2(d) : '—') + '</td><td><span class="chip ' + e[0] + '">' + e[1] + '</span></td></tr>';
+        var detalle = car && f.meta != null && f.clasificador ? items.get(JSON.stringify([String(f.meta), ck(f.clasificador)])) || [] : [];
+        var detalleHtml = detalle.length ? '<details><summary>Ver ' + detalle.length + ' ítem(s) SIGA</summary><ul>' +
+          detalle.map(function(i){return '<li>' + esc(i.item || 'Sin código') + ' · ' + esc(i.desc || 'Sin descripción') + ' · S/ ' + esc(fmt2(i.total)) + '</li>';}).join('') + '</ul></details>' : '';
+        return '<tr><td class="l mono">' + esc(f.clasificador) + (f.desc ? ' <span class="hint">' + esc(f.desc) + '</span>' : '') + '</td><td class="num"><b>' + fmt2(tot) + '</b></td><td class="num">' + (car ? fmt2(f.cmn) + (f.items ? ' <span class="hint">(' + f.items + ' ítems)</span>' : '') : '—') + '</td><td class="num ' + (car ? (e[0] === 'ok' ? 'd0' : 'dn') : '') + '">' + (car ? fmt2(d) : '—') + '</td><td><span class="chip ' + e[0] + '">' + esc(e[1]) + '</span>' + detalleHtml + '</td></tr>';
       }).join('');
     }).join('') + '</tbody></table></div></div>';
 }
@@ -1215,6 +1234,10 @@ function cmnCarga() {
 function enlazarCmn(j) {
   $('cmnBox').querySelectorAll('[data-cy]').forEach(function (b) { b.onclick = function () { S.cmnY = b.dataset.cy; $('cmnBox').querySelector('.panel:nth-child(2)').outerHTML = cmnCentro(j); enlazarCmn(j); }; });
   $('cmnBox').querySelectorAll('.cmn-t tr[data-cc]').forEach(function (tr) { tr.onclick = function () { elegirCentroPoi(tr.dataset.cc); }; });
+  if ($('cmnFiltroEstado')) $('cmnFiltroEstado').onchange = function () {
+    S.cmnFiltro = this.value; $('cmnBox').querySelector('.panel:nth-child(2)').outerHTML = cmnCentro(j);
+    enlazarCmn(j); $('cmnFiltroEstado')?.focus();
+  };
   if ($('bCmnPoi')) $('bCmnPoi').onclick = descargarCmnPoi;
   if ($('fCmn')) {
     var rel = function () { var f = $('fCmn').files[0]; if (f) leerCmn(f); };
@@ -4649,7 +4672,7 @@ function enlazarCertLista(box) {
       else if (est === 'DERIVADO') { siaf = prompt('Derivar ' + num + ' a OPP.\nN° de CCP del SIAF (opcional):', (certNum(num) || {}).siaf || ''); if (siaf === null) return; siaf = siaf.trim(); if (siaf && !/^\d{1,10}$/.test(siaf)) { alert('El N° de CCP del SIAF solo lleva números (hasta 10 dígitos). No se derivó ' + num + '.'); return; } }
       else {
         var ca = certNum(num) || {};
-        if (!confirm(ca.base ? '¿Aprobar la ' + CERT_TIPO[ca.tipo].toLowerCase() + ' ' + num + ' de ' + ca.base + ' por S/ ' + fmtS(Math.abs(ca.total)) + '?' + (ca.tipo === 'REBAJA' ? '\n\nVerifica antes en el SIAF que ese monto no esté comprometido. Al aprobarla, el saldo queda disponible para el área.' : '') : '¿Aprobar la certificación ' + num + '?')) return;
+        if (!confirm(ca.base ? '¿Aprobar la ' + CERT_TIPO[ca.tipo].toLowerCase() + ' ' + num + ' de ' + ca.base + ' por S/ ' + fmtS(Math.abs(ca.total)) + '?' + (ca.tipo === 'REBAJA' ? '\n\nVerifica antes en el SIAF que ese monto no esté comprometido. Al aprobarla, el saldo queda disponible para el área.' : '') : '¿Aprobar la certificación ' + num + (Number.isFinite(Number(ca.total)) && ca.total != null ? ' por S/ ' + fmtS(ca.total) : '') + '? Verifica el saldo por certificar en el SIAF antes de confirmar.')) return;
       }
       b.disabled = true;
       var parametros = { numero: num, estado: est, observacion: obs, siaf: siaf };
@@ -5088,9 +5111,7 @@ var REP = [
     ['Actividades, tareas y recursos', 'Una fila por recurso del PA 3, con su actividad, tarea, clasificador y programación mensual.', 'Descargar Excel', function (b) { repPoi(xlsActividades, b); }, true],
     ['Programación financiera mensual', 'Una fila por meta, rubro y clasificador, con los doce meses.', 'Descargar Excel', function (b) { repPoi(xlsProgramacion, b); }, true],
     ['Plan de gestión', 'Intervenciones del Plan de gestión con la acción del POI que las ejecuta, su meta y su presupuesto.', 'Descargar Excel', repPlan],
-    ['Base completa del POI', 'Todas las tablas del portal, de todas las unidades, en un solo Excel.', 'Descargar Excel', function () { repAviso(''); $('bExp').click(); }, true]]],
-  ['Presentaciones', []],
-  ['Otros reportes', []]];
+    ['Base completa del POI', 'Todas las tablas del portal, de todas las unidades, en un solo Excel.', 'Descargar Excel', function () { repAviso(''); $('bExp').click(); }, true]]]];
 function pintarGerencial() { if(window.POIGerencial) POIGerencial.pintar($('rgPoi')); }
 function pintarRep() {
   var opp = esAdminPoi();
@@ -5287,8 +5308,8 @@ $('bCl').onclick = function () {
 };
 
 </script>
-<script src="seguimiento.js?v=10"></script>
-<script src="bandeja-procesos.js?v=1"></script>
+<script src="seguimiento.js?v=11"></script>
+<script src="bandeja-procesos.js?v=2"></script>
 <script>if (S.token) { $('bLogin').disabled = true; cargar(); }</script>
 </body>
 </html>

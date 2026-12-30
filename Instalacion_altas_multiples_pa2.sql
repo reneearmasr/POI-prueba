@@ -166,13 +166,19 @@ end $acl$;
 
 -- Añade solo las tres operaciones al router instalado. Ante diferencias incompatibles, revierte todo.
 do $parche$
-declare ddl text:=pg_get_functiondef('poi_prueba.api(jsonb)'::regprocedure);
+declare
+  ddl text:=pg_get_functiondef('poi_prueba.api(jsonb)'::regprocedure);
+  permiso_anterior constant text:=$q$'sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar') and not poi_prueba.roles_accion($q$;
+  permiso_nuevo constant text:=$q$'sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion($q$;
 begin
   if strpos(ddl,$q$poi_prueba.pa2_lote_api(s,rol_poi,cc,per,p)$q$)>0 then return; end if;
-  if strpos(ddl,$q$('sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar')$q$)=0 or strpos(ddl,$q$  perform set_config('poi_prueba.usuario', coalesce(s ->> 'u', ''), true), set_config('poi_prueba.accion', accion, true);$q$)=0 or strpos(ddl,$q$'crear_usuario_disponible',rol_poi='ADMIN');$q$)=0 then
+  -- Se conserva el prefijo completo de excepciones (p. ej. reporteGerencial) y la llamada existente a roles_accion.
+  if length(ddl)-length(replace(ddl,permiso_anterior,''))<>length(permiso_anterior)
+      or strpos(ddl,$q$  perform set_config('poi_prueba.usuario', coalesce(s ->> 'u', ''), true), set_config('poi_prueba.accion', accion, true);$q$)=0
+      or strpos(ddl,$q$'crear_usuario_disponible',rol_poi='ADMIN');$q$)=0 then
     raise exception 'El router instalado no es compatible. No se aplicó el cambio.';
   end if;
-  ddl:=replace(ddl,$q$('sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar')$q$,$q$('sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote')$q$);
+  ddl:=replace(ddl,permiso_anterior,permiso_nuevo);
   ddl:=replace(ddl,$q$  perform set_config('poi_prueba.usuario', coalesce(s ->> 'u', ''), true), set_config('poi_prueba.accion', accion, true);$q$,$q$  if accion in ('pa2AltaLote','pa2AltasRevision','pa2ResolverLote') then
     if not v2 then perform poi_prueba.falla('Las altas PA2 requieren una cuenta nominal.'); end if;
     perform set_config('poi_prueba.usuario',coalesce(s->>'u',''),true), set_config('poi_prueba.accion',accion,true);

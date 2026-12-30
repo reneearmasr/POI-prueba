@@ -28,10 +28,11 @@ var POICorte=(()=>{
   }
   function render(d,ctx){
     const labels=['Meta física cerrada','SM3 del mes','SM1/SM4 validados','Constancia CEPLAN','Consolidado UPO'];
+    const responsables=['Administrador del corte','Presupuesto','Unidad orgánica y sectorista UPO','Unidad orgánica','Administrador del corte (consolidado UPO)'];
     const u=d.unidades?.find(x=>x.cc===ctx.cc), ok=estados(d,u), a=accion(d,ctx);
     const filas=(d.unidades||[]).map(x=>{
       const f=x.sm3?.financiera, v=f?.unidades?.find(y=>y.cc===x.cc);
-      return '<tr><th scope="row">'+e(x.cc)+'</th><td>'+(!f?'Pendiente':e(x.sm3.referencia)+(f.simulado?' · Simulado':'')+
+      return '<tr><th scope="row">'+e(x.cc)+'</th><td>'+(!f?'Pendiente de confirmación':e(x.sm3.referencia)+(f.simulado?' · Simulado':'')+
         '<br><small>Corte: '+e(f.fecha)+' · Devengado: '+num(v?.dev)+' · PIM: '+num(v?.pim)+
         ' · Partidas comparables: '+num(v?.comparadas)+'/'+num(v?.partidas)+'</small>')+
         '</td><td>'+num(x.validadas)+' / '+num(x.esperadas)+'</td><td>'+e(x.ceplan?.referencia||'Pendiente')+'</td></tr>';
@@ -39,8 +40,9 @@ var POICorte=(()=>{
     return '<div class="poi-inicio-cab"><div><h2>Corte mensual único</h2><p>'+e(mesNombre(ctx.mes))+' '+e(ctx.periodo)+' · '+e(ctx.cc||'Institucional')+'</p></div>'+
       '<span class="poi-inicio-chip">'+(d.cerrado?'Consolidado':d.activo?'En seguimiento':'Sin iniciar')+'</span></div>'+
       '<ol class="poi-inicio-pasos">'+labels.map((l,i)=>'<li><strong>'+e(l)+'</strong><p>'+
-        (ok[i]?'Completado':i===ok.indexOf(false)?'Siguiente paso':'Pendiente')+'</p></li>').join('')+'</ol>'+
+        (ok[i]?'Completado':i===ok.indexOf(false)?'Siguiente paso':'Pendiente')+'</p><small>'+e(responsables[i])+'</small></li>').join('')+'</ol>'+
       (d.versionMeta?'<p class="hint">Referencia de la meta congelada: <strong>'+e(d.versionMeta)+'</strong>.</p>':'<p>Este mes no tiene un corte gestionado. Si ya operó como piloto anterior, se conserva por separado.</p>')+
+      (d.activo&&!ok[1]?'<p class="hint">Si el extracto no identifica partidas de una unidad, Presupuesto debe conciliar la diferencia. No se registra como ejecución cero.</p>':'')+
       (filas?'<div class="tw"><table><thead><tr><th>Unidad</th><th>SM3 fijado</th><th>Fichas validadas</th><th>CEPLAN</th></tr></thead><tbody>'+filas+'</tbody></table></div>':'')+
       (u?.sm3 && !d.cerrado && d.abiertoSM1 && ['ADMIN','UNIDAD','SEC_UPO'].includes(ctx.rol)?
         '<p><button type="button" class="btn sec" data-cm-seguir>Abrir seguimiento de este mes</button></p>':'')+
@@ -48,15 +50,33 @@ var POICorte=(()=>{
         (a[2]?'<label>'+e(a[2])+' <input class="inp" name="referencia" maxlength="300" required></label>':'')+
         '<button type="submit" class="btn">Confirmar '+e(a[1].toLowerCase())+'</button></fieldset></form>':'')+
       (d.informe?'<p>Informe mensual: <strong>'+e(d.informe)+'</strong>.</p>':'')+
-      (d.consolidado?.length?'<button class="btn sec" type="button" data-cm-descarga>Descargar consolidado del corte (JSON)</button>':'')+
+      (d.consolidado?.length?'<button class="btn sec" type="button" data-cm-descarga>Descargar consolidado del corte (Excel)</button>':'')+
       '<p class="msg" data-cm-msg role="status"></p>';
   }
-  function descarga(d,ctx){
-    const b=new Blob([JSON.stringify({periodo:ctx.periodo,mes:ctx.mes,versionMeta:d.versionMeta,
-      informe:d.informe,financieraInstitucional:d.financieraInstitucional,unidades:d.consolidado},null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(b), l=document.createElement('a');
-    l.href=url;l.download='POI_Corte_'+ctx.periodo+'-'+String(ctx.mes).padStart(2,'0')+'.json';
-    l.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  function libroCorte(xlsx,d,ctx){
+    const wb=xlsx.utils.book_new();
+    const agregar=(nombre,rows)=>xlsx.utils.book_append_sheet(wb,xlsx.utils.aoa_to_sheet(rows),nombre);
+    agregar('Corte',[
+      ['Campo','Valor'],['Periodo',ctx.periodo],['Mes',ctx.mes],['Ámbito',ctx.cc||'Institucional'],
+      ['Versión PA2 congelada',d.versionMeta],['Informe del corte UPO',d.informe],
+      ['Fuente financiera','Extracto SIAF congelado · SM3'],['Fuente física','Fichas SM1 y SM4 validadas'],
+      ['CEPLAN','Constancia registrada por referencia. No implica sincronización con CEPLAN.']
+    ]);
+    agregar('Ejecución física',[
+      ['Centro','AOI','Unidad de medida','Meta congelada','Ejecutado validado','Versión de ficha','Sustento SM4','Medidas SM4'],
+      ...(d.consolidado||[]).flatMap(u=>(u.fisica||[]).map(r=>[u.cc,r.aoi,r.um,r.meta,r.ejecutado,r.fichaVersion,r.sustento,r.medidas]))
+    ]);
+    const ref=new Map((d.consolidado||[]).map(u=>[u.cc,u.sm3?.referencia]));
+    const fuentes=ctx.cc?(d.consolidado||[]).map(u=>u.sm3?.financiera).filter(Boolean):[d.financieraInstitucional].filter(Boolean);
+    agregar('Ejecución financiera',[
+      ['Centro','Fecha de corte SIAF','Fecha de carga','Origen','PIM','Devengado acumulado','Partidas SIAF',
+        'Partidas conciliadas','Solo PA3','Devengado comparable','PA3 comparable','Referencia SM3'],
+      ...fuentes.flatMap(f=>(f.unidades||[]).map(r=>[r.cc||'Sin centro inequívoco',f.fecha,f.cargado,f.simulado?'Simulado':'No marcado como simulado',
+        r.pim,r.dev,r.partidas,r.comparadas,r.solo_pa3,r.dev_par,r.prg_par,ref.get(r.cc)]))
+    ]);
+    agregar('Constancias CEPLAN',[['Centro','Referencia','Fecha de registro'],
+      ...(d.consolidado||[]).map(u=>[u.cc,u.ceplan?.referencia,u.ceplan?.fecha])]);
+    return wb;
   }
   async function pintar(root,opts={}){
     if(!root||!S.data?.roles_v2||!S.sesion)return;
@@ -75,7 +95,16 @@ var POICorte=(()=>{
       const seguir=root.querySelector('[data-cm-seguir]');
       if(seguir)seguir.onclick=()=>{SM1.mes=ctx.mes-1;SM1.datos=null;SM1.error='';irTab('sgm');};
       const boton=root.querySelector('[data-cm-descarga]');
-      if(boton)boton.onclick=()=>descarga(d,ctx);
+      if(boton)boton.onclick=()=>{
+        if(!vigente())return;
+        cargarXlsx(()=>{
+          if(!vigente())return;
+          try {
+            const xlsx=window.XLSX;
+            xlsx.writeFile(libroCorte(xlsx,d,ctx),'POI_Corte_'+ctx.periodo+'-'+String(ctx.mes).padStart(2,'0')+'.xlsx');
+          } catch {msg.textContent='No se pudo generar el Excel de este corte.';}
+        });
+      };
       if(form)form.onsubmit=async ev=>{
         ev.preventDefault();
         if(!vigente())return;
@@ -91,5 +120,5 @@ var POICorte=(()=>{
       };
     }catch{if(vigente())root.textContent='No se pudo consultar el corte mensual.';}
   }
-  return {render,accion,estados,pintar};
+  return {render,accion,estados,pintar,libroCorte};
 })();

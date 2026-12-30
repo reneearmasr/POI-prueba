@@ -103,9 +103,45 @@ var POIGerencial = (() => {
     return '<section class="rg-grafico"><h4>'+titulo+'</h4><p class="rg-nota">'+esc(detalle)+'</p>'+leyenda+visual+
       '<details class="rg-detalle"><summary>Ver datos de la evolución</summary>'+accesible+'</details></section>';
   }
+  // La API de corte aplica el rol y el centro antes de entregar cada instantánea.
+  function instantanea(c,mes,centro){
+    const financiero=centro?c.unidades?.find(u=>u.cc===centro)?.sm3?.financiera:c.financieraInstitucional;
+    const filas=(c.consolidado||[]).filter(u=>!centro||u.cc===centro).flatMap(u=>
+      (u.fisica||[]).map(a=>({cc:u.cc,aoi:a.aoi,meta:a.meta,avance:a.ejecutado,estado:'VALIDADO',
+        um:a.um,sustento:a.sustento,medidas:a.medidas})));
+    return {mes,financiera:financiero||{estado:'sin_datos',unidades:[]},fisica:filas};
+  }
+  function reporteCongelado(actual,historico,mes,periodo,centro){
+    const data=instantanea(actual,mes,centro);
+    if(!actual.cerrado)return {...data,financiera:{estado:'sin_datos',unidades:[]},periodo,ambito:centro||null,gestionado:true,enCierre:true,
+      poi:{nombre:actual.versionMeta,estado:'En cierre'}};
+    const cortes=historico.filter(c=>c.ok&&c.cerrado).map(c=>instantanea(c,c.mes,centro)).concat(data);
+    const anterior=cortes.find(c=>c.mes===mes-1);
+    const previo=new Map((anterior?.fisica||[]).map(a=>[JSON.stringify([a.cc,a.aoi]),a]));
+    return {...data,periodo,ambito:centro||null,gestionado:true,
+      poi:{nombre:actual.versionMeta,estado:'Consolidado'},informe:actual.informe,
+      fisica:data.fisica.map(a=>{
+        const v=previo.get(JSON.stringify([a.cc,a.aoi]));
+        return v&&v.um&&v.um===a.um?{...a,metaAnterior:v.meta,avanceAnterior:v.avance}:a;
+      }),
+      evolucion:{
+        fisica:cortes.map(c=>{const v=fisica(c.fisica,c.mes);return {m:c.mes,esperadas:v.total,validadas:v.validas,evaluadas:v.medibles,cumplen:v.cumple};}),
+        financiera:cortes.filter(c=>c.financiera.estado==='disponible').map(c=>{
+          const q=financiera(c.financiera);
+          return {m:c.mes,devengado:q.dev,pim:q.pim,comparadas:q.comparadas,
+            parcial:!c.financiera.finMes,simulado:!!c.financiera.simulado};
+        })
+      }};
+  }
   function evolucion(d){
     const fis=d.evolucion?.fisica, fin=d.evolucion?.financiera;
     if(d.sinSerieGestionada)return {fin:'',fis:'',aviso:'La evolución histórica no se recalcula con metas o extractos nuevos cuando existen cortes mensuales congelados.'};
+    if(d.gestionado&&fis&&fin)return {
+      fin:grafico('Evolución financiera por cierre','Saldos acumulados congelados al cierre de cada mes. No se reconstruyen meses faltantes.', 'Base de comparación',fin,
+        [{nom:'Devengado acumulado',valor:r=>r.devengado},{nom:'PIM al corte',valor:r=>r.pim}],'moneda',d.mes),
+      fis:grafico('Evolución del cumplimiento físico','Solo fichas y metas del corte consolidado de cada mes.', 'Base de cumplimiento',fis,
+        [{nom:'Cumplimiento de metas',valor:r=>razon(r.cumplen,r.evaluadas)},{nom:'Cobertura validada',valor:r=>razon(r.validadas,r.esperadas)}],'pct',d.mes),
+      aviso:fin.some(r=>r.simulado)?'La serie incluye extractos de prueba simulados.':''};
     if(!fis||!fin)return {fin:'',fis:'',aviso:'Las series mensuales requieren la actualización del dashboard en Supabase de pruebas.'};
     return {fin:grafico('Evolución financiera mensual','Montos mensuales en soles según el extracto disponible. PA3 y devengado comparable comparten las partidas del mes; el extracto no conserva un PIM histórico. * Corte parcial.',
       'Base de comparación',fin,[{nom:'Devengado SIAF',valor:r=>r.devengado},{nom:'Devengado comparable',valor:r=>r.dev_par},{nom:'Programado PA3 comparable',valor:r=>r.prg_par}],'moneda',d.mes),
@@ -123,7 +159,7 @@ var POIGerencial = (() => {
         (orden==='alto'?(b.pimPct??-Infinity)-(a.pimPct??-Infinity):orden==='plan'?(a.senal??Infinity)-(b.senal??Infinity):(a.pimPct??Infinity)-(b.pimPct??Infinity))
         || a.cc.localeCompare(b.cc));
       if(!l.length)return '<p class="rg-nota">Ninguna unidad cumple este filtro.</p>';
-      return tabla(['Unidad orgánica','PIM devengado','Devengado / PIM','Logro vs PA3','Semáforo vs PA3','Partidas comparables'],(todo?l:l.slice(0,10)).map(r=>
+      return tabla(['Unidad orgánica','% devengado del PIM','Devengado / PIM (S/)','Logro vs PA3','Semáforo vs PA3','Partidas comparables'],(todo?l:l.slice(0,10)).map(r=>
         '<tr><th scope="row">'+esc(r.cc)+'</th><td class="rg-barras"><strong>'+esc(porcentaje(r.pimPct))+'</strong>'+
         (r.pimPct===null?'':'<div aria-hidden="true"><b style="width:'+Math.max(0,Math.min(100,r.pimPct))+'%"></b></div>')+
         '</td><td>'+esc(moneda(r.dev)+' de '+moneda(r.pim))+'</td><td>'+esc(porcentaje(r.cumplimiento))+'</td><td>'+chip(r.senal)+'</td><td>'+r.comparadas+' de '+r.partidas+(r.solo_pa3?' · '+r.solo_pa3+' solo PA3':'')+'</td></tr>'),'Comparativo por unidad orgánica')+(l.length>10?'<button type="button" class="btn sec sm rg-mas" data-rg-mas aria-expanded="'+todo+'">'+(todo?'Mostrar solo 10':'Mostrar '+l.length+' unidades')+'</button>':'');
@@ -158,7 +194,7 @@ var POIGerencial = (() => {
     const obsFin=f.estado!=='disponible'?problema:(!f.finMes?'Corte dentro del mes: se muestra el devengado al día del extracto. La comparación contra todo el mes se habilita con un corte de fin de mes.':
       'La brecha compara SIAF y PA3 solo en partidas con correspondencia. '+q.comparadas+' de '+q.partidas+' partidas SIAF comparables'+
       (f.soloPA3?' · '+cantidad(f.soloPA3,'partida solo en PA3','partidas solo en PA3'):'')+(q.sinCentro?' · '+cantidad(q.sinCentro,'partida SIAF sin centro inequívoco','partidas SIAF sin centro inequívoco'):'')+'.');
-    const notas=['Financiero: SIAF y PA3 del mismo año y mes; sin repartir gasto entre actividades.','Físico: avance validado mensual frente a la programación PA2 vigente consultada; no reconstruye versiones históricas.'];
+    const notas=['Financiero: SIAF y PA3 del mismo año y mes; sin repartir gasto entre actividades.',d.gestionado?'Físico: avance mensual validado sobre la versión PA2 congelada de este corte.':'Físico: avance validado mensual frente a la programación PA2 vigente consultada; no reconstruye versiones históricas.'];
     const finHtml=panel('rgFin','Ejecución financiera','Acumulada al corte',[
       tarjeta(titulos.financiero[0],finV?porcentaje(razon(q.dev,q.pim)):'—',!finV?problema:
         (q.dev===null||q.pim===null?'Devengado o PIM incompletos en el ámbito.':moneda(q.dev)+' de '+moneda(q.pim)+(q.pim<=0?' · PIM no positivo':'') )),
@@ -193,12 +229,12 @@ var POIGerencial = (() => {
           cruce.map(r=>'<tr><th scope="row">'+esc(r.cc)+'</th><td>−'+esc(moneda(-r.brecha))+'</td><td>'+físicos.get(r.cc)+'</td></tr>'),'Unidades con ambos rezagos')+'</section>';
     }
     const arch=d.poi?.versionArchivada;
-    return '<div class="rg-at-jump" aria-label="Secciones del tablero"><button type="button" class="btn sec sm" data-rg-jump="rgFin">Ejecución financiera</button>'+
+    return (d.gestionado?'<p class="rg-nota">'+(d.enCierre?'Corte en cierre. Los indicadores consolidados se habilitan al completar todos los pasos.':'Lectura congelada del corte'+(d.informe?' · '+esc(d.informe):'')+'.')+' <button type="button" class="btn sec sm" data-rg-corte>Ver estado del corte mensual</button></p>':'')+'<div class="rg-at-jump" aria-label="Secciones del tablero"><button type="button" class="btn sec sm" data-rg-jump="rgFin">Ejecución financiera</button>'+
       '<button type="button" class="btn sec sm" data-rg-jump="rgFis">Ejecución física</button>'+
       ((f.unidades||[]).some(r=>r.cc)?'<button type="button" class="btn sec sm" data-rg-jump="rgCompTit">Comparativo por unidad</button>':'')+'</div>'+
       '<dl class="rg-meta"><div><dt>Mes de corte</dt><dd>'+esc(mes)+'</dd></div><div><dt>Extracto SIAF</dt><dd>'+esc(fecha(f.fecha))+
       (f.simulado?' <span class="rg-aviso">Simulado</span>':'')+'</dd><dd class="rg-subfecha">Carga: '+esc(hora(f.cargado))+'</dd></div>'+
-      '<div><dt>Programación consultada</dt><dd>'+esc((d.poi?.nombre||'POI '+d.periodo)+(d.poi?.estado?' · '+d.poi.estado:''))+'</dd><dd class="rg-subfecha">Último cambio de ficha AO: '+esc(hora(d.poi?.ultimaAO))+'</dd></div></dl>'+
+      '<div><dt>Programación consultada</dt><dd>'+esc((d.poi?.nombre||'POI '+d.periodo)+(d.poi?.estado?' · '+d.poi.estado:''))+'</dd>'+(!d.gestionado?'<dd class="rg-subfecha">Último cambio de ficha AO: '+esc(hora(d.poi?.ultimaAO))+'</dd>':'')+'</div></dl>'+
       (arch?'<p class="rg-nota">Última versión archivada: '+esc(arch.nombre)+(arch.etapa?' · '+esc(arch.etapa):'')+' ('+esc(hora(arch.fecha))+'). No se usa como base histórica de este reporte.</p>':'')+
       (ev.aviso?'<p class="rg-nota">'+esc(ev.aviso)+'</p>':'')+alertas(d,p,q)+cruceHtml+finHtml+fisHtml+'<p class="rg-fuentes">'+esc(notas.join(' '))+'</p>';
   }
@@ -221,6 +257,8 @@ var POIGerencial = (() => {
     if(ambito)ambito.value=st.global?'I':'U';
     function presentar(d) {
       cont.innerHTML=render(d);
+      const enlace=cont.querySelector('[data-rg-corte]');
+      if(enlace)enlace.onclick=()=>{S.inicioMes=d.mes-1;irTab('inicio');document.getElementById('inicio-corte-mensual')?.scrollIntoView({block:'start'});};
       const tabla=tablaUnidades(d), orden=cont.querySelector('[data-rg-orden]'), filtro=cont.querySelector('[data-rg-alertas]');
       cont.querySelectorAll('[data-rg-jump]').forEach(b=>b.onclick=()=>{
         const h=document.getElementById(b.dataset.rgJump);if(h){h.focus({preventScroll:true});h.scrollIntoView({block:'start'});}
@@ -241,8 +279,23 @@ var POIGerencial = (() => {
       try{
         const d=await api('reporteGerencial',{periodo:anio,mes:st.mes,institucional:st.global});
         if(!root.isConnected||turno!==actualiza||estado!==st||S.token!==token)return;
-        if(d?.gestionado && typeof POICorte!=='undefined'){
-          st.datos=null; await POICorte.pintar(cont,{mes:d.mes,institucional:st.global}); return;
+        if(d?.gestionado){
+          const centro=st.global?'':S.cc, m=Number(d.mes);
+          if(!Number.isInteger(m)||m<1||m>12)throw Error('El mes del corte no es válido.');
+          const vigente=()=>root.isConnected&&turno===actualiza&&estado===st&&S.token===token;
+          const corte=mes=>api('corteMensual',{op:'estado',mes,institucional:!centro});
+          const actual=await corte(m);
+          if(!vigente())return;
+          if(!actual?.ok||!actual.activo)throw Error('No se obtuvo el corte mensual congelado.');
+          const previos=[];
+          for(let i=1;actual.cerrado&&i<m;i+=4){
+            const lote=Array.from({length:Math.min(m-i,4)},(_,j)=>i+j);
+            const datos=await Promise.allSettled(lote.map(mes=>corte(mes).then(r=>({...r,mes}))));
+            if(!vigente())return;
+            previos.push(...datos.filter(r=>r.status==='fulfilled').map(r=>r.value));
+          }
+          st.datos=reporteCongelado(actual,previos,m,anio,centro);
+          presentar(st.datos);return;
         }
         if(!d?.ok)throw Error(d?.error||'No se obtuvo el reporte.');
         st.datos=d;presentar(d);
@@ -259,5 +312,5 @@ var POIGerencial = (() => {
     btn.onclick=carga;
     if(st.datos)presentar(st.datos);else carga();
   }
-  return {fisica,financiera,render,pintar,semaforo};
+  return {fisica,financiera,render,pintar,semaforo,reporteCongelado};
 })();

@@ -257,7 +257,7 @@ function resolverFolioSm2(base,s){
   return POIMat.anual(v,n.acum)===POIMat.monto(s.anual_propuesta)?{n:n,v:v}:null;
 }
 const sm2TituloAnexo='ANEXO SM2: REPROGRAMACIÓN FÍSICA';
-const sm2LeyendaAnexo='Repr.: representatividad registrada en PA2. Acum.: meta acumulable. Las metas superiores se calculan solo con los niveles que contribuyen y tienen unidades compatibles. Las celdas resaltadas muestran cambios. «—» indica un dato no disponible.';
+const sm2LeyendaAnexo='Repr.: representatividad registrada en PA2. Acum.: meta acumulable. Las metas superiores se calculan solo con los niveles que contribuyen y tienen unidades compatibles. Programación: meta PA2 de referencia. Reprogramación: propuesta SM2 de prueba, sin aplicación sobre la meta vigente, incluso si UPO dio conformidad. Las celdas resaltadas muestran cambios. «—» indica un dato no disponible.';
 function marcaAnexoSm2(v){return v==null||v===''?'—':(/^(si|sí|true|1|x)$/i.test(String(v).trim())?'Sí':'No');}
 
 // La pantalla y el Excel comparten los mismos datos numéricos y reglas del Anexo.
@@ -481,6 +481,8 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
             '</strong><p>'+esc(f.aoi)+' · '+(!base?etiquetaBandejaSm2(f):esc(etiquetaSm2Prueba(f)))+' · '+esc(f.celdas)+' '+(Number(f.celdas)===1?'cambio':'cambios')+
             '</p></div><button class="btn sec sm" type="button" data-folio-sm2="'+esc(f.folio)+'" aria-expanded="false" aria-label="Ver '+esc(etiqueta(f))+'">Ver detalle</button></li>').join('')+
             '</ul><section class="sm2-bandeja-detalle" data-detalle-sm2 hidden aria-live="polite"></section>':'<p>No hay solicitudes '+(soloConforme?'con conformidad técnica ':'')+'en este ámbito.</p>');
+        if(!base && typeof POIBandeja!=='undefined')POIBandeja.filtrarEstados(host.querySelector('.sm2-lista-folios'),
+          filas.map(f=>f.estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f)));
         const slot=host.querySelector('[data-detalle-sm2]'), botones=host.querySelectorAll('[data-folio-sm2]');
         botones.forEach(b=>{b.onclick=()=>{
           const abrirDetalle=b.getAttribute('aria-expanded')!=='true';
@@ -734,8 +736,8 @@ function pintarSm2() {
     det.innerHTML=(puedeVer?'<div class="acts"><button class="btn sec" type="button" id="sm2-ver-remitidas">Ver solicitudes remitidas</button></div>':'')+
       (consultaFallida?'<p class="hint">No se pudieron verificar los folios remitidos. Puedes trabajar el borrador y volver a consultar.</p>':'')+
       '<p class="hint">'+(cerrado?'Periodo cerrado: solo consulta.':!permitido?'Tu perfil es de solo consulta.':mes<0?'Selecciona una fecha válida del año para simular.':!elegibles.size?
-      'No hay metas directas completas para editar.': 'Edita en la fila Reprogramación desde '+mesLabel+' hasta Dic. Los meses anteriores están bloqueados y los niveles calculados se actualizan automáticamente.')+'</p>'+
-      (arrastre?.origen.size?'<p class="hint"><b class="sm2-muestra-anterior">Verde: reprogramación anterior</b> · <b class="sm2-muestra-nueva">Amarillo: cambio nuevo</b>. Incluye folios en revisión o conformes; no cambia el POI vigente. Las celdas verdes identifican el folio de origen cuando corresponde.</p>':'')+
+      'No hay metas directas completas para editar.': 'Edita tu propuesta en la fila Reprogramación desde '+mesLabel+' hasta Dic. Los meses anteriores están bloqueados y los niveles calculados se actualizan automáticamente.')+'</p>'+
+      (arrastre?.origen.size?'<p class="hint"><b class="sm2-muestra-anterior">Verde: valor de una propuesta anterior</b> · <b class="sm2-muestra-nueva">Amarillo: cambio de este borrador</b>. Los folios en revisión o con conformidad técnica no modifican el POI vigente. Consulta el folio y el estado de origen en la celda resaltada cuando estén disponibles.</p>':'')+
       (arrastre?.descartados?'<p class="hint">No se arrastraron '+arrastre.descartados+' cambios cuya base ya no coincide con la programación vigente.</p>':'')+
       '<div id="sm2-matriz">'+anexoSm2(base,ambito,anio,{desde:mes,editables:abierta?elegibles:null,cambios:heredados,previos})+'</div>'+
       '<label for="sm2-sustento">Sustento de la propuesta</label><textarea class="inp" id="sm2-sustento" maxlength="2500" placeholder="Explica qué cambia y por qué."'+(abierta?'':' readonly')+'></textarea>'+
@@ -798,7 +800,7 @@ function pintarSm2() {
             c.classList.toggle('sm2-anterior',marca==='sm2-anterior');
             const o=prop && marca==='sm2-anterior' && arrastre?.origen.get(JSON.stringify([f.n.key,i]));
             c.title=o?(o.folio.startsWith('SM2-')?o.folio:'SM2-'+anio+'-'+o.folio)+' · '+etiquetaSm2Prueba(o):
-              marca==='sm2-anterior'?'Reprogramación anterior':marca==='sm2-cambio'&&previos?'Cambio nuevo':'';
+              marca==='sm2-anterior'?'Valor derivado de una propuesta anterior':marca==='sm2-cambio'&&previos?'Cambio nuevo':'';
             if(!c.firstElementChild)c.textContent=numeroMat(v[i]);
           });
           destino.total.textContent=numeroMat(POIMat.anual(v,f.n.acum));

@@ -66,6 +66,29 @@ var POIBandeja=(()=>{
     if(fisico)fis(lista,vigente,ambito,rol,mes);else fin(lista,vigente,ambito,rol,mes);
   }
   function vacio(el,s){el.innerHTML='<p class="empty">'+esc(s)+'</p>';}
+  // El recuento solo representa los trámites ya devueltos para este ámbito.
+  function filtrarEstados(lista,estados){
+    if(!lista)return;
+    const filas=[...lista.children], distintos=[...new Set(estados.filter(Boolean))];
+    if(!filas.length||filas.length!==estados.length||!distintos.length)return;
+    const doc=lista.ownerDocument, caja=doc.createElement('div');
+    caja.className='bandeja-filtros';caja.dataset.filtroBandeja='';
+    const label=doc.createElement('label'), select=doc.createElement('select'), total=doc.createElement('span');
+    label.textContent='Estado';select.className='inp';label.append(select);
+    total.className='hint';total.setAttribute('role','status');caja.append(label,total);
+    [null,...distintos].forEach((e,i)=>{
+      const opt=doc.createElement('option');opt.value=String(i);
+      opt.textContent=e||'Todos';select.append(opt);
+    });
+    const actualizar=()=>{
+      const e=distintos[Number(select.value)-1];let cantidad=0;
+      filas.forEach((el,i)=>{el.classList.toggle('hidden',!!e&&e!==estados[i]);if(!el.classList.contains('hidden'))cantidad++;});
+      total.textContent=cantidad+' de '+filas.length+' en este listado';
+    };
+    if(lista.previousElementSibling?.hasAttribute('data-filtro-bandeja'))lista.previousElementSibling.remove();
+    lista.before(caja);select.onchange=actualizar;actualizar();
+  }
+
   async function presupuesto(host,id,vigente){
     host.classList.remove('hidden');
     if(!S.cc){vacio(host,'Selecciona un centro autorizado.');return;}
@@ -80,11 +103,38 @@ var POIBandeja=(()=>{
       if(!n){
         S.data.bandejaCertAmbito=j.cert||[];
         target.innerHTML='<section class="panel" data-bandeja-presupuesto><h2>Solicitudes de certificación</h2><div class="lst">'+(j.cert?.length?j.cert.map(c=>certItemHtml(c,j.puedeAtender===true && c.estado==='ENVIADO')).join(''):'<p class="empty">No hay solicitudes en este grupo.</p>')+'</div></section>';
+        filtrarEstados(target.querySelector('.lst'),(j.cert||[]).map(c=>c.estado==='ENVIADO'?'Por revisar':c.estado));
         enlazarCertLista(target);return;
       }
       if(!j.nmp?.length){vacio(target,'No hay notas por revisar en este centro.');return;}
-      target.innerHTML='<ul class="bandeja-lista">'+j.nmp.map(x=>'<li><div><strong>'+esc(x.numero)+'</strong><p>'+esc(x.fecha)+' · '+esc(x.estado)+' · S/ '+fmt(x.credito)+'</p>'+(x.avisos||[]).map(a=>'<p class="hint">'+esc(a)+'</p>').join('')+'</div><div class="acts"><button class="btn sec sm" type="button" data-xls="'+esc(x.numero)+'">Anexos</button>'+(j.puedeAtender===true?['OBSERVADO','APROBADO'].map(e=>'<button type="button" class="btn '+(e==='OBSERVADO'?'sec ':'')+'sm" data-nota="'+esc(x.numero)+'" data-estado="'+e+'">'+(e==='OBSERVADO'?'Observar':'Aprobar')+'</button>').join(''):'')+'</div></li>').join('')+'</ul><p data-bandeja-msg role="status"></p>';
+      target.innerHTML='<ul class="bandeja-lista">'+j.nmp.map(x=>'<li><div><strong>'+esc(x.numero)+'</strong><p>'+esc(x.fecha)+' · '+esc(x.estado)+' · S/ '+fmt(x.credito)+'</p>'+(x.avisos||[]).map(a=>'<p class="hint">'+esc(a)+'</p>').join('')+'</div><div class="acts"><button class="btn sec sm" type="button" data-impacto-nmp="'+esc(x.numero)+'" aria-expanded="false">Ver impacto</button><button class="btn sec sm" type="button" data-xls="'+esc(x.numero)+'">Anexos</button>'+(j.puedeAtender===true?['OBSERVADO','APROBADO'].map(e=>'<button type="button" class="btn '+(e==='OBSERVADO'?'sec ':'')+'sm" data-nota="'+esc(x.numero)+'" data-estado="'+e+'">'+(e==='OBSERVADO'?'Observar':'Aprobar')+'</button>').join(''):'')+'</div></li>').join('')+'</ul><p data-bandeja-msg role="status"></p>';
+      filtrarEstados(target.querySelector('.bandeja-lista'),j.nmp.map(x=>x.estado));
       enlazarXls(target);
+      target.querySelectorAll('[data-impacto-nmp]').forEach(b=>b.onclick=async()=>{
+        const fila=b.closest('li'), anterior=fila.querySelector('[data-impacto-detalle]');
+        if(anterior){anterior.remove();b.setAttribute('aria-expanded','false');return;}
+        const panel=target.ownerDocument.createElement('div');
+        panel.dataset.impactoDetalle='';panel.setAttribute('role','status');
+        fila.append(panel);b.setAttribute('aria-expanded','true');panel.textContent='Consultando el impacto del expediente…';
+        try{
+          const j=await api('nmpAnexos',{numero:b.dataset.impactoNmp});
+          if(!vigente()||!panel.isConnected)return;
+          if(!j?.ok||String(j.cc)!==String(S.cc)||String(j.anio)!==String(S.per)||String(j.numero)!==b.dataset.impactoNmp){
+            panel.textContent='No se pudo verificar el detalle en este ámbito y periodo. No es un saldo confirmado.';return;
+          }
+          const val=v=>v!==null && v!=='' && v!==undefined && Number.isFinite(Number(v))?fmt(v):'—';
+          const total=v=>Array.isArray(v)&&v.length===12&&v.every(x=>x!==null&&x!==''&&Number.isFinite(Number(x)))?
+            val(v.reduce((a,x)=>a+Number(x),0)):'—';
+          const partidas=(j.filas||[]).map(x=>'<li>Secuencia '+esc(x.sec_func||'—')+' · '+esc(x.clasificador||'—')+
+            ' · Saldo al envío: S/ '+esc(val(x.saldo))+' · Crédito: S/ '+esc(val(x.credito))+
+            ' · Anulación: S/ '+esc(val(x.anulacion))+'</li>').join('');
+          const recursos=(j.recursos||[]).map(r=>'<li>'+esc(r.nombre||'Recurso')+' · PA3 antes: S/ '+esc(total(r.antes))+
+            ' · PA3 propuesto: S/ '+esc(total(r.despues))+'</li>').join('');
+          panel.innerHTML='<h3>Impacto declarado al envío</h3><p class="hint">No representa el saldo actual. Los anexos contienen el detalle del expediente.</p>'+
+            (partidas?'<ul>'+partidas+'</ul>':'<p>No hay partidas en el anexo de consulta.</p>')+(recursos?'<ul>'+recursos+'</ul>':'');
+        }catch{if(vigente()&&panel.isConnected)panel.textContent='No se pudo consultar el impacto del expediente.';}
+      });
+
       target.querySelectorAll('[data-nota]').forEach(b=>b.onclick=async()=>{
         const estado=b.dataset.estado, numero=b.dataset.nota;
         const observacion=estado==='OBSERVADO'?prompt('Motivo de observación para '+numero,''):'';
@@ -112,6 +162,7 @@ var POIBandeja=(()=>{
       if(!filas.length){vacio(el,'No hay fichas '+(unidad()?'enviadas ni observadas':'por revisar')+' para este mes.');return;}
       const base=new Map(POIFisico.arboles(j.gestionado?(j.baseCorte||{}):S.data,String(YS[0]),j.metas_contribucion===true).map(x=>[x.id,x.nombre]));
       el.innerHTML='<ul class="bandeja-lista">'+filas.map(x=>'<li><div><strong>'+esc(base.get(x.aoi)||x.aoi)+'</strong><p>'+esc(x.aoi)+' · '+esc(unidad()?(obs.includes(x.estado)?'Observado':'Enviado'):POIFisico.estados[x.estado])+'</p>'+(x.observacion?'<p>'+esc(x.observacion)+'</p>':'')+'</div><button class="btn sec sm" type="button" data-bandeja-ficha="'+esc(x.aoi)+'">'+(obs.includes(x.estado)&&unidad()?'Abrir para subsanar':'Abrir ficha')+'</button></li>').join('')+'</ul>';
+      filtrarEstados(el.querySelector('.bandeja-lista'),filas.map(x=>unidad()?(obs.includes(x.estado)?'Observado':'Enviado'):POIFisico.estados[x.estado]));
       el.querySelectorAll('[data-bandeja-ficha]').forEach(b=>b.onclick=()=>{
         if(!vigente())return;
         SM1.mes=m-1;SM1.ficha=b.dataset.bandejaFicha;SM1.datos=null;SM1.error='';SM1.hist=null;irTab('sgm');
@@ -137,5 +188,5 @@ var POIBandeja=(()=>{
       mostrar(u.length?'<ul class="bandeja-lista">'+u.map(x=>'<li><div><strong>'+esc(x.cc)+'</strong><p>'+esc(x.sm3?'SM3 confirmado · '+x.sm3.referencia:(rol==='SEC_UP'?'Por revisar · Falta confirmar SM3':'Pendiente de confirmación por Presupuesto'))+'</p></div></li>').join('')+'</ul>':'<p>El corte no tiene unidades en el ámbito seleccionado.</p>');
     }catch{if(vigente())mostrar('<p>No se pudo consultar el corte mensual.</p>');}
   }
-  return {sincronizar,pintar,filtrosFisicos};
+  return {sincronizar,pintar,filtrosFisicos,filtrarEstados};
 })();

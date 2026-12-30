@@ -10,6 +10,20 @@ window.POIContribucion = (function () {
     if (text!=null) el.textContent=text;
     return el;
   }
+  // Refleja los responsables por campo del flujo. La API conserva la autoridad para operar.
+  function rolValidador(campo) {
+    return ['tipo','variable'].includes(campo) ? 'Jefatura UPO' : 'Sectorista UPO';
+  }
+  function resumen(seccion, campos) {
+    var total=campos.length, validados=campos.filter(function(f){return f.estado==='Validado';}).length;
+    var p=nodo('p',validados+' de '+total+' campos validados. '+(validados===total?'Trazabilidad validada.':'Validación pendiente.'));
+    var pasos=nodo('dl');
+    [['producto','Producto o resultado'],['medio','Medio de verificación']].forEach(function(par){
+      var f=campos.find(function(x){return x.campo===par[0];});
+      if(f) pasos.append(nodo('dt',par[1]),nodo('dd',(f.valor || 'Sin registro')+' · '+f.estado+' · Valida: '+rolValidador(f.campo)));
+    });
+    seccion.append(p,pasos);
+  }
   function abrir(b) {
     var previo=document.getElementById('dlgContribPoi');
     if (previo?.open) previo.close();
@@ -21,7 +35,7 @@ window.POIContribucion = (function () {
     var cuerpo=nodo('div'), estado=nodo('p'); estado.setAttribute('role','status');
     var cerrar=nodo('button','Cerrar'); cerrar.type='button'; cerrar.className='btn sec sm';
     cerrar.onclick=function(){ dlg.close(); };
-    dlg.append(titulo,nodo('p',base.codigo+' · '+b.dataset.contribNombre),estado,cuerpo,cerrar);
+    dlg.append(titulo,nodo('p','Actividad '+base.ao+' · Acción '+base.codigo+' · '+b.dataset.contribNombre+' · '+cc+' · '+periodo),estado,cuerpo,cerrar);
     document.body.append(dlg);
     dlg.addEventListener('close',function(){ dlg.remove(); if(b.isConnected) b.focus(); });
     dlg.showModal();
@@ -40,12 +54,14 @@ window.POIContribucion = (function () {
           var llave=JSON.stringify([f.grupo,f.referencia]), seccion=secciones.get(llave);
           if(!seccion){
             seccion=nodo('fieldset');
-            seccion.append(nodo('legend',f.grupo+' · '+f.nombre));
+            var nombreVinculo=f.grupo==='PG'?'Intervención PG '+f.referencia:'Indicador PEI '+f.referencia+' · '+f.nombre;
+            seccion.append(nodo('legend',nombreVinculo));
+            resumen(seccion,j.campos.filter(function(x){return x.grupo===f.grupo&&x.referencia===f.referencia;}));
             cuerpo.append(seccion);secciones.set(llave,seccion);
           }
           var fila=nodo('div');
           var nombre=nodo(f.puede_formular?'label':'strong',f.etiqueta);
-          var msg=nodo('span',' · '+f.estado+(f.responsable_pendiente?' · Responsable sin asignar':''));
+          var msg=nodo('span',' · '+f.estado+' · Valida: '+rolValidador(f.campo)+(f.responsable_pendiente?' · Responsable sin asignar':''));
           fila.append(nombre,msg);
           var entrada;
           if(f.puede_formular){
