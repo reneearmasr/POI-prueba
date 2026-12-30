@@ -242,7 +242,7 @@ En **Ejecución**, debajo de cada recurso con locadores certificados aparece **L
 
 ## Alertas del día en Inicio
 
-Inicio muestra, en este orden: ámbito y mes, **Alertas de hoy**, resumen, corte mensual y el calendario de referencia plegado.
+Inicio muestra, en este orden: ámbito y mes, resumen, **Alertas de hoy**, corte mensual y el calendario de referencia plegado.
 
 - `Instalacion_alertas_poi.sql` (ya instalado) crea `poi_prueba.alertas_poi` y la acción de lectura `alertasPoi`. No usa IA ni devuelve nombres, RUC o DNI. Cada perfil recibe solo su ámbito; OA, UA y OGRH ven además lo que les toca derivar.
 - Reglas de la base: `supabase/funciones/alertas_poi.sql`. Título, responsable y destino de cada una: `alertas-poi.js`.

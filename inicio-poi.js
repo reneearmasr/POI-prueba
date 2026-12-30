@@ -40,7 +40,7 @@ function inicioIndicadores(d, rol, cc, anio, mes) {
   return [
     ['Programación financiera · ' + INICIO_MESES[mes], mensual, 'PA3 del mes · no es ejecución', true],
     ['Actividades operativas cargadas', actividades, 'Fichas AOI · periodo consultado'],
-    ['Metas funcionales cargadas', metas, 'Secuencias funcionales · periodo consultado'],
+    ['Nro. de SEC.FUN cargados', metas, 'Secuencias funcionales · periodo consultado'],
     ['Metas con programación completa', completas, 'Secuencias con ficha, meta física y cuadre presupuestal/CMN conformes. No equivale a fichas de seguimiento validadas.'],
     [opp ? 'NMP por revisar' : 'NMP en revisión', nmp, 'Bandeja de modificaciones · estado actual'],
     [opp ? 'Certificaciones por atender' : 'Certificaciones enviadas', cert, 'Bandeja de certificaciones · estado actual']
@@ -91,7 +91,7 @@ function pintarInicioPoi() {
       'Reporte de seguimiento publicado','Referencia: semestral 31 de julio; anual 31 de marzo del año siguiente.',
       'Abrir reportes','rep']
   ];
-  // Orden: ámbito y mes, alertas del día, indicadores, corte y, plegado, el calendario de referencia.
+  // Orden: ámbito y mes, resumen, alertas del día, corte y, plegado, el calendario de referencia.
   root.innerHTML = '<section class="poi-inicio-panel poi-inicio-tope" aria-labelledby="inicio-titulo">' +
     '<div class="poi-inicio-cab"><div><h2 id="inicio-titulo">Inicio</h2>' +
     '<p>Lo pendiente de hoy y el resumen de tu ámbito.</p></div><span class="poi-inicio-chip">Copia de prueba</span></div>' +
@@ -101,10 +101,10 @@ function pintarInicioPoi() {
     '<select class="inp" id="inicio-periodo">' + INICIO_MESES.map(function (m, i) {
       return '<option value="' + i + '"' + (i === S.inicioMes ? ' selected' : '') + '>' + m + ' ' + anio + '</option>';
     }).join('') + '</select></div></div></section>' +
-    (typeof POIAlertas !== 'undefined' ? '<section class="poi-inicio-panel" id="inicio-alertas" aria-labelledby="alTit"></section>' : '') +
     '<section class="poi-inicio-panel" aria-labelledby="inicio-resumen"><div class="poi-inicio-datos"><h2 id="inicio-resumen">Resumen</h2>' +
     '<p>El mes elegido solo cambia el monto PA3. Las tarjetas no miden la cobertura del seguimiento.</p></div>' +
     '<div class="poi-inicio-kpis" id="inicio-indicadores" aria-live="polite"></div></section>' +
+    (typeof POIAlertas !== 'undefined' ? '<section class="poi-inicio-panel" id="inicio-alertas" aria-labelledby="alTit"></section>' : '') +
     '<section class="poi-inicio-panel poi-inicio-flujo"><details><summary><span id="inicio-flujo">Flujo de seguimiento del POI</span>' +
     '<small>Calendario de referencia: reprogramación, seguimiento mensual y publicación</small></summary>' +
     '<ol class="poi-inicio-pasos" aria-labelledby="inicio-flujo">' + pasos.map(function (p) {
