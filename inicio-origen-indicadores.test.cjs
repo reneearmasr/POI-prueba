@@ -11,9 +11,9 @@ test('Inicio no presenta la fecha SM2 y diferencia centros y metas completas',()
   // 35 centros más OPP = 36: UP y UPO van dentro de la OPP y PP aún no tiene programación cargada.
   const ccs=[...Array.from({length:35},(_,i)=>'CC'+(i+1)),'OPP','UP','UPO'];
   const panel=ccs.map((cc,i)=>({cc,cargadas:1,completas:i<30?1:0,aois_carg:1,falta_cmn:i<30?0:1,falta_fisica:i<35?0:1,falta_ficha:0,falta_cuadre:0}));
-  panel.push({cc:'PP',cargadas:0,completas:0,aois_carg:0});
+  panel.push({cc:'PP',cargadas:0,completas:0,aois_carg:0,falta_cmn:0,falta_fisica:0,falta_ficha:0,falta_cuadre:0});
   // Una fila adicional no debe contar como otro centro; tampoco genera una meta completa.
-  panel.push({cc:'CC1',cargadas:0,completas:0,aois_carg:0},{cc:'',cargadas:0,completas:0,aois_carg:0});
+  panel.push({cc:'CC1',cargadas:0,completas:0,aois_carg:0,falta_cmn:0,falta_fisica:0,falta_ficha:0,falta_cuadre:0},{cc:'',cargadas:0,completas:0,aois_carg:0,falta_cmn:0,falta_fisica:0,falta_ficha:0,falta_cuadre:0});
   w.$=id=>d.getElementById(id);w.esc=w.fmt=w.fmtS=String;w.YS=[2027];
   w.S={data:{panel},sesion:{rol:'ADMIN'},cc:''};
   vm.runInContext(fs.readFileSync('inicio-poi.js','utf8'),dom.getInternalVMContext());
