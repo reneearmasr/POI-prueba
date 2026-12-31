@@ -4,6 +4,7 @@ var POIAlertas = (function () {
   var GRUPOS = [['sol', 'Solicitudes'], ['prg', 'Programación'], ['eje', 'Ejecución']];
   // clave: [grupo, título, qué significa, quién atiende, botón, destino, columna del monto]
   var R = {
+    acceso: ['sol', 'Solicitudes de acceso al POI', 'Personas que esperan su cuenta.', 'OPP (UP o UPO)', 'Abrir solicitudes', 'sAcc'],
     cert_derivar: ['sol', 'Certificaciones por derivar a OPP', 'Todavía no salen de la oficina que las revisa.', 'OA, UA u OGRH', 'Abrir certificaciones', 'sCert', 'Monto'],
     cert_revisar: ['sol', 'Certificaciones por atender', 'Ya fueron derivadas y esperan respuesta.', 'UP', 'Abrir certificaciones', 'sCert', 'Monto'],
     cert_obs: ['sol', 'Certificaciones observadas', 'Corregir y enviar de nuevo. El aviso dura 15 días.', 'Unidad solicitante', 'Abrir certificaciones', 'sCert', 'Monto'],
@@ -35,7 +36,7 @@ var POIAlertas = (function () {
     return ix;
   }
   function ir(d) {
-    if (d === 'sCert' || d === 'sNmp') { irTab('nmp'); var b = document.querySelector('[data-bandeja-grupo="' + d + '"]'); if (b) b.click(); } else irTab(d);
+    if (d === 'sCert' || d === 'sNmp' || d === 'sAcc') { irTab('nmp'); var b = document.querySelector('[data-bandeja-grupo="' + d + '"]'); if (b) b.click(); } else irTab(d);
   }
   function detalle(x) {
     var r = R[x.k], c = { m: !!r[6] && x.l.some(function (a) { return a.m != null; }), d: x.l.some(function (a) { return a.d != null; }), p: x.l.some(function (a) { return a.p != null; }), t: x.l.some(function (a) { return a.t; }) };

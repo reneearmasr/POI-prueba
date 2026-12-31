@@ -21,6 +21,7 @@ begin
     insert into poi_prueba.config(clave, valor) values ('clave_unica', poi_prueba.hash('clave-unica', p ->> 'clave')) on conflict (clave) do update set valor = excluded.valor;
     return jsonb_build_object('ok', true);
   end if;
+  if accion = 'solicitarAcceso' then return poi_prueba.acceso_solicitar(p); end if;
   s := poi_prueba.sesion(p ->> 'token');
   if not v2 and accion in ('usuarios','guardarRol','restablecerClave','crearUsuario') then
     perform poi_prueba.falla('Gestión reservada a ADMIN nominal.');
@@ -40,6 +41,7 @@ begin
     ) then raise exception using errcode='PT401', message='La sesión cambió. Vuelve a ingresar.'; end if;
     perfil := poi_prueba.roles_perfil(s->>'u');
     rol_poi := perfil->>'rol_poi';
+    if accion = 'accesoSolicitudes' then return poi_prueba.acceso_revisar(s->>'u', rol_poi, perfil, p); end if;
     if accion not in ('reporteGerencial','sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
       perform poi_prueba.falla('Tu rol no permite esta operación.');
     end if;
@@ -166,7 +168,7 @@ begin
       if s ->> 'r' <> 'OPP' and coalesce(cc, '') = '' then perform poi_prueba.falla('Tu usuario no tiene centro de costo.'); end if;
       return poi_prueba.historial(s, cc, per, p);
     when 'seguimiento'      then return poi_prueba.seguimiento(s, cc, per, p);
-    when 'alertasPoi'       then return poi_prueba.alertas_poi(s, cc, per);
+    when 'alertasPoi'       then return poi_prueba.acceso_alertas(poi_prueba.alertas_poi(s, cc, per), rol_poi, perfil, cc);
     when 'segRecursos'      then return poi_prueba.seg_recursos(s, cc, per, p);
     when 'cargarSiaf'       then return poi_prueba.cargar_siaf(s, p);
     when 'cargarFormatoH'   then return poi_prueba.cargar_siaf_locador(s, p);

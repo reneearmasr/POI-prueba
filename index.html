@@ -642,6 +642,7 @@ table.pm-t{font-size:12.5px}
 <link rel="stylesheet" href="bandeja-procesos.css?v=1">
 <link rel="stylesheet" href="asistente-poi.css?v=1">
 <link rel="stylesheet" href="guia-poi.css?v=1">
+<link rel="stylesheet" href="acceso-poi.css?v=1">
 </head>
 <body>
 <div class="poi-test-notice">COPIA DE PRUEBA <span>·</span> Lo que hagas aquí no cambia el POI real</div>
@@ -676,7 +677,7 @@ table.pm-t{font-size:12.5px}
     <form class="login-card" id="fLogin" aria-labelledby="loginAcceso">
       <p class="poi-login-kicker">Acceso al sistema</p>
       <h2 id="loginAcceso">Iniciar sesión</h2>
-      <p class="poi-login-lead">Ingresa con el usuario y la contraseña asignados por el administrador del sistema.</p>
+      <p class="poi-login-lead">Ingresa con tu usuario o correo institucional y tu contraseña.</p>
       <label for="lu">Usuario</label>
       <input class="inp" id="lu" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="luAyuda" required>
       <small id="luAyuda">Escribe tu nombre de usuario completo.</small>
@@ -688,7 +689,32 @@ table.pm-t{font-size:12.5px}
         <summary>¿Necesitas ayuda para ingresar?</summary>
         <p>Si no recuerdas tu usuario o contraseña, solicita ayuda al administrador del portal.</p>
       </details>
+      <p class="ac-pedir">¿Aún no tienes cuenta? <button type="button" id="bAcceso">Solicitar acceso</button></p>
       <p class="poi-login-nota">El acceso a las unidades depende de los permisos de tu cuenta.</p>
+    </form>
+    <form class="login-card hidden" id="fAcceso" aria-labelledby="acTit" novalidate>
+      <p class="poi-login-kicker">Acceso al sistema</p>
+      <h2 id="acTit">Solicitar acceso</h2>
+      <div id="acCampos">
+      <p class="ac-prueba"><b>Copia de prueba:</b> escribe datos inventados, no los tuyos.</p>
+      <div class="ac-g">
+        <div><label for="acNombres">Nombres</label><input class="inp" id="acNombres" type="text" maxlength="60" autocomplete="given-name" required></div>
+        <div><label for="acApellidos">Apellidos</label><input class="inp" id="acApellidos" type="text" maxlength="60" autocomplete="family-name" required></div>
+        <div><label for="acDni">DNI</label><input class="inp" id="acDni" type="text" inputmode="numeric" maxlength="9" autocomplete="off" required></div>
+        <div><label for="acCelular">Celular</label><input class="inp" id="acCelular" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel-national" required></div>
+        <div><label for="acCentro">Centro de costo</label><select class="inp" id="acCentro" required><option value="">Elige</option></select></div>
+        <div><label for="acCondicion">Condición laboral</label><select class="inp" id="acCondicion" required><option value="">Elige</option><option>CAS</option><option>D. Leg. 728</option><option>Locación de servicios</option><option>Practicante o Secigra</option><option>Otra</option></select></div>
+        <div><label for="acCorreo">Correo institucional</label><input class="inp" id="acCorreo" type="email" maxlength="100" autocomplete="off" autocapitalize="none" required><small>Será tu usuario. Termina en @atu.gob.pe.</small></div>
+        <div><label for="acPersonal">Correo personal</label><input class="inp" id="acPersonal" type="email" maxlength="100" autocomplete="email" autocapitalize="none" required></div>
+        <div style="grid-column:1/-1"><label for="acFuncion">Función en el POI</label><select class="inp" id="acFuncion" required><option value="">Elige</option></select></div>
+        <div><label for="acClave">Crea tu contraseña</label><input class="inp" id="acClave" type="password" maxlength="128" autocomplete="new-password" required><small>Mínimo 10 caracteres. La OPP no la verá.</small></div>
+        <div><label for="acRepite">Repite la contraseña</label><input class="inp" id="acRepite" type="password" maxlength="128" autocomplete="new-password" required></div>
+      </div>
+      <label class="ac-acepta"><input type="checkbox" id="acAcepta"> <span>Autorizo a la OPP a usar estos datos solo para dar y administrar mi acceso al POI (Ley N.° 29733).</span></label>
+      <div id="acMsg" role="alert"></div>
+      <div class="ac-acts"><button class="btn" id="acEnviar" type="submit">Enviar solicitud</button><button class="btn sec" id="acVolver" type="button">Volver al ingreso</button></div>
+      </div>
+      <div id="acListo" class="hidden" tabindex="-1" role="status"><p id="acListoTxt"></p><button class="btn" id="acListoVolver" type="button">Volver al ingreso</button></div>
     </form>
   </div>
 </section>
@@ -772,6 +798,7 @@ table.pm-t{font-size:12.5px}
       </section>
       <section id="sSm2" class="hidden"><div id="poiBandejaLotesSm2" class="hidden"></div><p class="panel hidden" id="bandejaSm2Aviso"></p></section>
       <section id="sSm1" class="panel hidden"><div id="bandejaFisico"></div></section>
+      <section id="sAcc" class="panel hidden"><div id="bandejaAcceso"></div></section>
       <section id="sSm3" class="panel hidden"><div id="bandejaFinanciero"></div></section>
       <section id="sCert" class="hidden"><div id="certBox"></div></section>
       <section id="sNmp">
@@ -898,13 +925,14 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="corte-mensual.js?v=4"></script>
-<script src="alertas-poi.js?v=2"></script>
+<script src="acceso-poi.js?v=1"></script>
+<script src="alertas-poi.js?v=3"></script>
 <script src="inicio-poi.js?v=10"></script>
 <script src="poimat.js?v=28"></script>
 <script src="contribucion-poi.js?v=2"></script>
 <script src="seguimiento-fisico.js?v=13"></script>
 <script src="reporte-gerencial.js?v=4"></script>
-<script src="guia-poi.js?v=2"></script>
+<script src="guia-poi.js?v=3"></script>
 <script src="asistente-pptx.js?v=2"></script>
 <script src="asistente-ia.js?v=1"></script>
 <script src="asistente-poi.js?v=7"></script>
@@ -948,7 +976,7 @@ var POI_LECTURA_API = new Set(['datos','nmpAnexos','historial','seguimiento','se
 var POI_ADMIN_API = new Set(['usuarios','guardarRol','restablecerClave','crearUsuario','exportar','cargarAPM','cargarCMN',
   'nuevoPeriodo','cerrarVersion','resolverNMP','resolverAlta']);
 function api(accion, extra) {
-  var token = S.token, usr = S.sesion, esLogin = accion === 'login';
+  var token = S.token, usr = S.sesion, esLogin = accion === 'login' || accion === 'solicitarAcceso';
   var deny = function (msg) { return Promise.resolve({ok:false,error:msg}); };
   if (!esLogin && (!token || (!usr && accion !== 'datos'))) return deny('Inicia sesión para continuar.');
   if (['usuarios','guardarRol','restablecerClave','crearUsuario'].includes(accion) && !puedeGestionarUsuariosPoi()) return deny('Opción reservada a ADMIN.');
@@ -958,7 +986,7 @@ function api(accion, extra) {
     (usr?.rol==='SEC_UPO' && ['formular','validar','conformar'].includes(extra?.op)) ||
     (usr?.rol==='SEC_UP' && extra?.op==='conformar'));
   var accesoSm2 = accion==='sm2Prueba' && (['consultar','loteEstado','loteListar','loteVer'].includes(extra?.op) || (usr?.rol==='SEC_UPO' && ['observar','conformar','loteObservar','loteConformar'].includes(extra?.op)));
-  var accesoBandeja = accion==='bandejaProcesos' && (extra?.op==='presupuesto' || (usr?.rol==='SEC_UP' && ['resolverNMP','resolverCert'].includes(extra?.op)));
+  var accesoBandeja = accion==='accesoSolicitudes' || accion==='bandejaProcesos' && (extra?.op==='presupuesto' || (usr?.rol==='SEC_UP' && ['resolverNMP','resolverCert'].includes(extra?.op)));
   var accesoCorte = accion==='corteMensual' && (extra?.op==='estado' || (usr?.rol==='SEC_UP' && extra?.op==='fijarSM3'));
   if (perfilConsultaPoi() && !(accion==='confirmarSecFunc' && usr?.rol==='SEC_UP') && !accesoBandeja && !accesoCorte && !accesoSm2 && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
   var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
@@ -1015,6 +1043,7 @@ $('fLogin').addEventListener('submit',function (ev) {
     cargar();
   }).catch(function () { $('bLogin').disabled = false; $('lErr').textContent = 'Sin conexión con el servidor.'; });
 });
+if (typeof POIAcceso !== 'undefined') POIAcceso.conectar();
 $('bOut').onclick = function () { if (certSucia() && !confirm('Tienes una solicitud de certificación con cambios sin guardar. Si sales, se perderán. ¿Salir?')) return; salir(false); };
 function elegirCentroPoi(cc) {
   if (!puedeElegirPoi() || !S.data || (!cc && !esAdminPoi())) return;
@@ -5403,7 +5432,7 @@ $('bCl').onclick = function () {
 
 </script>
 <script src="seguimiento.js?v=12"></script>
-<script src="bandeja-procesos.js?v=2"></script>
+<script src="bandeja-procesos.js?v=3"></script>
 <script>if (S.token) { $('bLogin').disabled = true; cargar(); }</script>
 </body>
 </html>
