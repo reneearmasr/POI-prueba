@@ -14,13 +14,18 @@ var POIBandeja=(()=>{
   const jefe=r=>/^(JEFE|ASIS)_/.test(r||'');
   let activo='sNmp', mes=null, ultimoPerfil='', vuelta=0;
   const nmp=()=>$('bandejaNotasAmbito'), cert=()=>$('certBox');
+  // Añade a cada solicitud la revisión previa del asistente, si el perfil la usa.
+  function previa(tipo,raiz,sel,ref,vigente){
+    if(typeof POIRevision==='undefined')return;
+    POIRevision.decorar(tipo,[...raiz.querySelectorAll(sel)].map(b=>({el:b.closest('li,.it'),ref:ref(b)})),vigente);
+  }
   function perfil(){return S.sesion?.rol||'';}
   function unidad(){return ['UNIDAD','AREA'].includes(perfil());}
   function texto(id,nombre){
     return (unidad()&&['sNmp','sCert','sSm2'].includes(id)?'Mis '+nombre.charAt(0).toLowerCase()+nombre.slice(1):nombre);
   }
   function subtitulo(id){
-    if(id==='sSm1')return unidad()?'Enviados y observados':jefe(perfil())?'Solo consulta':'Por revisar';
+    if(id==='sSm1')return unidad()?'Enviados y observados':perfil()==='ASIS_UPO'?'Revisión previa':jefe(perfil())?'Solo consulta':'Por revisar';
     if(id==='sAcc')return 'Personas que piden cuenta';
     if(id==='sSm3')return unidad()?'Estado del SM3 del mes':jefe(perfil())?'Solo consulta':'SM3 por revisar';
     return '';
@@ -36,7 +41,7 @@ var POIBandeja=(()=>{
     const t=++vuelta, rol=perfil(), org=unidad(), ambito=String(S.cc||''), d=S.data, periodo=S.per, token=S.token;
     const vigente=()=>t===vuelta && S.data===d && S.cc===ambito && S.per===periodo && S.token===token && !$('tNmp').classList.contains('hidden');
     $('bandejaTitulo').textContent=org?'Mis Solicitudes':'Bandeja';
-    $('bandejaAmbito').textContent=(ambito||'Vista institucional')+' · '+periodo+(jefe(rol)?' · Solo consulta':'');
+    $('bandejaAmbito').textContent=(ambito||'Vista institucional')+' · '+periodo+(/^ASIS_/.test(rol)?' · Preparas la revisión; el sectorista decide':jefe(rol)?' · Solo consulta':'');
     grupos=todos.filter(([id])=>id!=='sAcc'||(typeof POIAcceso!=='undefined'&&POIAcceso.revisa()));
     todos.forEach(([id])=>$(id).classList.toggle('hidden',id!==activo));
     const nav=$('bandejaGrupos');
@@ -53,6 +58,8 @@ var POIBandeja=(()=>{
     if(activo==='sNmp' && (org||esAdminPoi()))consultarBorradoresNmp();
     if(activo==='sNmp'||activo==='sCert'){
       if(!org&&!esAdminPoi())presupuesto(activo==='sNmp'?nmp():cert(),activo,vigente);
+      else if(esAdminPoi()&&activo==='sNmp')previa('NMP',$('nBandeja'),'[data-n][data-e="APROBADO"]',b=>b.dataset.n,vigente);
+      else if(esAdminPoi())previa('CERT',cert(),'[data-cn][data-e="APROBADO"]',b=>b.dataset.cn,vigente);
       return;
     }
     if(activo==='sAcc'){POIAcceso.pintar($('bandejaAcceso'),vigente);return;}
@@ -109,12 +116,12 @@ var POIBandeja=(()=>{
         S.data.bandejaCertAmbito=j.cert||[];
         target.innerHTML='<section class="panel" data-bandeja-presupuesto><h2>Solicitudes de certificación</h2><div class="lst">'+(j.cert?.length?j.cert.map(c=>certItemHtml(c,j.puedeAtender===true && c.estado==='ENVIADO')).join(''):'<p class="empty">No hay solicitudes en este grupo.</p>')+'</div></section>';
         filtrarEstados(target.querySelector('.lst'),(j.cert||[]).map(c=>c.estado==='ENVIADO'?'Por revisar':c.estado));
-        enlazarCertLista(target);return;
+        enlazarCertLista(target);previa('CERT',target,'[data-cx]',b=>b.dataset.cx,vigente);return;
       }
       if(!j.nmp?.length){vacio(target,'No hay notas por revisar en este centro.');return;}
       target.innerHTML='<ul class="bandeja-lista">'+j.nmp.map(x=>'<li><div><strong>'+esc(x.numero)+'</strong><p>'+esc(x.fecha)+' · '+esc(x.estado)+' · S/ '+fmt(x.credito)+'</p>'+(x.avisos||[]).map(a=>'<p class="hint">'+esc(a)+'</p>').join('')+'</div><div class="acts"><button class="btn sec sm" type="button" data-impacto-nmp="'+esc(x.numero)+'" aria-expanded="false">Ver impacto</button><button class="btn sec sm" type="button" data-xls="'+esc(x.numero)+'">Anexos</button>'+(j.puedeAtender===true?['OBSERVADO','APROBADO'].map(e=>'<button type="button" class="btn '+(e==='OBSERVADO'?'sec ':'')+'sm" data-nota="'+esc(x.numero)+'" data-estado="'+e+'">'+(e==='OBSERVADO'?'Observar':'Aprobar')+'</button>').join(''):'')+'</div></li>').join('')+'</ul><p data-bandeja-msg role="status"></p>';
       filtrarEstados(target.querySelector('.bandeja-lista'),j.nmp.map(x=>x.estado));
-      enlazarXls(target);
+      enlazarXls(target);previa('NMP',target,'[data-xls]',b=>b.dataset.xls,vigente);
       target.querySelectorAll('[data-impacto-nmp]').forEach(b=>b.onclick=async()=>{
         const fila=b.closest('li'), anterior=fila.querySelector('[data-impacto-detalle]');
         if(anterior){anterior.remove();b.setAttribute('aria-expanded','false');return;}
@@ -142,7 +149,7 @@ var POIBandeja=(()=>{
 
       target.querySelectorAll('[data-nota]').forEach(b=>b.onclick=async()=>{
         const estado=b.dataset.estado, numero=b.dataset.nota;
-        const observacion=estado==='OBSERVADO'?prompt('Motivo de observación para '+numero,''):'';
+        const observacion=estado==='OBSERVADO'?prompt('Motivo de observación para '+numero,typeof POIRevision==='undefined'?'':POIRevision.texto('NMP',numero)):'';
         if(observacion===null || (estado==='APROBADO'&&!confirm('¿Aprobar '+numero+'? Se actualizarán los saldos y la programación aplicable.')))return;
         const msg=target.querySelector('[data-bandeja-msg]');b.disabled=true;
         try{
@@ -168,6 +175,7 @@ var POIBandeja=(()=>{
       const base=new Map(POIFisico.arboles(j.gestionado?(j.baseCorte||{}):S.data,String(YS[0]),j.metas_contribucion===true).map(x=>[x.id,x.nombre]));
       el.innerHTML='<ul class="bandeja-lista">'+filas.map(x=>'<li><div><strong>'+esc(base.get(x.aoi)||x.aoi)+'</strong><p>'+esc(x.aoi)+' · '+esc(unidad()?(obs.includes(x.estado)?'Observado':'Enviado'):POIFisico.estados[x.estado])+'</p>'+(x.observacion?'<p>'+esc(x.observacion)+'</p>':'')+'</div><button class="btn sec sm" type="button" data-bandeja-ficha="'+esc(x.aoi)+'">'+(obs.includes(x.estado)&&unidad()?'Abrir para subsanar':'Abrir ficha')+'</button></li>').join('')+'</ul>';
       filtrarEstados(el.querySelector('.bandeja-lista'),filas.map(x=>unidad()?(obs.includes(x.estado)?'Observado':'Enviado'):POIFisico.estados[x.estado]));
+      if(!unidad())previa('SM1',el,'[data-bandeja-ficha]',b=>m+'|'+b.dataset.bandejaFicha,vigente);
       el.querySelectorAll('[data-bandeja-ficha]').forEach(b=>b.onclick=()=>{
         if(!vigente())return;
         SM1.mes=m-1;SM1.ficha=b.dataset.bandejaFicha;SM1.datos=null;SM1.error='';SM1.hist=null;irTab('sgm');
@@ -193,5 +201,5 @@ var POIBandeja=(()=>{
       mostrar(u.length?'<ul class="bandeja-lista">'+u.map(x=>'<li><div><strong>'+esc(x.cc)+'</strong><p>'+esc(x.sm3?'SM3 confirmado · '+x.sm3.referencia:(rol==='SEC_UP'?'Por revisar · Falta confirmar SM3':'Pendiente de confirmación por Presupuesto'))+'</p></div></li>').join('')+'</ul>':'<p>El corte no tiene unidades en el ámbito seleccionado.</p>');
     }catch{if(vigente())mostrar('<p>No se pudo consultar el corte mensual.</p>');}
   }
-  return {sincronizar,pintar,filtrosFisicos,filtrarEstados};
+  return {previa,sincronizar,pintar,filtrosFisicos,filtrarEstados};
 })();

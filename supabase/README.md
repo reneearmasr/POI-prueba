@@ -21,3 +21,7 @@ No subir contraseñas ni datos personales: el repositorio es público.
 ## Asistentes y Administrador 2
 
 `Instalacion_roles_asistentes.sql` agrega `ASIS_UP` y `ASIS_UPO` (consulta de los centros asignados) y `ADMIN2` (facultades de ADMIN, salvo nombrar o cambiar administradores). Si se vuelve a instalar `Instalacion_alta_usuarios.sql`, `Instalacion_solicitud_acceso.sql` u otra que reemplace funciones de roles, bandeja o SM2, ejecútala de nuevo al final.
+
+## Revisión previa de los asistentes
+
+`Instalacion_revision_previa.sql` agrega `revision_previa_nota`, `revision_marca` y `revision_previa`. El asistente sugiere «Conforme» u «Observar» en notas y certificaciones (UP) o fichas físicas y SM2 (UPO). No cambia el estado de la solicitud; decide el sectorista.

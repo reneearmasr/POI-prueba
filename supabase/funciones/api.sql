@@ -41,6 +41,7 @@ begin
     ) then raise exception using errcode='PT401', message='La sesión cambió. Vuelve a ingresar.'; end if;
     perfil := poi_prueba.roles_perfil(s->>'u');
     rol_poi := perfil->>'rol_poi';
+    if accion = 'revisionPrevia' then return poi_prueba.revision_previa(s->>'u', rol_poi, perfil, p); end if;
     if accion = 'accesoSolicitudes' then return poi_prueba.acceso_revisar(s->>'u', rol_poi, perfil, p); end if;
     if accion not in ('reporteGerencial','sm1Datos','sm1Guardar','sm1Descargar','contribucionDatos','contribucionGuardar','pa2AltaLote','pa2AltasRevision','pa2ResolverLote') and not poi_prueba.roles_accion(rol_poi, accion, p->>'op') then
       perform poi_prueba.falla('Tu rol no permite esta operación.');
