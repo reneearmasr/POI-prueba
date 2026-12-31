@@ -1,7 +1,7 @@
 /* Solicitud de acceso: registro de la persona (sin sesión) y revisión de la OPP. Los permisos se repiten en la base (acceso_revisar). */
 var POIAcceso = (function () {
   'use strict';
-  var FUN = { UNIDAD: 'Registro la información de mi unidad', JEFE_UO: 'Jefatura de la unidad (consulta)', SEC_UP: 'Sectorista de UP', ASIS_UP: 'Asistente de UP (consulta)', JEFE_UP: 'Jefatura de UP', SEC_UPO: 'Sectorista de UPO', ASIS_UPO: 'Asistente de UPO (consulta)', JEFE_UPO: 'Jefatura de UPO', JEFE_OPP: 'Jefatura de la OPP' };
+  var FUN = { UNIDAD: 'Registro la información de mi unidad', JEFE_UO: 'Jefatura de la unidad (consulta)', SEC_UP: 'Sectorista de UP', ASIS_UP: 'Asistente de UP (prepara la revisión)', JEFE_UP: 'Jefatura de UP', SEC_UPO: 'Sectorista de UPO', ASIS_UPO: 'Asistente de UPO (prepara la revisión)', JEFE_UPO: 'Jefatura de UPO', JEFE_OPP: 'Jefatura de la OPP' };
   var ROL = Object.assign({}, FUN, { UNIDAD: 'Unidad (registra)', JEFE_UO: 'Jefatura de unidad (consulta)', ADMIN2: 'Administrador 2 (suplente)' });
   var EXTRA = { UP: ['SEC_UP', 'ASIS_UP', 'JEFE_UP'], UPO: ['SEC_UPO', 'ASIS_UPO', 'JEFE_UPO'], OPP: ['JEFE_OPP'] }, turno = 0, aviso = '', principal = false;
   function sector(r) { return ['SEC_UP', 'SEC_UPO', 'ASIS_UP', 'ASIS_UPO'].includes(r); }

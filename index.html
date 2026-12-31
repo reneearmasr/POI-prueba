@@ -639,7 +639,7 @@ table.pm-t{font-size:12.5px}
 <link rel="stylesheet" href="reporte-gerencial.css?v=2">
 <link rel="stylesheet" href="menu-poi.css?v=2">
 <link rel="stylesheet" href="locadores-cert.css?v=1">
-<link rel="stylesheet" href="bandeja-procesos.css?v=1">
+<link rel="stylesheet" href="bandeja-procesos.css?v=9">
 <link rel="stylesheet" href="asistente-poi.css?v=1">
 <link rel="stylesheet" href="guia-poi.css?v=1">
 <link rel="stylesheet" href="acceso-poi.css?v=1">
@@ -925,14 +925,14 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="corte-mensual.js?v=4"></script>
-<script src="acceso-poi.js?v=2"></script>
+<script src="acceso-poi.js?v=3"></script>
 <script src="alertas-poi.js?v=3"></script>
 <script src="inicio-poi.js?v=10"></script>
-<script src="poimat.js?v=29"></script>
+<script src="poimat.js?v=30"></script>
 <script src="contribucion-poi.js?v=2"></script>
 <script src="seguimiento-fisico.js?v=13"></script>
 <script src="reporte-gerencial.js?v=4"></script>
-<script src="guia-poi.js?v=3"></script>
+<script src="guia-poi.js?v=4"></script>
 <script src="asistente-pptx.js?v=2"></script>
 <script src="asistente-ia.js?v=1"></script>
 <script src="asistente-poi.js?v=8"></script>
@@ -986,7 +986,7 @@ function api(accion, extra) {
     (usr?.rol==='SEC_UPO' && ['formular','validar','conformar'].includes(extra?.op)) ||
     (usr?.rol==='SEC_UP' && extra?.op==='conformar'));
   var accesoSm2 = accion==='sm2Prueba' && (['consultar','loteEstado','loteListar','loteVer'].includes(extra?.op) || (usr?.rol==='SEC_UPO' && ['observar','conformar','loteObservar','loteConformar'].includes(extra?.op)));
-  var accesoBandeja = accion==='accesoSolicitudes' || accion==='bandejaProcesos' && (extra?.op==='presupuesto' || (usr?.rol==='SEC_UP' && ['resolverNMP','resolverCert'].includes(extra?.op)));
+  var accesoBandeja = accion==='accesoSolicitudes' || accion==='revisionPrevia' || accion==='bandejaProcesos' && (extra?.op==='presupuesto' || (usr?.rol==='SEC_UP' && ['resolverNMP','resolverCert'].includes(extra?.op)));
   var accesoCorte = accion==='corteMensual' && (extra?.op==='estado' || (usr?.rol==='SEC_UP' && extra?.op==='fijarSM3'));
   if (perfilConsultaPoi() && !(accion==='confirmarSecFunc' && usr?.rol==='SEC_UP') && !accesoBandeja && !accesoCorte && !accesoSm2 && !POI_LECTURA_API.has(accion) && !revisionContrib && !(accion==='pa2ResolverLote' && usr?.rol==='SEC_UPO') && !(accion==='sm1Guardar' && usr?.rol==='SEC_UPO' && ['observar','validar'].includes(extra?.op))) return deny('Tu perfil es de solo consulta.');
   var b = Object.assign({cc:S.cc,periodo:S.per || ''},extra || {},{accion:accion,token:esLogin?null:token});
@@ -4751,6 +4751,8 @@ function certItemHtml(c, acciones, visto, corrige) {
     (c.derivado && !certRevisa(c.cc, c.via) ? '<div class="hint" style="margin-top:4px">Derivada por ' + esc(c.via) + ' el ' + esc(c.derivado) + (c.siaf ? ' · N° CCP SIAF ' + esc(c.siaf) : '') + '</div>' : '') +
     (c.observacion ? '<div class="hint dn" style="margin-top:4px">Observación' + (c.observado_por ? ' de ' + esc(c.observado_por) : '') + ': ' + esc(c.observacion) + '</div>' : '') + '</div>';
 }
+// Texto que dejó el asistente en su revisión previa, para no volver a escribirlo.
+function obsPrevia(tipo, num) { return typeof POIRevision === 'undefined' ? '' : POIRevision.texto(tipo, num); }
 function certRecursos(items) {
   var g = {};
   items.forEach(function (i) { var k = i.recurso + '|' + i.clasificador; (g[k] = g[k] || { recurso: i.recurso, clasificador: i.clasificador, monto: 0 }).monto = r2(g[k].monto + Number(i.monto || 0)); });
@@ -4791,7 +4793,7 @@ function enlazarCertLista(box) {
   box.querySelectorAll('[data-cn]').forEach(function (b) {
     b.onclick = function () {
       var num = b.dataset.cn, est = b.dataset.e, obs = '', siaf = '';
-      if (est === 'OBSERVADO') { obs = prompt('Observación para el área (' + num + '):', ''); if (obs === null) return; }
+      if (est === 'OBSERVADO') { obs = prompt('Observación para el área (' + num + '):', obsPrevia('CERT', num)); if (obs === null) return; }
       else if (est === 'DERIVADO') { siaf = prompt('Derivar ' + num + ' a OPP.\nN° de CCP del SIAF (opcional):', (certNum(num) || {}).siaf || ''); if (siaf === null) return; siaf = siaf.trim(); if (siaf && !/^\d{1,10}$/.test(siaf)) { alert('El N° de CCP del SIAF solo lleva números (hasta 10 dígitos). No se derivó ' + num + '.'); return; } }
       else {
         var ca = certNum(num) || {};
@@ -5114,7 +5116,7 @@ function pintarBandeja() {
   $('nBandeja').querySelectorAll('button[data-n]').forEach(function (b) {
     b.onclick = function () {
       var num = b.dataset.n, est = b.dataset.e, obs = '';
-      if (est === 'OBSERVADO') { obs = prompt('Observación para el área (' + num + '):', ''); if (obs === null) return; }
+      if (est === 'OBSERVADO') { obs = prompt('Observación para el área (' + num + '):', obsPrevia('NMP', num)); if (obs === null) return; }
       else if (!confirm('¿Aprobar ' + num + '? Se actualizarán los saldos y el PA 2/PA 3 del área.' + (function () { var x = (S.data.bandeja || []).find(function (q) { return q.numero === num; }) || {}; return (x.avisos || []).length ? '\n\nVerificar antes:\n· ' + x.avisos.join('\n· ') : ''; })())) return;
       b.disabled = true;
       api('resolverNMP', { numero: num, estado: est, observacion: obs }).then(function (j) {
@@ -5432,7 +5434,8 @@ $('bCl').onclick = function () {
 
 </script>
 <script src="seguimiento.js?v=12"></script>
-<script src="bandeja-procesos.js?v=4"></script>
+<script src="revision-previa.js?v=1"></script>
+<script src="bandeja-procesos.js?v=5"></script>
 <script>if (S.token) { $('bLogin').disabled = true; cargar(); }</script>
 </body>
 </html>

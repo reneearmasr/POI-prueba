@@ -563,6 +563,7 @@ function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
         if(!base && typeof POIBandeja!=='undefined')POIBandeja.filtrarEstados(host.querySelector('.sm2-lista-folios'),
           filas.map(f=>f.estado==='CONFORME'?'Atendido':etiquetaSm2Prueba(f)));
         if(tarjetasBandeja && filas.length){
+          if(typeof POIBandeja!=='undefined' && POIBandeja.previa)POIBandeja.previa('SM2',host,'[data-folio-sm2]',b=>b.dataset.folioSm2,listaVigente);
           const tarjetas=host.querySelectorAll('.sm2-lista-propia > li');
           let pendiente=0;
           const completar=async()=>{

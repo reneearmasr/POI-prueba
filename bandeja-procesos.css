@@ -7,3 +7,8 @@
 .bandeja-lista{margin:12px 0;padding:0;list-style:none;display:grid;gap:8px}.bandeja-lista li{background:#f4f8fe;border:1px solid #d3e1f5;border-radius:8px;padding:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
 .bandeja-lista li>div{min-width:0;flex:1 1 235px}.bandeja-lista p{margin:4px 0 0}
 .bandeja-filtros{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:10px 0}
+
+.rp{flex:1 1 100%!important;border-left:3px solid #7aa7e8;background:#fff;border-radius:0 8px 8px 0;padding:9px 12px;margin-top:9px}
+.rp .rp-n{margin:0;overflow-wrap:anywhere}.rp small{display:block;margin-top:3px;color:#4a6078}.rp-n+.btn{margin-top:8px}
+.rp form{display:flex;flex-wrap:wrap;gap:8px 14px}.rp label{font-size:.82rem;font-weight:600}.rp label .inp{display:block;width:100%;margin-top:4px}
+.rp .rp-c{flex:1 1 280px}.rp .hint,.rp .acts{flex:1 1 100%;margin:0}
