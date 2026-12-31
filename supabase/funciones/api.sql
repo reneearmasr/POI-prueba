@@ -117,6 +117,8 @@ begin
     when 'guardarAO'        then return poi_prueba.guardar_ao(s, cc, p);
     when 'guardarAOI'       then return poi_prueba.guardar_aoi(s, cc, p);
     when 'crearMeta'        then return poi_prueba.crear_meta(s, cc, p);
+    when 'crearActividad'   then return poi_prueba.crear_actividad(s, cc, p);
+    when 'codigoAOI'        then return poi_prueba.codigo_aoi(s, cc, p);
     when 'enviarNMP'        then return poi_prueba.enviar_nmp(s, cc, p);
     when 'resolverNMP'      then return poi_prueba.resolver_nmp(s, p);
     when 'nmpAnexos'        then return poi_prueba.nmp_anexos(s, p);

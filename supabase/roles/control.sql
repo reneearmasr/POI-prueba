@@ -66,7 +66,7 @@ set search_path = pg_catalog as $$
     case when rol_poi = 'ADMIN' then true
          when rol_poi in ('UNIDAD','SEC_UPO','SEC_UP','JEFE_UO','JEFE_OPP','JEFE_UPO','JEFE_UP') then
           accion in ('datos','nmpAnexos','historial','seguimiento','segRecursos','alertasPoi','cmn','cmnPOI','anexoB4','contenidoMinimo')
-          or (rol_poi='UNIDAD' and (accion in ('guardarAO','guardarAOI','crearMeta','enviarAlta','enviarNMP','enviarCert','resolverCert')
+          or (rol_poi='UNIDAD' and (accion in ('guardarAO','guardarAOI','crearMeta','crearActividad','codigoAOI','enviarAlta','enviarNMP','enviarCert','resolverCert')
                 or (accion='registro' and op='enviar')))
          else false end,false)
 $$;
