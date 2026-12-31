@@ -55,6 +55,17 @@ const POIPptx = (() => {
     });
     txt('Las cifras de cobertura corresponden al ámbito completo; el detalle respeta los filtros de la consulta.',
       .55,6.15,12.1,.46,{fontSize:11,color:gris});
+    if(dato.analisis){
+      const {txt,caja}=base('ATU  /  PILOTO CON DATOS SIMULADOS','Hallazgos y acciones sugeridas',
+        dato.analisis.modo==='ia'?'Priorización con IA · borrador para revisión':'Simulación por reglas, sin IA · borrador para revisión');
+      dato.analisis.puntos.forEach(({hallazgo,accion,fuente},i)=>{
+        const y=2.07+i*1.47;
+        caja(.55,y,12.2,1.23,i%2?'F6F9FC':claro);
+        txt((i+1)+'. '+hallazgo,.75,y+.12,11.8,.29,{fontSize:14,bold:true});
+        txt(accion,.75,y+.51,11.8,.28,{fontSize:12});
+        txt('Fuente: '+fuente,.75,y+.89,11.8,.2,{fontSize:10,color:gris});
+      });
+    }
     for(let i=0;i<dato.filas.length;i+=4){
       const {caja,txt}=base('ATU  /  ASISTENTE POI','Detalle de actividades',
         'Resultados '+(i+1)+' a '+Math.min(i+4,dato.filas.length)+' de '+dato.filas.length+' · '+dato.mes+' '+dato.periodo);
