@@ -59,7 +59,7 @@ function pintarAsistentePoi() {
   };
   const mesActual = window.SM1?.mes;
   const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'];
-  host.innerHTML = '<section class="panel"><h2>Asistente POI</h2>' +
+  host.innerHTML = '<section class="panel"><h2>Buscar fichas y folios</h2>' +
     '<p>Consulta el seguimiento físico o busca un folio SM2 dentro de tu ámbito. El asistente no modifica registros.</p>' +
     '<p><strong>Ámbito:</strong> ' + (centro ? esc(centro) : 'Sin centro seleccionado') +
     ' · <strong>Periodo:</strong> ' + esc(periodo || 'No disponible') + '</p>' +
@@ -73,6 +73,7 @@ function pintarAsistentePoi() {
     meses.map((m,i)=>'<option value="' + (i+1) + '"' + (mesActual === i ? ' selected' : '') + '>' + m + '</option>').join('') +
     '</select> <button class="btn" type="submit" id="asistenteConsulta">Consultar</button></div></form>' +
     '<p id="asistenteEstado" role="status" aria-live="polite"></p><ul id="asistenteFichas"></ul></section>';
+  window.GuiaPOI?.montar(host);
   const btn = $('asistenteConsulta'), estado = $('asistenteEstado'), lista = $('asistenteFichas'), sel = $('asistenteMes');
   const admiteFolio=POIChat.perfilesSm2.includes(rol)&&String(periodo)==='2027';
   if (!centro || (!S.data?.sm1_disponible && !admiteFolio)) {

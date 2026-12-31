@@ -1,0 +1,57 @@
+/* Guía del Asistente POI y su acompañante de pasos */
+.gp h2{margin:0 0 10px}
+.gp h3{margin:20px 0 8px;font-size:16px}
+.gp h3:focus{outline:none}
+.gp-tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--bg);border-radius:10px}
+.gp-tabs button{border:0;background:none;color:var(--ink2);padding:7px 14px;border-radius:7px;font-weight:600}
+.gp-tabs button[aria-pressed=true]{background:#fff;color:var(--acc);box-shadow:0 1px 3px rgba(15,31,61,.18)}
+.gp .gp-lab{font-size:18px;font-weight:650;color:var(--ink);margin:18px 0 8px}
+.gp-b .inp{max-width:46rem;padding:13px 15px;font-size:16px;border-width:2px;border-radius:10px}
+.gp-t{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px}
+.gp-t button,.gp-ti button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:13px 15px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.gp-t b,.gp-ti b{font-size:15px}
+.gp-t span,.gp-ti span{color:var(--mut);font-size:13px}
+.gp-t small{margin-top:auto;padding-top:6px;color:var(--acc);font-weight:600;font-size:12px}
+.gp-t button:hover,.gp-q:hover{border-color:var(--acc);background:var(--acc2)}
+.gp-ti{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;max-width:62rem}
+.gp-ti button{background:var(--warnbg);border-color:transparent}
+.gp-ti button:hover{border-color:var(--warn)}
+.gp-ti b{color:var(--warn)}
+.gp-ti span{color:var(--ink2)}
+.gp-l{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-width:46rem}
+.gp-q{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-weight:550}
+.gp-q i{color:var(--acc);font-style:normal;font-size:20px;line-height:1}
+.gp-mig{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:13px;color:var(--mut)}
+.gp-mig button{border:0;background:none;color:var(--acc);padding:4px 0;font-weight:600}
+.gp-d{max-width:46rem}
+.gp-d h3{font-size:20px;margin:8px 0 6px}
+.gp-r{font-size:16px;margin:0 0 14px}
+.gp-ul{margin:0 0 14px;padding-left:20px}
+.gp-ul li{margin:6px 0}
+.gp-ol{list-style:none;counter-reset:p;margin:0 0 14px;padding:0}
+.gp-ol li{counter-increment:p;position:relative;padding:4px 0 14px 42px;min-height:42px}
+.gp-ol li::before{content:counter(p);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--acc2);color:var(--acc);font-weight:700;display:grid;place-items:center}
+.gp-ol li:not(:last-child)::after{content:"";position:absolute;left:13px;top:31px;bottom:3px;width:2px;background:var(--line)}
+.gp-n,.gp-dato{background:var(--acc2);border-radius:9px;padding:11px 14px;margin:0 0 14px}
+.gp-dato{margin-top:14px;max-width:46rem}
+.gp-no{margin-top:16px;max-width:46rem;padding:16px;border:1px dashed var(--campo,var(--line));border-radius:10px}
+.gp-no p{margin:4px 0 0;color:var(--ink2)}
+.gp-gl{margin:14px 0 0;display:grid;gap:8px;max-width:46rem}
+.gp-g{padding:10px 14px;border:1px solid var(--line);border-radius:9px}
+.gp-g dt{font-weight:700}
+.gp-g dd{margin:2px 0 0;color:var(--ink2)}
+.gp-pasos{position:fixed;right:20px;bottom:20px;z-index:60;width:min(360px,calc(100vw - 24px));background:#fff;border:1px solid var(--acc);border-radius:12px;padding:14px 16px;box-shadow:0 10px 32px rgba(15,31,61,.28)}
+.gp-ph{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.gp-ph b{font-size:14px}
+.gp-ph button{border:0;background:none;color:var(--mut);font-size:22px;line-height:1;padding:0 4px}
+.gp-pb{display:flex;gap:4px;margin:10px 0}
+.gp-pb i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.gp-pb i.on{background:var(--acc)}
+.gp-pasos p{margin:0 0 10px}
+.gp-pasos small{display:block;color:var(--mut);font-size:12px}
+.gp-pasos .gp-pn{font-size:13px;color:var(--ink2);background:var(--acc2);border-radius:8px;padding:8px 10px}
+.gp-pasos .acts{margin:0;gap:6px}
+.gp-luz{outline:3px solid #F59E0B!important;outline-offset:3px;border-radius:6px}
+@media(prefers-reduced-motion:no-preference){.gp-luz{animation:gpluz 1.4s ease-in-out 3}@keyframes gpluz{50%{outline-offset:8px}}}
+@media(max-width:600px){.gp-pasos{right:12px;bottom:12px}}
+@media print{.gp-pasos{display:none}}
