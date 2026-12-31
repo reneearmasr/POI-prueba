@@ -73,7 +73,9 @@ function pintarInicioPoi() {
   }
   var esPanel = ['OPP','ADMIN'].includes(S.sesion.rol) && !S.cc;
   var filasPanel = Array.isArray(d.panel) ? d.panel : [];
-  var unidades = new Set(filasPanel.map(function (r) { return r.cc; }).filter(Boolean));
+  // Un centro de costo cuenta cuando ya tiene programación cargada; UP y UPO pertenecen a la OPP.
+  var unidades = new Set(filasPanel.filter(function (r) { return r.cc && +r.cargadas > 0; })
+    .map(function (r) { return r.cc === 'UP' || r.cc === 'UPO' ? 'OPP' : r.cc; }));
   var detalleAmbito = esPanel ? 'Panel general' : S.cc || S.sesion.cc || 'Centro de costo de la sesión';
   if (esPanel && unidades.size) detalleAmbito += ' · ' + unidades.size + (unidades.size === 1 ? ' centro de costo' : ' centros de costo');
   var hayCorte = typeof POICorte !== 'undefined' && !!d.roles_v2;
@@ -96,7 +98,7 @@ function pintarInicioPoi() {
     '<div class="poi-inicio-cab"><div><h2 id="inicio-titulo">Inicio</h2>' +
     '<p>Lo pendiente de hoy y el resumen de tu ámbito.</p></div><span class="poi-inicio-chip">Copia de prueba</span></div>' +
     '<div class="poi-inicio-contexto"><div><span>Ámbito consultado</span><strong>' + esc(detalleAmbito) + '</strong>' +
-    (esPanel ? '<small>Centros de costo distintos con registros en el panel del ejercicio consultado.</small>' : '') +
+    (esPanel ? '<small>Centros de costo con programación cargada. UP y UPO se cuentan dentro de la OPP.</small>' : '') +
     '</div><div><label for="inicio-periodo">Mes</label>' +
     '<select class="inp" id="inicio-periodo">' + INICIO_MESES.map(function (m, i) {
       return '<option value="' + i + '"' + (i === S.inicioMes ? ' selected' : '') + '>' + m + ' ' + anio + '</option>';
