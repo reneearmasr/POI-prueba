@@ -34,7 +34,7 @@ AS $function$
   dem as (select centro_costo, sum(total_a1) d1 from poi_prueba.pm3_recurso where estado = 'DEMANDA ADICIONAL' and periodo = per group by centro_costo),
   nmp as (select centro_costo, count(distinct numero) n from poi_prueba.nmp where estado like 'EN REVISI%' and periodo = per group by centro_costo)
   select coalesce(jsonb_agg(jsonb_build_object(
-           'cc', x.centro_costo, 'uo', x.uo, 'aos', x.aos, 'cargadas', x.cargadas, 'completas', x.completas, 'aois', x.aois, 'aois_carg', x.aois - x.aois_falta, 'metas_ley', x.metas_ley, 'metas_ley_carg', x.metas_ley_carg,
+           'cc', x.centro_costo, 'uo', x.uo, 'aos', x.aos, 'cargadas', x.cargadas, 'completas', x.completas, 'aois', x.aois, 'aois_carg', x.aois - x.aois_falta, 'metas_ley', x.metas_ley, 'metas_ley_carg', x.metas_ley_carg, 'falta_ficha', x.falta_ficha, 'falta_fisica', x.falta_fisica, 'falta_cuadre', x.falta_cuadre, 'falta_cmn', x.falta_cmn,
            'apm_a1', x.apm1, 'apm_carg_a1', x.apm_carg1, 'prog_a1', x.prog1, 'demanda_a1', coalesce(dem.d1, 0),
            'nmp_pendientes', coalesce(nmp.n, 0), 'actualizado', to_char(x.ult at time zone 'America/Lima', 'DD/MM/YYYY HH24:MI'),
            'cmn', case when cmncc.centro_costo is null then 'sin'
@@ -49,6 +49,8 @@ AS $function$
                  count(*) filter (where cargada) cargadas,
                  count(*) filter (where cargada and ficha and fisica and cuadra and cmn_ok) completas,
                  count(*) filter (where not cmn_ok) aos_dif,
+                 count(*) filter (where cargada and not ficha) falta_ficha, count(*) filter (where cargada and fisica is not true) falta_fisica,
+                 count(*) filter (where cargada and not cuadra) falta_cuadre, count(*) filter (where cargada and not cmn_ok) falta_cmn,
                  count(distinct aoi) filter (where apm1 > 0 or cargada) aois,
                  count(distinct aoi) filter (where apm1 > 0 and not cargada) aois_falta,
                  count(*) filter (where apm1 > 0 or cargada) metas_ley,
