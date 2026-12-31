@@ -28,7 +28,11 @@ test('el formulario valida, envía los datos y limpia la contraseña',async()=>{
  $('acCorreo').value='ana@atu.gob.pe';enviar();assert.match($('acMsg').textContent,/casilla/);assert.equal(w.calls.length,1);
  $('acAcepta').checked=true;await enviar();
  assert.equal(w.calls[1][1].celular,'900000001');assert.equal(w.calls[1][1].correo_personal,'ana@example.com');
- assert.equal($('acClave').value,'');assert.match($('acListoTxt').textContent,/ACC-0001/);w.close();
+ assert.equal($('acClave').value,'');assert.match($('acListoTxt').textContent,/ACC-0001/);
+ // Sin correo institucional, el usuario es el correo personal.
+ for(const k in datos)$(k).value=datos[k];
+ $('acCentro').value='DAAS';$('acCentro').onchange();$('acFuncion').value='UNIDAD';$('acCorreo').value='';$('acAcepta').checked=true;await enviar();
+ assert.equal(w.calls.at(-1)[1].correo,'');assert.match($('acListoTxt').textContent,/ingresa con ana@example\.com/);w.close();
 });
 test('la OPP aprueba o no aprueba, y el sectorista solo otorga roles de unidad',async()=>{
  const x={numero:'ACC-0001',nombres:'<img>',apellidos:'Demo',dni:'00000001',cc:'DAAS',funcion:'UNIDAD',estado:'PENDIENTE'};

@@ -677,7 +677,7 @@ table.pm-t{font-size:12.5px}
     <form class="login-card" id="fLogin" aria-labelledby="loginAcceso">
       <p class="poi-login-kicker">Acceso al sistema</p>
       <h2 id="loginAcceso">Iniciar sesión</h2>
-      <p class="poi-login-lead">Ingresa con tu usuario o correo institucional y tu contraseña.</p>
+      <p class="poi-login-lead">Ingresa con tu usuario o correo y tu contraseña.</p>
       <label for="lu">Usuario</label>
       <input class="inp" id="lu" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="luAyuda" required>
       <small id="luAyuda">Escribe tu nombre de usuario completo.</small>
@@ -704,8 +704,8 @@ table.pm-t{font-size:12.5px}
         <div><label for="acCelular">Celular</label><input class="inp" id="acCelular" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel-national" required></div>
         <div><label for="acCentro">Centro de costo</label><select class="inp" id="acCentro" required><option value="">Elige</option></select></div>
         <div><label for="acCondicion">Condición laboral</label><select class="inp" id="acCondicion" required><option value="">Elige</option><option>CAS</option><option>D. Leg. 728</option><option>Locación de servicios</option><option>Practicante o Secigra</option><option>Otra</option></select></div>
-        <div><label for="acCorreo">Correo institucional</label><input class="inp" id="acCorreo" type="email" maxlength="100" autocomplete="off" autocapitalize="none" required><small>Será tu usuario. Termina en @atu.gob.pe.</small></div>
-        <div><label for="acPersonal">Correo personal</label><input class="inp" id="acPersonal" type="email" maxlength="100" autocomplete="email" autocapitalize="none" required></div>
+        <div><label for="acCorreo">Correo institucional (opcional)</label><input class="inp" id="acCorreo" type="email" maxlength="100" autocomplete="off" autocapitalize="none"><small>Si lo tienes, será tu usuario. Termina en @atu.gob.pe.</small></div>
+        <div><label for="acPersonal">Correo personal</label><input class="inp" id="acPersonal" type="email" maxlength="100" autocomplete="email" autocapitalize="none" required><small>Será tu usuario si no tienes correo institucional.</small></div>
         <div style="grid-column:1/-1"><label for="acFuncion">Función en el POI</label><select class="inp" id="acFuncion" required><option value="">Elige</option></select></div>
         <div><label for="acClave">Crea tu contraseña</label><input class="inp" id="acClave" type="password" maxlength="128" autocomplete="new-password" required><small>Mínimo 10 caracteres. La OPP no la verá.</small></div>
         <div><label for="acRepite">Repite la contraseña</label><input class="inp" id="acRepite" type="password" maxlength="128" autocomplete="new-password" required></div>
@@ -925,7 +925,7 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="corte-mensual.js?v=4"></script>
-<script src="acceso-poi.js?v=3"></script>
+<script src="acceso-poi.js?v=4"></script>
 <script src="alertas-poi.js?v=3"></script>
 <script src="inicio-poi.js?v=10"></script>
 <script src="poimat.js?v=30"></script>
