@@ -19,9 +19,9 @@ test('el asistente prepara la revisión y no puede sugerir observar sin explicar
  li.querySelector('[data-previa-abrir]').click();
  const f=li.querySelector('form'), enviar=()=>f.onsubmit(new w.Event('submit',{cancelable:true}));
  enviar();assert.match(li.textContent,/Elige «Conforme»/);
- f.s.value='OBSERVAR';f.c.value='corto';enviar();assert.match(li.textContent,/mínimo 10/);
+ f.elements.s.value='OBSERVAR';f.elements.c.value='corto';enviar();assert.match(li.textContent,/mínimo 10/);
  assert.equal(w.calls.length,1);
- f.c.value='Falta el sustento <b>';await enviar();await tick();
+ f.elements.c.value='Falta el sustento <b>';await enviar();await tick();
  assert.match(li.textContent,/Sugiere observar.*Falta el sustento <b>/);assert.equal(li.querySelector('b'),null);
  assert.equal(li.querySelectorAll('[data-previa]').length,1);
  assert.ok(w.items[1].el.querySelector('[data-previa-abrir]'));w.close();
