@@ -72,7 +72,7 @@ function pintarAsistentePoi() {
     '<div class="poi-chat-controles"><label for="asistenteMes">Mes de seguimiento</label> <select class="inp" id="asistenteMes">' +
     meses.map((m,i)=>'<option value="' + (i+1) + '"' + (mesActual === i ? ' selected' : '') + '>' + m + '</option>').join('') +
     '</select> <button class="btn" type="submit" id="asistenteConsulta">Consultar</button></div></form>' +
-    '<p id="asistenteEstado" role="status" aria-live="polite"></p><ul id="asistenteFichas"></ul></section>';
+    '<p id="asistenteEstado" role="status" aria-live="polite"></p><div><button type="button" class="btn sec sm" id="asistentePptx" hidden>Descargar PowerPoint</button> <span id="asistentePptxEstado" role="status"></span></div><ul id="asistenteFichas"></ul></section>';
   window.GuiaPOI?.montar(host);
   const btn = $('asistenteConsulta'), estado = $('asistenteEstado'), lista = $('asistenteFichas'), sel = $('asistenteMes');
   const admiteFolio=POIChat.perfilesSm2.includes(rol)&&String(periodo)==='2027';
@@ -83,13 +83,29 @@ function pintarAsistentePoi() {
   const estados = {BORRADOR:'Borrador',REMITIDO:'Por revisar',OBSERVADO:'Por subsanar',
     EN_CORRECCION:'En corrección',SUBSANADO:'Subsanado y reenviado',VALIDADO:'Validado'};
   const pregunta = $('asistentePregunta'), form = $('asistenteForm');
+  const pptx=$('asistentePptx'), pptxEstado=$('asistentePptxEstado');
+  let exportable=null;
+  const limpiarPptx=()=>{exportable=null;pptx.hidden=true;pptx.disabled=false;pptxEstado.textContent='';};
+  pptx.onclick=async()=>{
+    const dato=exportable;
+    const valido=()=>dato && dato===exportable && vigente() && sel.value===String(dato.numeroMes);
+    if(!valido()||pptx.disabled) return;
+    pptx.disabled=true;pptxEstado.textContent='Preparando el PowerPoint…';
+    try {
+      if(await POIPptx.descargar(dato,valido) && valido()) pptxEstado.textContent='Archivo generado.';
+    } catch {
+      if(valido()) pptxEstado.textContent='No se pudo generar el PowerPoint. Intenta nuevamente.';
+    } finally {if(valido()) pptx.disabled=false;}
+  };
+  pregunta.addEventListener('input',limpiarPptx);
+
   host.querySelectorAll('[data-pregunta]').forEach(b=>b.onclick=()=>{
     pregunta.value=b.dataset.pregunta;
     form.requestSubmit();
   });
   const atajoFolio=$('asistenteBuscarFolio');
   if(atajoFolio) atajoFolio.onclick=()=>{
-    pregunta.value='Folio '; pregunta.focus();
+    limpiarPptx(); pregunta.value='Folio '; pregunta.focus();
     estado.textContent='Escribe el número. Ejemplos: «folio 11» o «SM2-2027-11».';
     lista.replaceChildren();
   };
@@ -140,16 +156,20 @@ function pintarAsistentePoi() {
     }catch{if(vigente()) estado.textContent='No pude consultar el folio. Intenta nuevamente.';}
     finally{btn.disabled=false;sel.disabled=false;}
   }
-  sel.onchange = () => { lista.replaceChildren(); estado.textContent = 'Consulta el mes seleccionado.'; };
+  sel.onchange = () => { limpiarPptx(); lista.replaceChildren(); estado.textContent = 'Consulta el mes seleccionado.'; };
   form.onsubmit = e => { e.preventDefault(); consultar(); };
   btn.onclick = e => { e.preventDefault(); consultar(); };
   async function consultar() {
     if (!vigente() || sel.disabled) return;
-    const consulta=POIChat.interpretar(pregunta.value,meses);
+    limpiarPptx();
+    const original=pregunta.value;
+    const exportar=/\b(power\s*point|pptx?|presentaci[oó]n)\b/i.test(original);
+    const texto=exportar?original.replace(/\b(?:genera\w*|crea\w*|descarga\w*|exporta\w*|power\s*point|pptx?|presentaci[oó]n|diapositivas?|reporte|resumen|poi)\b/gi,' '):original;
+    const consulta=POIChat.interpretar(texto,meses);
     lista.replaceChildren();
-    const folio=POIChat.folio(pregunta.value);
+    const folio=POIChat.folio(texto);
     if(folio) return buscarFolio(folio);
-    const q=POIChat.normal(pregunta.value);
+    const q=POIChat.normal(texto);
     if (/\b(donde|en que modulo)\b/.test(q)&&/\bfinancier/.test(q)) consulta.guia='seg';
     if (consulta.guia) {
       const guias={
@@ -190,7 +210,7 @@ function pintarAsistentePoi() {
     estado.textContent = 'Consultando…';
     try {
       const j = await api('sm1Datos',{mes});
-      if (!vigente()) return;
+      if (!vigente() || pregunta.value!==original || sel.value!==String(mes)) return;
       if (!j.ok || !Array.isArray(j.fichas)) { estado.textContent = 'No se pudieron consultar las fichas del periodo.'; return; }
       const porAo = new Map(j.fichas.map(f=>[f.aoi,f]));
       let fichas = j.fichas;
@@ -223,10 +243,11 @@ function pintarAsistentePoi() {
       if(!filtradas.length) { estado.textContent+=' No encontré actividades para esa consulta. Prueba con el código AOI, parte del nombre u otro mes.'; return; }
       if(pregunta.value.trim()) estado.textContent+=' '+filtradas.length+' '+(filtradas.length===1?'resultado.':'resultados.');
       let arboles=new Map();
-      if(consulta.detalle&&typeof POIFisico!=='undefined'){
+      if(typeof POIFisico!=='undefined'){
         try { arboles=new Map(POIFisico.arboles(base,periodo).map(a=>[a.id,a])); }
         catch { /* La ficha conserva los datos originales si la meta no está disponible. */ }
       }
+      const filas=[];
       filtradas.forEach(f=>{
         if (typeof f.aoi !== 'string' || !f.aoi.trim()) return;
         const li = document.createElement('li');
@@ -251,20 +272,32 @@ function pintarAsistentePoi() {
           const titulo=document.createElement('div'); titulo.className='poi-chat-nombre'; titulo.textContent=nombre;
           li.prepend(titulo);
         }
+        let metricas=null;
+        if(a) {
+          try {
+            metricas={val:POIFisico.ejecutar(a,f.validado?.[mes]||{}).ejecutado,
+              rep:POIFisico.ejecutar(a,f.reportado?.[mes]||{}).ejecutado,meta:a.valores[mes-1],um:a.um};
+          } catch { /* La exportación no inventa valores si no se pueden calcular. */ }
+        }
+        filas.push({aoi:f.aoi,nombre,estado:visible.textContent.split(' · ')[1],metricas});
         if(consulta.detalle){
           const resumen=document.createElement('div');
-          if(a){
-            const val=POIFisico.ejecutar(a,f.validado?.[mes]||{}).ejecutado;
-            const rep=POIFisico.ejecutar(a,f.reportado?.[mes]||{}).ejecutado;
-            const meta=a.valores[mes-1];
+          if(metricas){
+            const {meta,rep,val,um}=metricas;
             const fmt=v=>Number.isFinite(v)?v.toLocaleString('es-PE'):'No disponible';
-            resumen.textContent='Meta: '+fmt(meta)+(a.um?' '+a.um:'')+' · Reportado: '+(rep==null?'Sin registro':fmt(rep))+
+            resumen.textContent='Meta: '+fmt(meta)+(um?' '+um:'')+' · Reportado: '+(rep==null?'Sin registro':fmt(rep))+
               ' · Validado: '+(val==null?'Sin dato validado':fmt(val))+' · Fuente: '+(j.gestionado?'Corte mensual y SM1':'Programación y SM1');
           }else resumen.textContent='No se pudo verificar la meta o el avance en este ámbito. Abre la ficha para consultar el detalle.';
           li.append(resumen);
         }
         lista.append(li);
       });
+      if(filas.length){
+        exportable={filas,centro,periodo,numeroMes:mes,mes:meses[mes-1],total:fichas.length,validadas:n,
+          corte:abierto?'Corte abierto':'Corte en solo consulta',fuente:j.gestionado?'Corte mensual y SM1':'Programación y SM1'};
+        pptx.hidden=false;
+        if(exportar) pptxEstado.textContent='Resultados listos. Selecciona Descargar PowerPoint.';
+      }
     } catch {
       if (vigente()) estado.textContent = 'No hay conexión con el seguimiento físico.';
     } finally { btn.disabled = false; sel.disabled = false; }
