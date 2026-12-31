@@ -1,0 +1,28 @@
+#login .poi-login-panel:has(#fAcceso:not(.hidden)){align-items:start}
+#login #fAcceso{max-width:640px}
+#login #fAcceso h2{font-size:clamp(1.7rem,2.4vw,2.3rem)}
+#login .ac-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+#login .ac-g label{margin-top:12px}
+#login .ac-g .inp{width:100%;min-height:44px}
+#login .ac-g small{display:block;margin-top:4px;color:#435c75;font-size:.8rem}
+#login #fAcceso [aria-invalid=true]{border-color:#b3261e}
+#login .ac-acepta{display:flex;gap:9px;align-items:flex-start;font-weight:400;margin:16px 0}
+#login .ac-acepta input{flex:none;width:18px;height:18px;margin:2px 0 0}
+#login #acMsg:empty{display:none}
+#login #acMsg:not(:empty){padding:10px 12px;margin:0 0 12px;background:#fff3e3;color:#762e17;border:1px solid #efc59b;border-radius:8px}
+#login .ac-acts{display:flex;flex-wrap:wrap;gap:10px}
+#login .ac-acts .btn{min-height:46px}
+#login .ac-prueba{padding:9px 12px;border-radius:8px;background:#fdeaea;color:#822c2e;font-size:.86rem;margin:0 0 4px}
+#login .ac-pedir{margin:16px 0 0;color:#415a73}
+#login #bAcceso{border:0;background:none;padding:4px 0;color:#1056a0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.acc-l{list-style:none;margin:10px 0;padding:0;display:grid;gap:12px}
+.acc-f{border:1px solid #d3e1f5;border-radius:9px;background:#f8fbff;padding:14px}
+.acc-t{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.acc-f dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:9px 16px;margin:11px 0 0}
+.acc-f dt{font-size:.78rem;color:#4a6078}.acc-f dd{margin:1px 0 0;overflow-wrap:anywhere}
+.acc-d{display:flex;flex-wrap:wrap;gap:12px;align-items:end;border-top:1px solid #d3e1f5;margin-top:13px;padding-top:12px}
+.acc-d>label{font-size:.82rem;font-weight:600}.acc-d>label .inp{display:block;margin-top:4px;min-width:170px}
+.acc-d fieldset{flex:1 1 100%;order:3;border:1px solid #d3e1f5;border-radius:8px;display:flex;flex-wrap:wrap;gap:5px 14px;font-size:.88rem}
+.acc-d .acts{margin:0;order:4}
+.acc-ok{padding:10px 12px;border-radius:8px;background:#e6f5ec;color:#14532d}
+@media(max-width:560px){#login .ac-g{grid-template-columns:minmax(0,1fr)}}

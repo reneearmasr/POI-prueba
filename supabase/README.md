@@ -13,3 +13,7 @@ Copia del código que está en Supabase, exportada el 24/12/2026. La versión qu
 3. Prueba el portal y sube el archivo a este repositorio.
 
 No subir contraseñas ni datos personales: el repositorio es público.
+
+## Solicitud de acceso
+
+`Instalacion_solicitud_acceso.sql` agrega la tabla `acceso_solicitud` y las funciones `acceso_*`. `solicitarAcceso` funciona sin sesión; `accesoSolicitudes` es solo para ADMIN, UP y UPO. La tabla guarda datos personales: no la exportes ni la subas aquí.

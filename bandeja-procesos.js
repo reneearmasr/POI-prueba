@@ -1,13 +1,15 @@
 /* Vista por proceso: reutiliza fichas y servicios existentes; no confunde SM3 con solicitudes. */
 'use strict';
 var POIBandeja=(()=>{
-  const grupos=[
+  const todos=[
     ['sNmp','Solicitudes de notas de modificación presupuestal'],
     ['sCert','Solicitudes de certificación'],
     ['sSm2','Solicitudes de reprogramación física'],
     ['sSm1','Ejecución física reportada'],
-    ['sSm3','Ejecución financiera']
+    ['sSm3','Ejecución financiera'],
+    ['sAcc','Solicitudes de acceso']
   ];
+  let grupos=todos.slice(0,5);
   const obs=['OBSERVADO','EN_CORRECCION'], enviados=['REMITIDO','SUBSANADO'];
   const jefe=r=>String(r||'').startsWith('JEFE_');
   let activo='sNmp', mes=null, ultimoPerfil='', vuelta=0;
@@ -19,6 +21,7 @@ var POIBandeja=(()=>{
   }
   function subtitulo(id){
     if(id==='sSm1')return unidad()?'Enviados y observados':jefe(perfil())?'Solo consulta':'Por revisar';
+    if(id==='sAcc')return 'Personas que piden cuenta';
     if(id==='sSm3')return unidad()?'Estado del SM3 del mes':jefe(perfil())?'Solo consulta':'SM3 por revisar';
     return '';
   }
@@ -34,7 +37,8 @@ var POIBandeja=(()=>{
     const vigente=()=>t===vuelta && S.data===d && S.cc===ambito && S.per===periodo && S.token===token && !$('tNmp').classList.contains('hidden');
     $('bandejaTitulo').textContent=org?'Mis Solicitudes':'Bandeja';
     $('bandejaAmbito').textContent=(ambito||'Vista institucional')+' · '+periodo+(jefe(rol)?' · Solo consulta':'');
-    grupos.forEach(([id])=>$(id).classList.toggle('hidden',id!==activo));
+    grupos=todos.filter(([id])=>id!=='sAcc'||(typeof POIAcceso!=='undefined'&&POIAcceso.revisa()));
+    todos.forEach(([id])=>$(id).classList.toggle('hidden',id!==activo));
     const nav=$('bandejaGrupos');
     if(!nav.children.length||nav.dataset.perfil!==rol){
       nav.dataset.perfil=rol;
@@ -51,6 +55,7 @@ var POIBandeja=(()=>{
       if(!org&&!esAdminPoi())presupuesto(activo==='sNmp'?nmp():cert(),activo,vigente);
       return;
     }
+    if(activo==='sAcc'){POIAcceso.pintar($('bandejaAcceso'),vigente);return;}
     if(activo==='sSm2'){
       const habilitado=disponiblesLotesSm2(ambito,YS[0]);
       $('bandejaSm2Aviso').classList.toggle('hidden',habilitado);
