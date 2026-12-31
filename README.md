@@ -255,4 +255,5 @@ En **Programación**, con una unidad elegida, el botón **+ Actividad nueva** cr
 
 - Sin código de CEPLAN queda uno provisional (`AOI-N001`); se reemplaza una sola vez en el PA 1 y no si ya tiene seguimiento físico o SM2.
 - **Sec_func automático:** toda meta nueva toma el siguiente al último de la data SIAF del año (si no hay corte, de las metas de la Ley) y queda **por confirmar**. SEC_UP, en sus centros, o ADMIN lo confirma o corrige en la ficha de la meta. Mientras tanto no se cruza con el SIAF en Ejecución ni en el Reporte Gerencial. `Instalacion_sec_func_automatico.sql` (ya instalado): tabla `sec_func_pend`, acción `confirmarSecFunc`.
+- **Cerrar versión:** si se agrega una columna a `ao`, `partida`, `pm2_tarea` o `pm3_recurso`, vuelve a ejecutar `Instalacion_versiones_columnas.sql` (ya instalado).
 - `Instalacion_actividad_nueva.sql` (ya instalado): `poi_prueba.crear_actividad` y `poi_prueba.codigo_aoi`.
