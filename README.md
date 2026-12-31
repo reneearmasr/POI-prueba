@@ -248,3 +248,10 @@ Inicio muestra, en este orden: ámbito y mes, resumen, **Alertas de hoy**, corte
 - Reglas de la base: `supabase/funciones/alertas_poi.sql`. Título, responsable y destino de cada una: `alertas-poi.js`.
 - Umbrales de prueba: 5 días calendario de espera; devengado menor al 80 % de lo programado hasta el último mes completo del corte.
 - Las solicitudes observadas avisan 15 días, porque se reenvían con otro número.
+
+## Actividad operativa nueva
+
+En **Programación**, con una unidad elegida, el botón **+ Actividad nueva** crea la ficha (AOI) y su primera meta con sec_func temporal y sin crédito. Lo usan ADMIN y UNIDAD, esta última solo con su registro abierto.
+
+- Sin código de CEPLAN queda uno provisional (`AOI-N001`); se reemplaza una sola vez en el PA 1 y no si ya tiene seguimiento físico o SM2.
+- `Instalacion_actividad_nueva.sql` (ya instalado): `poi_prueba.crear_actividad` y `poi_prueba.codigo_aoi`.

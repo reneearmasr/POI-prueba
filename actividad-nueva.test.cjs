@@ -1,0 +1,21 @@
+const {JSDOM}=require('jsdom'),{readFileSync}=require('node:fs'),assert=require('node:assert/strict'),{test}=require('node:test');
+test('actividad nueva: formulario, envío, error y registro cerrado',async()=>{
+  const src=readFileSync('index.html','utf8').replace(/\r\n/g,'\n'),tomar=n=>src.match(new RegExp('\\nfunction '+n+'\\([\\s\\S]*?\\n}\\n'))[0];
+  const {window:w}=new JSDOM('<button id="bActN"></button><div id="actN"></div>',{url:'https://poi.test',runScripts:'outside-only'});
+  w.eval(`var $=i=>document.getElementById(i),esc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;'),YS=['2027'],CFP_NOM={},abierto=true,calls=[],resp={ok:false,error:'Repetida'},cargas=0;
+    var regEditable=()=>abierto,cargar=()=>{cargas++},api=async(a,p)=>{calls.push([a,p]);return resp;};
+    var S={cc:'SSTF',paAbierto:{},data:{aos:[{id_ao:'AO1',efp:{programa:'0148'}},{id_ao:'AO2',efp:{programa:'0148'}}],pei:[{tipo:'OEI',codigo:'OEI.01',oei:'OEI.01',descripcion:'O'},{tipo:'AEI',codigo:'AEI.01.01',oei:'OEI.01',descripcion:'A'}]}};`+tomar('cadenaDe')+tomar('pintarActN'));
+  const $=i=>w.document.getElementById(i),espera=()=>new Promise(r=>setTimeout(r,5));
+  w.eval('pintarActN()');$('bActN').click();
+  assert.equal($('anCad').options.length,2);assert.equal($('anAei').options.length,2);
+  $('anNom').value=' Nueva ';$('anUm').value='INFORME';$('anAei').value='AEI.01.01';$('anCad').value='AO1';
+  const enviar=()=>w.document.querySelector('form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  enviar();await espera();
+  assert.deepEqual(JSON.parse(JSON.stringify(w.calls[0])),['crearActividad',{nombre:'Nueva',unidad_medida:'INFORME',aei:'AEI.01.01',base:'AO1',codigo:''}]);
+  assert.match(w.document.querySelector('.msg').textContent,/Repetida/);assert.equal(w.cargas,0);
+  w.resp={ok:true,codigo:'AOI-N001'};enviar();await espera();
+  assert.equal(w.cargas,1);assert.equal(w.S.flashAoi,'AOI-N001');
+  w.abierto=false;w.eval('pintarActN()');assert.equal($('bActN').disabled,true);
+  w.S.cc='';w.eval('pintarActN()');assert($('bActN').classList.contains('hidden'));
+  w.close();
+});

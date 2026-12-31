@@ -17,7 +17,7 @@ begin
   if s ->> 'r' <> 'OPP' and poi_prueba.registro_estado(per, cc) not in ('EN REGISTRO', 'OBSERVADO') then
     perform poi_prueba.falla('Tu registro está ' || lower(poi_prueba.registro_estado(per, cc)) || ': no se puede modificar.');
   end if;
-  if v_cod !~ '^AOI\d{6,}$' then perform poi_prueba.falla('El código de la AOI debe tener la forma AOI00171700016.'); end if;
+  if v_cod !~ '^AOI\d{6,}$' and not (v_cod ~ '^AOI-N\d{3,}$' and exists (select 1 from poi_prueba.aoi x where x.periodo = per and x.codigo = v_cod)) then perform poi_prueba.falla('El código de la AOI debe tener la forma AOI00171700016.'); end if;
   if poi_prueba.t(f ->> 'nombre', 500) = '' then perform poi_prueba.falla('Escribe el nombre de la actividad operativa o inversión (PA 1).'); end if;
   select centro_costo into otro from poi_prueba.aoi where periodo = per and codigo = v_cod;
   if otro is not null and otro <> cc then perform poi_prueba.falla('La AOI ' || v_cod || ' ya está registrada en ' || otro || '.'); end if;
