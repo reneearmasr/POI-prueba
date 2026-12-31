@@ -11,7 +11,7 @@ const {JSDOM}=require('jsdom');
  }
  w.eval(`S.token='fixture'; S.sesion={rol:'UNIDAD',cc:'A'}; S.cc='A'; S.per=2027; S.data={roles_v2:true,sm1_disponible:true,accesos_poi:{plan_gestion:true},plan:[{numero:'1',estado:'OK'}]};
  window.api=async(accion,args)=>{ if(accion!=='sm1Datos'||args.mes!==12)throw Error('Consulta inesperada');return {ok:true,abierto:true,fichas:[{aoi:'A-001',puede_editar:true},{aoi:'A-002',estado:'VALIDADO'}]};};`);
- for(const rol of ['ADMIN','UNIDAD','SEC_UPO','SEC_UP','JEFE_UO','JEFE_OPP','JEFE_UPO','JEFE_UP']){
+ for(const rol of ['ADMIN','UNIDAD','SEC_UPO','SEC_UP','ASIS_UPO','ASIS_UP','JEFE_UO','JEFE_OPP','JEFE_UPO','JEFE_UP']){
   w.eval('S.sesion.rol='+JSON.stringify(rol));
   assert.equal(w.eval('puedeGestionarUsuariosPoi()'),rol==='ADMIN');
   assert.equal(w.eval('puedeVerPlanPoi()'),['ADMIN','JEFE_OPP','JEFE_UPO'].includes(rol));
@@ -53,5 +53,5 @@ const {JSDOM}=require('jsdom');
  w.eval("S.cc=''; pintarAsistentePoi()");
  assert.equal(d.getElementById('asistenteConsulta').disabled,true);
  w.close();
- console.log('Matriz de 8 roles, Plan/descargas y Asistente de solo lectura conformes en DOM local.');
+ console.log('Matriz de 10 roles, Plan/descargas y Asistente de solo lectura conformes en DOM local.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -26,9 +26,10 @@ BEGIN
     PERFORM poi_prueba.falla('Indica el nombre de la persona (hasta 120 caracteres).');
   END IF;
   IF jsonb_typeof(p->'rol') IS DISTINCT FROM 'string' OR
-     rol NOT IN ('JEFE_OPP','JEFE_UPO','JEFE_UP','SEC_UPO','SEC_UP') THEN
-    PERFORM poi_prueba.falla('Este formulario solo admite los cinco roles de jefatura y sectorista.');
+     rol NOT IN ('ADMIN2','ASIS_UPO','ASIS_UP','JEFE_OPP','JEFE_UPO','JEFE_UP','SEC_UPO','SEC_UP') THEN
+    PERFORM poi_prueba.falla('Elige un rol de la lista.');
   END IF;
+  IF rol='ADMIN2' AND NOT poi_prueba.roles_principal(actor) THEN PERFORM poi_prueba.falla('Solo el administrador principal nombra o cambia administradores.'); END IF;
   IF jsonb_typeof(p->'clave') IS DISTINCT FROM 'string' OR
      length(clave) NOT BETWEEN 16 AND 128 OR clave !~ '[^[:space:]]' THEN
     PERFORM poi_prueba.falla('La contraseña debe tener entre 16 y 128 caracteres.');
@@ -41,8 +42,8 @@ BEGIN
   END IF;
   SELECT coalesce(array_agg(DISTINCT btrim(v) ORDER BY btrim(v)), '{}'::text[]) INTO centros
     FROM jsonb_array_elements_text(p->'centros') v;
-  IF (rol IN ('JEFE_OPP','JEFE_UPO','JEFE_UP') AND cardinality(centros) <> 0) OR
-     (rol IN ('SEC_UPO','SEC_UP') AND cardinality(centros) = 0) OR
+  IF (rol IN ('ADMIN2','JEFE_OPP','JEFE_UPO','JEFE_UP') AND cardinality(centros) <> 0) OR
+     (rol IN ('ASIS_UPO','ASIS_UP','SEC_UPO','SEC_UP') AND cardinality(centros) = 0) OR
      EXISTS (SELECT 1 FROM unnest(centros) c WHERE NOT EXISTS (
        SELECT 1 FROM poi_prueba.rol_poi_centro r WHERE r.codigo=c)) THEN
     PERFORM poi_prueba.falla('La asignación de centros no corresponde al rol o al catálogo.');

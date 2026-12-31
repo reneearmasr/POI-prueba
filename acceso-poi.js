@@ -1,10 +1,10 @@
 /* Solicitud de acceso: registro de la persona (sin sesión) y revisión de la OPP. Los permisos se repiten en la base (acceso_revisar). */
 var POIAcceso = (function () {
   'use strict';
-  var FUN = { UNIDAD: 'Registro la información de mi unidad', JEFE_UO: 'Jefatura de la unidad (consulta)', SEC_UP: 'Sectorista de UP', JEFE_UP: 'Jefatura de UP', SEC_UPO: 'Sectorista de UPO', JEFE_UPO: 'Jefatura de UPO', JEFE_OPP: 'Jefatura de la OPP' };
-  var ROL = Object.assign({}, FUN, { UNIDAD: 'Unidad (registra)', JEFE_UO: 'Jefatura de unidad (consulta)' });
-  var EXTRA = { UP: ['SEC_UP', 'JEFE_UP'], UPO: ['SEC_UPO', 'JEFE_UPO'], OPP: ['JEFE_OPP'] }, turno = 0, aviso = '';
-  function sector(r) { return r === 'SEC_UP' || r === 'SEC_UPO'; }
+  var FUN = { UNIDAD: 'Registro la información de mi unidad', JEFE_UO: 'Jefatura de la unidad (consulta)', SEC_UP: 'Sectorista de UP', ASIS_UP: 'Asistente de UP (consulta)', JEFE_UP: 'Jefatura de UP', SEC_UPO: 'Sectorista de UPO', ASIS_UPO: 'Asistente de UPO (consulta)', JEFE_UPO: 'Jefatura de UPO', JEFE_OPP: 'Jefatura de la OPP' };
+  var ROL = Object.assign({}, FUN, { UNIDAD: 'Unidad (registra)', JEFE_UO: 'Jefatura de unidad (consulta)', ADMIN2: 'Administrador 2 (suplente)' });
+  var EXTRA = { UP: ['SEC_UP', 'ASIS_UP', 'JEFE_UP'], UPO: ['SEC_UPO', 'ASIS_UPO', 'JEFE_UPO'], OPP: ['JEFE_OPP'] }, turno = 0, aviso = '', principal = false;
+  function sector(r) { return ['SEC_UP', 'SEC_UPO', 'ASIS_UP', 'ASIS_UPO'].includes(r); }
   function revisa() { return !!(S.data && S.data.roles_v2 && S.sesion && ['ADMIN', 'JEFE_UP', 'JEFE_UPO', 'SEC_UP', 'SEC_UPO'].includes(S.sesion.rol)); }
   function opciones(l, v) { return l.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
 
@@ -65,7 +65,7 @@ var POIAcceso = (function () {
   // ---------- Revisión en la Bandeja ----------
   function rolesDe(x) {
     if (S.sesion.rol !== 'ADMIN') return ['UNIDAD', 'JEFE_UO'];
-    return ['UNIDAD', 'JEFE_UO', 'SEC_UP', 'SEC_UPO', 'JEFE_UP', 'JEFE_UPO', 'JEFE_OPP'];
+    return ['UNIDAD', 'JEFE_UO', 'SEC_UP', 'SEC_UPO', 'ASIS_UP', 'ASIS_UPO', 'JEFE_UP', 'JEFE_UPO', 'JEFE_OPP'].concat(principal ? ['ADMIN2'] : []);
   }
   function dato(t, v) { return '<div><dt>' + t + '</dt><dd>' + esc(v || '—') + '</dd></div>'; }
   function ambito(x) { return sector(x.rol) || ['UNIDAD', 'JEFE_UO'].includes(x.rol) ? (x.centros || []).join(', ') : 'Todas las unidades'; }
@@ -77,7 +77,7 @@ var POIAcceso = (function () {
       (pend ? '' : dato('Atendió', (x.por || '') + ' · ' + (x.resuelto || '')) + (x.estado === 'APROBADA' ? dato('Rol otorgado', ROL[x.rol]) + dato('Centros con acceso', ambito(x)) : dato('Motivo', x.motivo))) + '</dl>' +
       (!pend ? '' : '<div class="acc-d"><label>Rol<select class="inp" data-acc-rol>' + opciones(rolesDe(x).map(function (r) { return [r, ROL[r]]; }), x.funcion) + '</select></label>' +
         '<label data-acc-uno>Centro de costo<select class="inp" data-acc-cc>' + opciones(cs.map(function (c) { return [c, c]; }), x.cc) + '</select></label>' +
-        '<fieldset data-acc-varios class="hidden"><legend>Centros que atiende como sectorista</legend>' + cs.map(function (c) { return '<label><input type="checkbox" value="' + esc(c) + '"> ' + esc(c) + '</label>'; }).join('') + '</fieldset>' +
+        '<fieldset data-acc-varios class="hidden"><legend>Centros de costo que atiende</legend><button class="btn sec sm" type="button" data-acc-todos>Marcar todos</button>' + cs.map(function (c) { return '<label><input type="checkbox" value="' + esc(c) + '"> ' + esc(c) + '</label>'; }).join('') + '</fieldset>' +
         '<div class="acts"><button class="btn sm" type="button" data-acc-ok>Aprobar</button><button class="btn sec sm" type="button" data-acc-no>No aprobar</button><span class="msg" role="status"></span></div></div>') + '</li>';
   }
   function enlazar(li, x, host, vigente, base) {
@@ -92,9 +92,13 @@ var POIAcceso = (function () {
       }).catch(function () { if (vigente()) { msg.className = 'msg bad'; msg.textContent = 'No se confirmó el cambio. Actualiza antes de reintentar.'; bs.forEach(function (e) { e.disabled = false; }); } });
     };
     ajustar(); rol.onchange = ajustar;
+    li.querySelector('[data-acc-todos]').onclick = function () {
+      var c = Array.from(li.querySelectorAll('[data-acc-varios] input')), si = c.some(function (e) { return !e.checked; });
+      c.forEach(function (e) { e.checked = si; }); this.textContent = si ? 'Quitar todos' : 'Marcar todos';
+    };
     bs[0].onclick = function () {
       var varios = Array.from(li.querySelectorAll('[data-acc-varios] input:checked'), function (e) { return e.value; }), uno = ['UNIDAD', 'JEFE_UO'].includes(rol.value);
-      if (sector(rol.value) && !varios.length) { msg.className = 'msg bad'; msg.textContent = 'Marca los centros de costo del sectorista.'; return; }
+      if (sector(rol.value) && !varios.length) { msg.className = 'msg bad'; msg.textContent = 'Marca los centros de costo que atiende.'; return; }
       var donde = uno ? cc.value : sector(rol.value) ? varios.join(', ') : 'todas las unidades';
       if (!confirm('¿Dar acceso a ' + x.nombres + ' ' + x.apellidos + '?\n\nRol: ' + ROL[rol.value] + '\nCentro de costo: ' + donde)) return;
       return mandar({ op: 'aprobar', rol: rol.value, centro: uno ? cc.value : x.cc, centros: sector(rol.value) ? varios : [] }, 'Acceso activo para ' + x.nombres + ' ' + x.apellidos + '. El portal no envía correos: avísale que ya puede ingresar.');
@@ -108,11 +112,12 @@ var POIAcceso = (function () {
   }
   function pintar(host, vigente) {
     var t = ++turno, ok = function () { return t === turno && vigente(); }, txt = aviso; aviso = '';
-    host.innerHTML = '<h2>Solicitudes de acceso al POI</h2><p class="hint">Confirma con la jefatura de la unidad que la persona trabaja ahí antes de aprobar.' + (S.sesion.rol === 'ADMIN' ? '' : ' Los accesos de UP, UPO y OPP como sectorista o jefatura los aprueba el administrador.') + '</p>' + (txt ? '<p class="acc-ok" role="status">' + esc(txt) + '</p>' : '') + '<div data-acc-l><p class="empty">Consultando solicitudes…</p></div>';
+    host.innerHTML = '<h2>Solicitudes de acceso al POI</h2><p class="hint">Confirma con la jefatura de la unidad que la persona trabaja ahí antes de aprobar.' + (S.sesion.rol === 'ADMIN' ? '' : ' Los accesos de UP, UPO y OPP los aprueba el administrador.') + '</p>' + (txt ? '<p class="acc-ok" role="status">' + esc(txt) + '</p>' : '') + '<div data-acc-l><p class="empty">Consultando solicitudes…</p></div>';
     var l = host.querySelector('[data-acc-l]');
     return api('accesoSolicitudes', { op: 'listar' }).then(function (j) {
       if (!ok()) return;
       if (!j.ok) { l.innerHTML = '<p class="empty">' + esc(j.error || 'No se pudieron consultar las solicitudes.') + '</p>'; return; }
+      principal = j.principal === true;
       var p = j.solicitudes.filter(function (x) { return x.estado === 'PENDIENTE'; }), a = j.solicitudes.filter(function (x) { return x.estado !== 'PENDIENTE'; });
       l.innerHTML = '<h3>Por atender (' + fmt(p.length) + ')</h3>' + (p.length ? '<ul class="acc-l">' + p.map(ficha).join('') + '</ul>' : '<p class="empty">No hay solicitudes pendientes.</p>') +
         (a.length ? '<details><summary>Atendidas (' + fmt(a.length) + ')</summary><ul class="acc-l">' + a.map(ficha).join('') + '</ul></details>' : '');

@@ -5,7 +5,7 @@ declare a poi_prueba.acceso_solicitud; op text := coalesce(p ->> 'op', 'listar')
 begin
   if coalesce(rol_poi, '') not in ('ADMIN', 'JEFE_UP', 'JEFE_UPO', 'SEC_UP', 'SEC_UPO') then perform poi_prueba.falla('Las solicitudes de acceso las atiende la OPP.'); end if;
   if op = 'listar' then
-    return jsonb_build_object('ok', true, 'solicitudes', coalesce((select jsonb_agg(jsonb_build_object('numero', 'ACC-' || lpad(q.id::text, 4, '0'), 'nombres', q.nombres, 'apellidos', q.apellidos,
+    return jsonb_build_object('ok', true, 'principal', poi_prueba.roles_principal(actor), 'solicitudes', coalesce((select jsonb_agg(jsonb_build_object('numero', 'ACC-' || lpad(q.id::text, 4, '0'), 'nombres', q.nombres, 'apellidos', q.apellidos,
         'dni', q.dni, 'cc', q.centro_costo, 'condicion', q.condicion, 'correo', q.correo, 'correo_personal', q.correo_personal, 'celular', q.celular, 'funcion', q.funcion, 'estado', q.estado,
         'motivo', q.motivo, 'rol', q.rol, 'centros', q.centros, 'fecha', to_char(q.creado at time zone 'America/Lima', 'DD/MM/YYYY HH24:MI'),
         'resuelto', to_char(q.resuelto at time zone 'America/Lima', 'DD/MM/YYYY HH24:MI'), 'por', q.resuelto_por) order by q.estado = 'PENDIENTE' desc, case when q.estado = 'PENDIENTE' then q.id end, q.resuelto desc)
@@ -25,11 +25,12 @@ begin
     update poi_prueba.acceso_solicitud z set estado = 'NO APROBADA', motivo = mot, resuelto = clock_timestamp(), resuelto_por = actor where z.id = a.id;
     return jsonb_build_object('ok', true, 'estado', 'NO APROBADA');
   end if;
-  if r is null or r not in ('UNIDAD', 'JEFE_UO', 'SEC_UPO', 'SEC_UP', 'JEFE_OPP', 'JEFE_UPO', 'JEFE_UP') or not poi_prueba.acceso_ambito(rol_poi, perfil, c, r) then
+  if r is null or r not in ('ADMIN2', 'ASIS_UPO', 'ASIS_UP', 'UNIDAD', 'JEFE_UO', 'SEC_UPO', 'SEC_UP', 'JEFE_OPP', 'JEFE_UPO', 'JEFE_UP') or not poi_prueba.acceso_ambito(rol_poi, perfil, c, r) then
     perform poi_prueba.falla('No puedes otorgar ese rol o ese centro de costo.');
   end if;
+  if r = 'ADMIN2' and not poi_prueba.roles_principal(actor) then perform poi_prueba.falla('Solo el administrador principal nombra o cambia administradores.'); end if;
   if r in ('UNIDAD', 'JEFE_UO') then cs := array[c];
-  elsif r in ('SEC_UPO', 'SEC_UP') then
+  elsif r in ('ASIS_UPO', 'ASIS_UP', 'SEC_UPO', 'SEC_UP') then
     if jsonb_typeof(p -> 'centros') is distinct from 'array' then perform poi_prueba.falla('Marca los centros de costo del sectorista.'); end if;
     select coalesce(array_agg(distinct v order by v), '{}') into cs from jsonb_array_elements_text(p -> 'centros') v;
     if cardinality(cs) = 0 then perform poi_prueba.falla('Marca los centros de costo del sectorista.'); end if;

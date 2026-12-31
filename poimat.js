@@ -210,7 +210,7 @@ function descargarFormatoPoi(serie, id, campos, tabla, anexo) {
 const casoSm2={aoi:'AOI00171700169',accion:'0089.1.2',cc:'DAAS',anio:'2027',mes:5,folio:'SM2-PRUEBA-2027-06-DAAS-001'};
 function ambitoFolioSm2(base,cc,anio){
   return base.id===casoSm2.aoi && cc===casoSm2.cc && String(anio)===casoSm2.anio &&
-    !!S.token && ['UNIDAD','SEC_UPO','ADMIN','JEFE_UPO','JEFE_OPP'].includes(S.sesion?.rol);
+    !!S.token && ['UNIDAD','SEC_UPO','ASIS_UPO','ADMIN','JEFE_UPO','JEFE_OPP'].includes(S.sesion?.rol);
 }
 function resolverFolioSm2(base,s){
   const coinciden=POIMat.lista(base).filter(n=>n.tipo==='Acción' && n.id===casoSm2.accion);
@@ -508,7 +508,7 @@ function enlazarAplicacionSm2(area,id,cc,anio,vigente){
 }
 function consultarLotesSm2(host,base,cc,anio,soloConforme,unico){
   if(!host || !cc || String(anio)!=='2027' || !S.token ||
-     !['UNIDAD','SEC_UPO','JEFE_UPO','JEFE_OPP','ADMIN'].includes(S.sesion?.rol))return;
+     !['UNIDAD','SEC_UPO','ASIS_UPO','JEFE_UPO','JEFE_OPP','ADMIN'].includes(S.sesion?.rol))return;
   const token=S.token, datos=S.data, ambito=S.cc, periodo=S.per;
   const turno=(turnosAnexoSm2.get(host)||0)+1;turnosAnexoSm2.set(host,turno);
   const vigente=()=>host.isConnected && S.token===token && S.data===datos && S.cc===ambito && S.per===periodo && turnosAnexoSm2.get(host)===turno;
@@ -751,7 +751,7 @@ function estiloCeldaSm2(prop,actual,programada,anterior,usaArrastre){
 }
 function disponiblesLotesSm2(cc,anio){
   return !!cc && String(anio)==='2027' && !!S.token && !!S.data?.roles_v2 &&
-    ['UNIDAD','SEC_UPO','ADMIN','JEFE_UPO','JEFE_OPP'].includes(S.sesion?.rol) &&
+    ['UNIDAD','SEC_UPO','ASIS_UPO','ADMIN','JEFE_UPO','JEFE_OPP'].includes(S.sesion?.rol) &&
     (S.data.centros || []).includes(cc);
 }
 function vistaLotesSm2(host,base,cc,anio,programacion){

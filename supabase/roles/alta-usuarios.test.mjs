@@ -28,6 +28,7 @@ for(const f of ['falla','cfg','hash','token','login','sesion','poi_api_prueba'])
 await db.exec(read('../../Instalacion_restablecer_claves.sql'));
 await db.exec(read('../../Instalacion_permisos_contribucion.sql'));
 await db.exec(read('../../Instalacion_alta_usuarios.sql'));
+await db.exec(read('../../Instalacion_roles_asistentes.sql'));
 await db.exec(`INSERT INTO poi_prueba.usuario(usuario,nombre,centro_costo,organo,rol,hash,activo)
  SELECT u,u,c,'',r,poi_prueba.hash(u,'ficticia-nominal-admin-lab'),true
  FROM (VALUES ('admin','','OPP'),('unidad','A','AREA'),('Existente','A','AREA')) v(u,c,r);`);
@@ -55,7 +56,7 @@ assert.equal((await alta(admin, 'user@mal','JEFE_UP')).ok,false);
 assert.equal((await alta(admin,'EXISTENTE','JEFE_OPP')).ok,false);
 for(const [rol,ccs,lecturas] of [
  ['JEFE_OPP',[],['A','B','C']],['JEFE_UPO',[],['A','B','C']],['JEFE_UP',[],['A','B','C']],
- ['SEC_UPO',['B','A','B'],['A','B']],['SEC_UP',['C'],['C']]
+ ['SEC_UPO',['B','A','B'],['A','B']],['SEC_UP',['C'],['C']],['ASIS_UPO',['A'],['A']],['ASIS_UP',['C'],['C']]
 ]){
  const usuario='lab.'+rol.toLowerCase();
  assert.deepEqual(await alta(admin,usuario,rol,ccs),{ok:true,usuario});
@@ -71,7 +72,7 @@ for(const [rol,ccs,lecturas] of [
  assert.equal((await rpc({accion:'exportar',token:ingreso.token})).ok,false);
 }
 const eventos=(await db.query("SELECT actor, anterior, nuevo FROM poi_prueba.rol_poi_auditoria WHERE nuevo->>'evento'='crear_usuario'")).rows;
-assert.equal(eventos.length,5);
+assert.equal(eventos.length,7);
 for(const e of eventos){assert.equal(e.actor,'admin');assert.deepEqual(Object.keys(e.nuevo).sort(),['activo','centros','evento','rol']);}
 const cuenta=(await db.query("SELECT rol, centro_costo, hash FROM poi_prueba.usuario WHERE usuario='lab.jefe_opp'")).rows[0];
 assert.match(cuenta.hash,/^[0-9a-f]{64}$/);
@@ -85,4 +86,4 @@ await db.exec('GRANT USAGE ON SCHEMA poi_prueba TO anon; SET ROLE anon');
 await assert.rejects(db.query("SELECT poi_prueba.crear_usuario('{}','{}')"),/permission denied/);
 await db.exec('RESET ROLE');
 await db.close();
-console.log('Alta nominal: RPC, cinco perfiles, permisos, catálogo, duplicados, credencial, auditoría y bloqueo del modo legado conformes.');
+console.log('Alta nominal: RPC, siete perfiles, permisos, catálogo, duplicados, credencial, auditoría y bloqueo del modo legado conformes.');

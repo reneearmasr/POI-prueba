@@ -925,18 +925,18 @@ table.pm-t{font-size:12.5px}
 <script src="config.js"></script><script>var guardaPrueba = { getItem: function (k) { return localStorage.getItem("prueba." + k); }, setItem: function (k, v) { localStorage.setItem("prueba." + k, v); }, removeItem: function (k) { localStorage.removeItem("prueba." + k); } };</script>
 
 <script src="corte-mensual.js?v=4"></script>
-<script src="acceso-poi.js?v=1"></script>
+<script src="acceso-poi.js?v=2"></script>
 <script src="alertas-poi.js?v=3"></script>
 <script src="inicio-poi.js?v=10"></script>
-<script src="poimat.js?v=28"></script>
+<script src="poimat.js?v=29"></script>
 <script src="contribucion-poi.js?v=2"></script>
 <script src="seguimiento-fisico.js?v=13"></script>
 <script src="reporte-gerencial.js?v=4"></script>
 <script src="guia-poi.js?v=3"></script>
 <script src="asistente-pptx.js?v=2"></script>
 <script src="asistente-ia.js?v=1"></script>
-<script src="asistente-poi.js?v=7"></script>
-<script src="alta-usuarios-poi.js?v=1"></script>
+<script src="asistente-poi.js?v=8"></script>
+<script src="alta-usuarios-poi.js?v=2"></script>
 <script src="locadores-cert.js?v=1"></script>
 <script>
 var CFG = window.POI_CONFIG || {};
@@ -966,7 +966,7 @@ function puedeVerPlanPoi() {
   return !!(S.data && S.data.accesos_poi?.plan_gestion === true && ['ADMIN','JEFE_OPP','JEFE_UPO'].includes(S.sesion?.rol));
 }
 function puedeVerAsistentePoi() {
-  return !!(S.data?.roles_v2 && ['ADMIN','UNIDAD','SEC_UPO','SEC_UP','JEFE_UO','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(S.sesion?.rol));
+  return !!(S.data?.roles_v2 && ['ADMIN','UNIDAD','SEC_UPO','SEC_UP','ASIS_UPO','ASIS_UP','JEFE_UO','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(S.sesion?.rol));
 }
 function puedeGestionarUsuariosPoi() { return !!(S.data?.roles_v2 && S.sesion?.rol === 'ADMIN'); }
 function esUnidadPoi() { return !!(S.sesion && ['AREA','UNIDAD'].includes(S.sesion.rol)); }
@@ -5262,7 +5262,7 @@ function pintarUsuarios() {
   $('uAnteriorPoi').disabled = S.paginaUsuarios <= 1;
   $('uSiguientePoi').disabled = S.paginaUsuarios >= paginas;
   $('uList').innerHTML = l.length ? l.slice(desde,hasta).map(function (u) {
-    var centros = (u.centros || []).join(', ') || (['ADMIN','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(u.rol) ? 'Todas' : '—');
+    var centros = (u.centros || []).join(', ') || (['ADMIN','ADMIN2','JEFE_OPP','JEFE_UPO','JEFE_UP'].includes(u.rol) ? 'Todas' : '—');
     return '<tr><td class="mono" data-label="Usuario">' + esc(u.usuario) + '</td><td data-label="Nombre">' + esc(u.nombre) +
       '</td><td data-label="Centro de costo">' + esc(centros) + '</td><td data-label="Rol">' + esc(u.rol) + '</td><td data-label="Estado">' +
       (u.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip neu">Inactivo</span>') + '</td><td data-label="Creado">' + esc(u.creado || '—') + '</td>' +
@@ -5347,7 +5347,7 @@ $('bUsr').onclick = function () {
   $('uQ').focus(); listarUsuariosPoi();
 };
 var rolesPoi = {
-  ADMIN:'Administrador del sistema', UNIDAD:'Unidad orgánica', SEC_UPO:'Sectorista UPO', SEC_UP:'Sectorista UP',
+  ADMIN:'Administrador del sistema', ADMIN2:'Administrador 2 (suplente)', UNIDAD:'Unidad orgánica', SEC_UPO:'Sectorista UPO', SEC_UP:'Sectorista UP', ASIS_UPO:'Asistente UPO', ASIS_UP:'Asistente UP',
   JEFE_UO:'Jefe de Unidad Orgánica', JEFE_OPP:'Jefe de OPP', JEFE_UPO:'Jefe de UPO', JEFE_UP:'Jefe de UP'
 };
 function editarRolPoi(cuenta) {
@@ -5371,7 +5371,7 @@ function editarRolPoi(cuenta) {
   actualizarAmbitoRolPoi(); $('rolCuentaPoi').focus();
 }
 function actualizarAmbitoRolPoi() {
-  var r = $('rolCuentaPoi').value, restringido = ['UNIDAD','JEFE_UO','SEC_UPO','SEC_UP'].includes(r);
+  var r = $('rolCuentaPoi').value, restringido = ['UNIDAD','JEFE_UO','SEC_UPO','SEC_UP','ASIS_UPO','ASIS_UP'].includes(r);
   $('rolAmbitoPoi').classList.toggle('hidden', !restringido);
   $('rolAyudaPoi').textContent = ['UNIDAD','JEFE_UO'].includes(r) ? 'Selecciona un centro.' :
     restringido ? 'Selecciona uno o más centros.' : r ? 'Alcance: todos los centros.' : '';
@@ -5382,7 +5382,7 @@ $('formRolPoi').onsubmit = async function (ev) {
   ev.preventDefault();
   if (!esAdminPoi() || !S.data.roles_v2) return;
   var f = this, b = $('rolGuardarPoi'), rol = $('rolCuentaPoi').value;
-  var restringido = ['UNIDAD','JEFE_UO','SEC_UPO','SEC_UP'].includes(rol);
+  var restringido = ['UNIDAD','JEFE_UO','SEC_UPO','SEC_UP','ASIS_UPO','ASIS_UP'].includes(rol);
   var centros = restringido ? Array.from($('rolCentrosPoi').querySelectorAll('input:checked')).map(function (x) { return x.value; }) : [];
   b.disabled = true; $('rolMsgPoi').textContent = 'Guardando…';
   try {
@@ -5432,7 +5432,7 @@ $('bCl').onclick = function () {
 
 </script>
 <script src="seguimiento.js?v=12"></script>
-<script src="bandeja-procesos.js?v=3"></script>
+<script src="bandeja-procesos.js?v=4"></script>
 <script>if (S.token) { $('bLogin').disabled = true; cargar(); }</script>
 </body>
 </html>

@@ -43,6 +43,7 @@ await db.exec(`create function poi_prueba.acceso_estado(text,text) returns text 
 for(const name of ['falla','cfg','token','login','sesion','poi_api_prueba']) await db.exec(f(name));
 await db.exec(readFileSync(new URL('../../Instalacion_restablecer_claves.sql',import.meta.url),'utf8'));
 await db.exec(readFileSync(new URL('../../Instalacion_permisos_contribucion.sql',import.meta.url),'utf8'));
+for(let i=0;i<2;i++) await db.exec(readFileSync(new URL('../../Instalacion_roles_asistentes.sql',import.meta.url),'utf8'));
 const rpc = async p => (await db.query('select public.poi_api_prueba($1::jsonb) as j',[JSON.stringify(p)])).rows[0].j;
 const login = async usuario => rpc({accion:'login',usuario,clave:'nominal'});
 const {token: anterior} = await login('admin');
@@ -68,6 +69,7 @@ test('Los anexos y reportes mantienen alcance de la sesión', (await rpc({accion
  (await rpc({accion:'anexoB4',token:unidad,cc:'A'})).centro==='A' &&
  (await rpc({accion:'anexoB4',token:unidad,cc:'B'})).ok===false);
 for(const [u,r,centros,lee] of [['sector_u','SEC_UPO',['A','B'],'B'],['sector_p','SEC_UP',['B'],'B'],['j_uo','JEFE_UO',['A'],'A'],
+ ['sector_u','ASIS_UPO',['A','B'],'B'],['sector_p','ASIS_UP',['B'],'B'],
  ['j_opp','JEFE_OPP',[],'C'],['j_upo','JEFE_UPO',[],'C'],['j_up','JEFE_UP',[],'C']]) {
   assert.equal((await asignar(u,r,centros)).ok,true);
   const {token} = await login(u);
@@ -78,6 +80,14 @@ for(const [u,r,centros,lee] of [['sector_u','SEC_UPO',['A','B'],'B'],['sector_p'
   test(r+' coincide con la política Plan', ('plan' in datos)===vePlan && datos.accesos_poi.plan_gestion===vePlan && (!vePlan || datos.plan[0].centro===lee));
   if (centros.length) assert.equal((await rpc({accion:'datos',token,cc:'C'})).ok,false);
 }
+assert.equal((await asignar('otro_opp','ADMIN2')).ok,true);
+const {token:suplente}=await login('otro_opp');
+const comoSuplente=(usuario,rol,centros=[],activo=true)=>rpc({accion:'guardarRol',token:suplente,usuario,rol,centros,activo});
+test('Administrador 2 administra las unidades', (await rpc({accion:'datos',token:suplente})).sesion.rol==='ADMIN' &&
+  (await rpc({accion:'exportar',token:suplente})).ok && (await comoSuplente('j_up','JEFE_UP')).ok);
+test('Administrador 2 no nombra ni cambia administradores', !(await comoSuplente('admin','JEFE_OPP')).ok && !(await comoSuplente('admin','ADMIN',[],false)).ok &&
+  !(await comoSuplente('j_up','ADMIN2')).ok && !(await comoSuplente('otro_opp','ADMIN')).ok);
+test('El principal retira al Administrador 2', (await asignar('otro_opp','JEFE_OPP')).ok && (await rpc({accion:'datos',token:suplente})).relogin===true);
 const claveNueva='clave-ficticia-pruebas-locales';
 const reinicio=(token,usuario,nueva=claveNueva)=>rpc({accion:'restablecerClave',token,usuario,nueva});
 test('El reinicio se anuncia solo al administrador', (await rpc({accion:'datos',token:admin})).restablecer_disponible===true &&
