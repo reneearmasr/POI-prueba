@@ -33,7 +33,7 @@ var POIAcceso = (function () {
     if (!b.centro) return error('acCentro', 'Elige tu centro de costo.');
     if (!b.condicion) return error('acCondicion', 'Elige tu condición laboral.');
     if (!b.funcion) return error('acFuncion', 'Elige tu función en el POI.');
-    if (!/^[a-z0-9][a-z0-9._-]*@atu\.gob\.pe$/i.test(b.correo)) return error('acCorreo', 'El correo institucional debe terminar en @atu.gob.pe.');
+    if (b.correo && !/^[a-z0-9][a-z0-9._-]*@atu\.gob\.pe$/i.test(b.correo)) return error('acCorreo', 'El correo institucional debe terminar en @atu.gob.pe. Si no tienes, déjalo vacío.');
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(b.correo_personal) || b.correo_personal.toLowerCase() === b.correo.toLowerCase()) return error('acPersonal', 'Escribe un correo personal válido, distinto del institucional.');
     if (!/^9\d{8}$/.test(b.celular)) return error('acCelular', 'El celular debe tener 9 dígitos y empezar con 9.');
     if (b.clave.length < 10 || !b.clave.trim() || b.clave.indexOf(b.dni) >= 0) return error('acClave', 'La contraseña debe tener al menos 10 caracteres y no incluir tu DNI.');
@@ -51,7 +51,7 @@ var POIAcceso = (function () {
     return api('solicitarAcceso', b).then(function (j) {
       if (!j.ok) return error('', j.error || 'No se pudo enviar la solicitud.');
       $('fAcceso').reset(); $('acCampos').classList.add('hidden'); $('acListo').classList.remove('hidden');
-      $('acListoTxt').textContent = 'Tu solicitud ' + j.numero + ' llegó a la OPP. Cuando la apruebe, ingresa con ' + b.correo.toLowerCase() + ' y la contraseña que creaste. Si ingresas antes, verás el estado de tu solicitud.';
+      $('acListoTxt').textContent = 'Tu solicitud ' + j.numero + ' llegó a la OPP. Cuando la apruebe, ingresa con ' + (b.correo || b.correo_personal).toLowerCase() + ' y la contraseña que creaste. Si ingresas antes, verás el estado de tu solicitud.';
       $('acListo').focus();
     }).catch(function () { error('', 'Sin conexión con el servidor. Tu solicitud no se confirmó.'); }).then(function () { boton.disabled = false; });
   }
@@ -73,7 +73,7 @@ var POIAcceso = (function () {
     var pend = x.estado === 'PENDIENTE', cs = S.data.centros || [];
     return '<li class="acc-f" data-acc="' + esc(x.numero) + '"><div class="acc-t"><strong>' + esc(x.nombres + ' ' + x.apellidos) + '</strong><span class="hint">' + esc(x.numero) + ' · ' + esc(x.fecha) + '</span>' +
       (pend ? '' : '<span class="chip ' + (x.estado === 'APROBADA' ? 'ok">Aprobada' : 'neu">No aprobada') + '</span>') + '</div>' +
-      '<dl>' + dato('DNI', x.dni) + dato('Centro de costo', x.cc) + dato('Condición laboral', x.condicion) + dato('Función que pide', FUN[x.funcion]) + dato('Correo institucional', x.correo) + dato('Correo personal', x.correo_personal) + dato('Celular', x.celular) +
+      '<dl>' + dato('DNI', x.dni) + dato('Centro de costo', x.cc) + dato('Condición laboral', x.condicion) + dato('Función que pide', FUN[x.funcion]) + dato('Correo institucional', x.correo === x.correo_personal ? 'No tiene' : x.correo) + dato('Correo personal', x.correo_personal) + dato('Celular', x.celular) + dato('Usuario para ingresar', x.correo) +
       (pend ? '' : dato('Atendió', (x.por || '') + ' · ' + (x.resuelto || '')) + (x.estado === 'APROBADA' ? dato('Rol otorgado', ROL[x.rol]) + dato('Centros con acceso', ambito(x)) : dato('Motivo', x.motivo))) + '</dl>' +
       (!pend ? '' : '<div class="acc-d"><label>Rol<select class="inp" data-acc-rol>' + opciones(rolesDe(x).map(function (r) { return [r, ROL[r]]; }), x.funcion) + '</select></label>' +
         '<label data-acc-uno>Centro de costo<select class="inp" data-acc-cc>' + opciones(cs.map(function (c) { return [c, c]; }), x.cc) + '</select></label>' +
@@ -101,7 +101,7 @@ var POIAcceso = (function () {
       if (sector(rol.value) && !varios.length) { msg.className = 'msg bad'; msg.textContent = 'Marca los centros de costo que atiende.'; return; }
       var donde = uno ? cc.value : sector(rol.value) ? varios.join(', ') : 'todas las unidades';
       if (!confirm('¿Dar acceso a ' + x.nombres + ' ' + x.apellidos + '?\n\nRol: ' + ROL[rol.value] + '\nCentro de costo: ' + donde)) return;
-      return mandar({ op: 'aprobar', rol: rol.value, centro: uno ? cc.value : x.cc, centros: sector(rol.value) ? varios : [] }, 'Acceso activo para ' + x.nombres + ' ' + x.apellidos + '. El portal no envía correos: avísale que ya puede ingresar.');
+      return mandar({ op: 'aprobar', rol: rol.value, centro: uno ? cc.value : x.cc, centros: sector(rol.value) ? varios : [] }, 'Acceso activo para ' + x.nombres + ' ' + x.apellidos + '. El portal no envía correos: avísale que ya puede ingresar con ' + x.correo + '.');
     };
     bs[1].onclick = function () {
       var m = prompt('Motivo para ' + x.nombres + ' ' + x.apellidos + ' (lo verá al intentar ingresar):', '');
