@@ -18,6 +18,8 @@ await db.exec(`
   create table poi_prueba.alta (id_ao text,tipo text,estado text,fila jsonb);
   create table poi_prueba.bitacora (usuario text,accion text,detalle text);
   create table poi_prueba.nmp(numero text,centro_costo text);
+  create table poi_prueba.siaf(anio int,sec_func text);
+  create table poi_prueba.sec_func_pend(id_ao text primary key,creado timestamptz default now());
   create table poi_prueba.rol_poi_auditoria(usuario text,nuevo jsonb,fecha timestamptz);
   create table poi_prueba.rol_poi_usuario(usuario text,revision timestamptz);
   create function poi_prueba.hist_evento(text,text,text,int,text) returns void language sql as $$ select null::void $$;
@@ -34,6 +36,8 @@ await db.exec(`
   insert into poi_prueba.pm2_tarea(id_tarea,id_ao,centro_costo,codigo,nombre,um,estado,periodo,m_a1)
     values('AO27-001-T01','AO27-001','A','1','Tarea vigente','Documento','ACTIVA',2027,array[9]::numeric[]);
 `);
+const secFunc=sql('supabase/funciones/confirmar_sec_func.sql');
+await db.exec(secFunc.slice(secFunc.indexOf('create or replace function poi_prueba.sec_func_sig'),secFunc.indexOf('-- Cambia el número')));
 for(const f of ['t','falla','ys','anios_2','arr','n','ceros','tot','padre','per_activo','registro_estado','crear_meta']) await db.exec(sql('supabase/funciones/'+f+'.sql'));
 // Reproduce el router previo, para ensayar la migración sin depender del historial Git.
 const actual=sql('supabase/funciones/api.sql');
@@ -72,6 +76,8 @@ const fila=(nombre,hijos=[],um='Documento')=>({nombre,um,repr:true,acum:true,y:m
 const niveles=[fila('Secuencia A',[fila('Tarea A',[fila('Acción A'),fila('Acción B')]),fila('Tarea B')]),fila('Secuencia B')];
 let r=await act('pa2AltaLote',{nivel:'secuencia',filas:niveles});
 assert.deepEqual(r,{ok:true,filas:6,remitido:false});
+// Cada secuencia nueva toma el sec_func siguiente al último y queda por confirmar
+assert.deepEqual((await rows('select a.sec_func_2027 sf from poi_prueba.ao a join poi_prueba.sec_func_pend using(id_ao) order by 1')).map(x=>x.sf),['0090','0091']);
 assert.deepEqual((await rows("select codigo from poi_prueba.pm2_tarea where id_ao='AO27-002' order by codigo")).map(x=>x.codigo),['1','1.1','1.2','2']);
 assert.equal((await rows('select count(*)::int as n from poi_prueba.ao'))[0].n,3);
 await falla(act('pa2AltaLote',{nivel:'secuencia',filas:[fila('No persiste'),fila('Incorrecta',[fila('Tarea',[],'Persona')])]}),/misma unidad/);

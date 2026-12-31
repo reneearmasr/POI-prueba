@@ -7,6 +7,8 @@ try {
  await db.exec(`
    create schema poi_prueba; create schema extensions;
    create table poi_prueba.nmp(numero text,centro_costo text);
+   create table poi_prueba.ao(id_ao text,centro_costo text);
+   create table poi_prueba.sec_func_pend(id_ao text primary key,creado timestamptz default now());
    create table poi_prueba.rol_poi_usuario(usuario text, revision timestamptz);
    create table poi_prueba.rol_poi_auditoria(usuario text,nuevo jsonb,fecha timestamptz);
    create function poi_prueba.roles_habilitados() returns bool language sql as $$select true$$;

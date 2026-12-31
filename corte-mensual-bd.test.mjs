@@ -6,6 +6,8 @@ const setup=src('tests/reporte-gerencial-bd.test.mjs').split('await db.exec(`')[
 await db.exec(setup);
 await db.exec(src('supabase/funciones/falla.sql'));
 await db.exec(`
+create table poi_prueba.sec_func_pend(id_ao text primary key,creado timestamptz default now());
+create function poi_prueba.sf_pend(id text) returns boolean language sql stable as $$ select exists (select 1 from poi_prueba.sec_func_pend p where p.id_ao=id) $$;
 delete from poi_prueba.sm1_ficha;
 alter table poi_prueba.sm1_ficha add primary key(periodo,mes,cc,aoi);
 alter table poi_prueba.sm1_ficha add column version int default 1, add column reportado jsonb, add column evidencia text,
