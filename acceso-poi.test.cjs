@@ -41,8 +41,8 @@ test('la OPP aprueba o no aprueba, y el sectorista solo otorga roles de unidad',
  assert.match(q('.acc-ok').textContent,/avísale/);assert.ok(q('[data-acc-no]'),'La lista se vuelve a pintar');
  await q('[data-acc-no]').onclick();assert.equal(w.calls.at(-2)[1].op,'noAprobar');
  w.S.sesion.rol='ADMIN';await w.POIAcceso.pintar(host,()=>true);
- const rol=q('[data-acc-rol]');assert.ok([...rol.options].some(o=>o.value==='ASIS_UPO'));assert.ok(![...rol.options].some(o=>o.value==='ADMIN2'));
- rol.value='ASIS_UPO';rol.onchange();q('[data-acc-todos]').click();await q('[data-acc-ok]').onclick();
+ const sel=q('[data-acc-rol]');assert.ok([...sel.options].some(o=>o.value==='ASIS_UPO'));assert.ok(![...sel.options].some(o=>o.value==='ADMIN2'));
+ sel.value='ASIS_UPO';sel.onchange();q('[data-acc-todos]').click();await q('[data-acc-ok]').onclick();
  assert.deepEqual([...w.calls.at(-2)[1].centros],['DAAS','DO']);
  w.S.sesion.rol='UNIDAD';assert.equal(w.POIAcceso.revisa(),false);w.close();
 });
