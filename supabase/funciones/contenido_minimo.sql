@@ -31,7 +31,7 @@ AS $function$
       'periodo', per || '–' || (per + 2),
       'pei', coalesce((select valor from poi_prueba.config where clave = 'pei_periodo'), ''),
       'oei', (select count(distinct cod_oei) from a), 'aei', (select count(distinct cod_aei) from a),
-      'aos', (select count(*) from a), 'ccs', (select count(distinct centro_costo) from a),
+      'aos', (select count(*) from a), 'ccs', (select count(distinct case when cca in ('UP', 'UPO') then 'OPP' else cca end) from r where estado = 'ACTIVA' and coalesce(total_a1, 0) + coalesce(total_a2, 0) + coalesce(total_a3, 0) > 0),
       'inversiones', (select count(*) from a where tipo = 'Inversiones'),
       'prio_a1', (select coalesce(sum(total_a1), 0) from r where estado = 'ACTIVA'),
       'nopri_a1', (select coalesce(sum(total_a1), 0) from r where estado <> 'ACTIVA'),
