@@ -1441,7 +1441,7 @@ function registroHtml() {
     if (e !== 'EN REGISTRO') bt.push('<button class="btn sec" type="button" data-rg="habilitar">Habilitar edición</button>');
   }
   return '<div class="panel reg reg-' + e.toLowerCase().replace(' ', '-') + '"><div class="reg-h"><div><span class="reg-l">Registro del centro de costo</span> ' + chipReg(e) + (g.fecha ? ' <span class="hint">' + esc(g.fecha) + (g.por ? ' · ' + esc(g.por) : '') + '</span>' : '') + '</div><div class="acts">' + bt.join('') + '<span class="msg" id="regMsg"></span></div></div>' +
-    '<p class="sub">' + esc(txt) + (inc && (e === 'EN REGISTRO' || e === 'OBSERVADO') ? ' Hay ' + inc + (inc === 1 ? ' actividad incompleta' : ' actividades incompletas') + ' (' + faltasTxt(S.data.aos || []) + ').' : '') + '</p></div>';
+    '<p class="sub">' + esc(txt) + (inc && (e === 'EN REGISTRO' || e === 'OBSERVADO') ? ' Hay ' + inc + (inc === 1 ? ' actividad incompleta' : ' actividades incompletas') + ' (' + faltasTxt(aosVis()) + ').' : '') + '</p></div>';
 }
 function enlazarRegistro() {
   $('regBox').querySelectorAll('[data-rg]').forEach(function (b) {
