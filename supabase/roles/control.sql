@@ -68,6 +68,7 @@ set search_path = pg_catalog as $$
           accion in ('datos','nmpAnexos','historial','seguimiento','segRecursos','alertasPoi','cmn','cmnPOI','anexoB4','contenidoMinimo')
           or (rol_poi='UNIDAD' and (accion in ('guardarAO','guardarAOI','crearMeta','crearActividad','codigoAOI','enviarAlta','enviarNMP','enviarCert','resolverCert')
                 or (accion='registro' and op='enviar')))
+          or (rol_poi='SEC_UP' and accion='confirmarSecFunc')
          else false end,false)
 $$;
 

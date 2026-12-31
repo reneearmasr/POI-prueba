@@ -45,8 +45,7 @@ begin
   end if;
   select coalesce(max(substring(id_ao from '(\d+)$')::int), 0) + 1 into n from poi_prueba.ao where periodo = per;
   v_id := 'AO' || right(per::text, 2) || '-' || lpad(n::text, greatest(3, length(n::text)), '0');
-  select coalesce(max(substring(sec_func_2027 from '^N(\d+)$')::int), 0) + 1 into k from poi_prueba.ao where periodo = per;
-  v_sf := 'N' || lpad(k::text, greatest(3, length(k::text)), '0');
+  v_sf := poi_prueba.sec_func_sig(per);
 
   insert into poi_prueba.aoi (periodo, codigo, centro_costo, nombre, unidad_medida, departamento, provincia, distrito, cod_oei, oei, cod_aei, aei, actualizado, actualizado_por)
   values (per, v_cod, cc, v_nom, v_um, un.departamento, un.provincia, un.distrito, ae.oei, oe.descripcion, ae.codigo, ae.descripcion, now(), s ->> 'u');
@@ -59,6 +58,7 @@ begin
           ba.funcion, ba.div_fun, ba.grp_fun, v_nom, v_um, un.departamento, un.provincia, un.distrito, per, v_cod,
           true, true, v_um, false, now(), s ->> 'u');
 
+  insert into poi_prueba.sec_func_pend (id_ao) values (v_id);
   insert into poi_prueba.bitacora (usuario, accion, detalle) values (s ->> 'u', 'crearActividad', v_cod || ' · ' || cc || ' · ' || v_id || ' · ' || v_sf || ' · ' || v_nom);
   perform poi_prueba.hist_evento(s ->> 'u', 'crearActividad', cc, per, 'Creó la actividad operativa ' || v_cod || ' «' || v_nom || '» con la meta ' || v_sf || ' (sin techo)');
   return jsonb_build_object('ok', true, 'codigo', v_cod, 'id_ao', v_id, 'sec_func', v_sf);

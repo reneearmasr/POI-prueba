@@ -48,6 +48,7 @@ begin
     union all select 'sin_meta', x.id_ao, x.centro_costo, x.nom, null, x.sec_func_2027 from x where coalesce(x.meta_a1, 0) <= 0
     union all select 'pa3_dif', x.id_ao, x.centro_costo, x.nom, x.dif, x.sec_func_2027 from x where x.dif > 0
     union all select 'cmn_dif', x.id_ao, x.centro_costo, x.nom, null, x.sec_func_2027 from x join cm using (id_ao)
+    union all select 'sf_conf', a.id_ao, a.centro_costo, coalesce(nullif(a.nombre_ao, ''), a.finalidad), null, a.sec_func_2027 from poi_prueba.ao a join poi_prueba.sec_func_pend p on p.id_ao = a.id_ao where a.periodo = per and (ccf is null or a.centro_costo = ccf)
   )
   select r || coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('k', k, 'cc', cc, 'id', coalesce(nullif(sf, ''), id_ao), 't', nom, 'm', m)) order by m desc nulls last, cc, id_ao), '[]') into r from u;
 

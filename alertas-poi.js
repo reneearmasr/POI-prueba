@@ -14,6 +14,7 @@ var POIAlertas = (function () {
     pa3_dif: ['prg', 'PA 3 no cuadra con el techo', 'La programación de recursos difiere del techo en más de S/ 1 por partida.', 'Unidad', 'Abrir programación', 'prog', 'Diferencia'],
     cmn_dif: ['prg', 'PA 3 no cuadra con el CMN', 'Diferencia sin una nota de modificación que la explique.', 'Unidad con Abastecimiento', 'Abrir CMN', 'cmn'],
     sin_aoi: ['prg', 'Actividades sin código AOI', 'Falta vincular la actividad con su AOI del CEPLAN.', 'UPO', 'Abrir programación', 'prog'],
+    sf_conf: ['prg', 'Sec_func por confirmar', 'Se asignó automáticamente al crear la meta. Abre la ficha de la meta y confírmalo con el SIAF.', 'Sectorista UP', 'Abrir programación', 'prog'],
     sin_meta: ['prg', 'Actividades sin meta física', 'El PA 2 no tiene meta para el año.', 'Unidad', 'Abrir programación', 'prog'],
     sin_ficha: ['prg', 'Fichas PA 1 incompletas', 'Falta la descripción, el indicador o el medio de verificación.', 'Unidad', 'Abrir programación', 'prog'],
     dev_bajo: ['eje', 'Devengado menor a lo programado', 'El devengado no llega al 80 % de lo programado a la fecha de corte.', 'Unidad', 'Abrir ejecución', 'seg', 'Falta devengar'],
