@@ -48,18 +48,19 @@ function inicioIndicadores(d, rol, cc, anio, mes) {
 }
 // Centros de costo del panel: UP y UPO pertenecen a la OPP. Los que no tienen presupuesto ni carga no se consideran.
 function centrosPoi(filas) {
-  var m = {}, fuera = [];
+  var m = {}, fuera = [], centro = function (r) { return r.cc === 'UP' || r.cc === 'UPO' ? 'OPP' : r.cc; };
   (filas || []).forEach(function (r) {
     if (!r.cc) return;
     if (!(+r.cargadas > 0) && !(+r.metas_ley > 0)) { fuera.push(r); return; }
-    var cc = r.cc === 'UP' || r.cc === 'UPO' ? 'OPP' : r.cc;
+    var cc = centro(r);
     m[cc] = m[cc] || { cc: cc, uo: r.uo, cargado: false };
     if (r.cc === cc) m[cc].uo = r.uo;
     if (+r.cargadas > 0) m[cc].cargado = true;
   });
   var todos = Object.keys(m).map(function (k) { return m[k]; });
   return { total: todos.length, cargados: todos.filter(function (c) { return c.cargado; }).length,
-    faltan: todos.filter(function (c) { return !c.cargado; }), fuera: fuera };
+    faltan: todos.filter(function (c) { return !c.cargado; }),
+    fuera: fuera.filter(function (r) { return !m[centro(r)]; }) };
 }
 function pintarIndicadoresInicio() {
   var cards = inicioIndicadores(S.data, S.sesion.rol, ['OPP','ADMIN'].includes(S.sesion.rol) ? S.cc : S.sesion.cc, S.inicioAnio, S.inicioMes);

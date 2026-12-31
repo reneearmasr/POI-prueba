@@ -29,6 +29,8 @@ test('Inicio no presenta la fecha SM2 y diferencia centros y metas completas',()
   assert.match(tarjeta.querySelector('small').textContent,/meta física.*No equivale a fichas de seguimiento validadas/);
   const con=w.centrosPoi(panel);
   assert.deepEqual([con.cargados,con.total,con.faltan.length,con.fuera.map(r=>r.cc).join()],[36,36,0,'PP']);
+  // UPO sin presupuesto no figura como excluida si la OPP ya cuenta.
+  assert.deepEqual([...w.centrosPoi([{cc:'OPP',cargadas:1},{cc:'UPO',cargadas:0}]).fuera],[]);
   // Con presupuesto y sin carga sí figura como faltante.
   const falta=w.centrosPoi([...panel,{cc:'NUEVO',cargadas:0,metas_ley:1}]);
   assert.deepEqual([falta.cargados,falta.total,falta.faltan[0].cc],[36,37,'NUEVO']);
