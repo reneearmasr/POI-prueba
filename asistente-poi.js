@@ -74,6 +74,8 @@ function pintarAsistentePoi() {
     '</select> <button class="btn" type="submit" id="asistenteConsulta">Consultar</button></div></form>' +
     '<p id="asistenteEstado" role="status" aria-live="polite"></p><div><button type="button" class="btn sec sm" id="asistentePptx" hidden>Descargar PowerPoint</button> <span id="asistentePptxEstado" role="status"></span></div><ul id="asistenteFichas"></ul></section>';
   window.GuiaPOI?.montar(host);
+  if(typeof POIResumenIA!=='undefined') POIResumenIA.montar({host,mesActual:Number.isInteger(mesActual)?mesActual+1:1,
+    vigente,token,habilitada:window.POI_CONFIG?.resumenIaPiloto===true && rol==='ADMIN'});
   const btn = $('asistenteConsulta'), estado = $('asistenteEstado'), lista = $('asistenteFichas'), sel = $('asistenteMes');
   const admiteFolio=POIChat.perfilesSm2.includes(rol)&&String(periodo)==='2027';
   if (!centro || (!S.data?.sm1_disponible && !admiteFolio)) {
