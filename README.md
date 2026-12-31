@@ -106,6 +106,9 @@ ejecutar migraciones anteriores sobre este router. No cambia contraseñas, perfi
 - Gestión de usuarios: exclusivamente ADMIN nominal. Plan de Gestión y su descarga:
   JEFE_OPP y JEFE_UPO, consulta. La API no entrega su conjunto de datos a otros perfiles;
   la matriz PA2 solo recibe etiquetas de vínculo para las acciones de su ámbito.
+- Guía del Asistente (`guia-poi.js`): preguntas y pasos escritos a mano, con búsqueda local.
+  No usa IA, no llama a la API ni guarda datos. Si cambia un botón o una regla del portal,
+  actualizar también su respuesta.
 - Asistente POI: ocho perfiles activos; consulta únicamente estados SM1 del centro
   seleccionado y autorizado por la misma API. No usa IA externa y no escribe.
 - La ficha **Contribución PG/PEI** se abre desde una acción PA2, separada de las
