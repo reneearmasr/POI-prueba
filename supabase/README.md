@@ -17,3 +17,7 @@ No subir contraseñas ni datos personales: el repositorio es público.
 ## Solicitud de acceso
 
 `Instalacion_solicitud_acceso.sql` agrega la tabla `acceso_solicitud` y las funciones `acceso_*`. `solicitarAcceso` funciona sin sesión; `accesoSolicitudes` es solo para ADMIN, UP y UPO. La tabla guarda datos personales: no la exportes ni la subas aquí.
+
+## Asistentes y Administrador 2
+
+`Instalacion_roles_asistentes.sql` agrega `ASIS_UP` y `ASIS_UPO` (consulta de los centros asignados) y `ADMIN2` (facultades de ADMIN, salvo nombrar o cambiar administradores). Si se vuelve a instalar `Instalacion_alta_usuarios.sql`, `Instalacion_solicitud_acceso.sql` u otra que reemplace funciones de roles, bandeja o SM2, ejecútala de nuevo al final.

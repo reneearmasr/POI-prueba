@@ -21,7 +21,7 @@ const POIChat = (() => {
     const palabras=(texto.match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!ruido.has(w)&&w!==anio);
     return {mes,anio,codigo,estados:detalle?null:grupo?.[1],detalle,guia:orientacion?tema:'',tema,palabras};
   }
-  const perfilesSm2=['UNIDAD','SEC_UPO','JEFE_UPO','JEFE_OPP','ADMIN'];
+  const perfilesSm2=['UNIDAD','SEC_UPO','ASIS_UPO','JEFE_UPO','JEFE_OPP','ADMIN'];
   function folio(pregunta){
     const q=normal(pregunta);
     const completo=q.match(/\bsm2[-\s]+(20\d{2})[-\s]+([1-9]\d{0,17})\b/);
@@ -33,7 +33,7 @@ const POIChat = (() => {
   function sugerencias(rol){
     if(['UNIDAD','AREA'].includes(rol)) return [['¿Qué fichas debo subsanar?','Fichas por subsanar'],['Fichas pendientes','Fichas pendientes'],['¿Dónde veo mis solicitudes?','Mis solicitudes']];
     if(rol==='SEC_UPO') return [['Fichas por revisar','Fichas por revisar'],['Fichas observadas','Fichas observadas'],['¿Dónde veo mis solicitudes?','Abrir Bandeja']];
-    if(rol==='SEC_UP'||rol==='JEFE_UP') return [['¿Dónde veo la ejecución financiera?','Ejecución financiera'],['¿Dónde veo mis solicitudes?','Abrir Bandeja'],['Fichas validadas','Fichas físicas validadas']];
+    if(['SEC_UP','ASIS_UP','JEFE_UP'].includes(rol)) return [['¿Dónde veo la ejecución financiera?','Ejecución financiera'],['¿Dónde veo mis solicitudes?','Abrir Bandeja'],['Fichas validadas','Fichas físicas validadas']];
     return [['Fichas validadas','Fichas validadas'],['Fichas pendientes','Fichas pendientes por centro'],['¿Dónde veo mis solicitudes?','Abrir Bandeja']];
   }
   return {normal,interpretar,folio,sugerencias,perfilesSm2};

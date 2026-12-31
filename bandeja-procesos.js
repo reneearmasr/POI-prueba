@@ -11,7 +11,7 @@ var POIBandeja=(()=>{
   ];
   let grupos=todos.slice(0,5);
   const obs=['OBSERVADO','EN_CORRECCION'], enviados=['REMITIDO','SUBSANADO'];
-  const jefe=r=>String(r||'').startsWith('JEFE_');
+  const jefe=r=>/^(JEFE|ASIS)_/.test(r||'');
   let activo='sNmp', mes=null, ultimoPerfil='', vuelta=0;
   const nmp=()=>$('bandejaNotasAmbito'), cert=()=>$('certBox');
   function perfil(){return S.sesion?.rol||'';}

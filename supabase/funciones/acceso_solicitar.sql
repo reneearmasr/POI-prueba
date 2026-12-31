@@ -18,7 +18,7 @@ begin
   if length(ins) > 100 or ins !~ '^[a-z0-9][a-z0-9._-]*@atu\.gob\.pe$' then perform poi_prueba.falla('El correo institucional debe terminar en @atu.gob.pe.'); end if;
   if length(per) > 100 or per !~ '^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$' or per = ins then perform poi_prueba.falla('Escribe un correo personal válido, distinto del institucional.'); end if;
   if cel !~ '^9[0-9]{8}$' then perform poi_prueba.falla('El celular debe tener 9 dígitos y empezar con 9.'); end if;
-  if not (fun in ('UNIDAD', 'JEFE_UO') or (cen = 'UP' and fun in ('SEC_UP', 'JEFE_UP')) or (cen = 'UPO' and fun in ('SEC_UPO', 'JEFE_UPO')) or (cen = 'OPP' and fun = 'JEFE_OPP')) then
+  if not (fun in ('UNIDAD', 'JEFE_UO') or (cen = 'UP' and fun in ('ASIS_UP', 'SEC_UP', 'JEFE_UP')) or (cen = 'UPO' and fun in ('ASIS_UPO', 'SEC_UPO', 'JEFE_UPO')) or (cen = 'OPP' and fun = 'JEFE_OPP')) then
     perform poi_prueba.falla('Elige tu función en el POI.');
   end if;
   if length(cla) not between 10 and 128 or btrim(cla) = '' or strpos(cla, doc) > 0 then perform poi_prueba.falla('La contraseña debe tener al menos 10 caracteres y no incluir tu DNI.'); end if;
