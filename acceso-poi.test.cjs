@@ -38,6 +38,7 @@ test('la OPP aprueba o no aprueba, y el sectorista solo otorga roles de unidad',
  assert.equal(q('img'),null);assert.equal(q('[data-acc-rol]').options.length,2);
  await q('[data-acc-ok]').onclick();
  const {op,rol,centro}=w.calls[1][1];assert.deepEqual([op,rol,centro],['aprobar','UNIDAD','DAAS']);
+ assert.match(q('.acc-ok').textContent,/avísale/);assert.ok(q('[data-acc-no]'),'La lista se vuelve a pintar');
  await q('[data-acc-no]').onclick();assert.equal(w.calls.at(-2)[1].op,'noAprobar');
  w.S.sesion.rol='UNIDAD';assert.equal(w.POIAcceso.revisa(),false);w.close();
 });

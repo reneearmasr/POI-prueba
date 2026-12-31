@@ -39,6 +39,7 @@ await db.exec(`
       ('j_uo','A','AREA'),('j_opp','A','AREA'),('j_upo','A','AREA'),('j_up','A','AREA')) q(u,c,r);
 `);
 await db.exec(readFileSync(new URL('./control.sql',import.meta.url),'utf8'));
+await db.exec(`create function poi_prueba.acceso_estado(text,text) returns text language sql as $$ select null::text $$`); // sin solicitudes de acceso en esta prueba
 for(const name of ['falla','cfg','token','login','sesion','poi_api_prueba']) await db.exec(f(name));
 await db.exec(readFileSync(new URL('../../Instalacion_restablecer_claves.sql',import.meta.url),'utf8'));
 await db.exec(readFileSync(new URL('../../Instalacion_permisos_contribucion.sql',import.meta.url),'utf8'));

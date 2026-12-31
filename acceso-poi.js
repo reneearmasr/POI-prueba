@@ -80,7 +80,7 @@ var POIAcceso = (function () {
         '<fieldset data-acc-varios class="hidden"><legend>Centros que atiende como sectorista</legend>' + cs.map(function (c) { return '<label><input type="checkbox" value="' + esc(c) + '"> ' + esc(c) + '</label>'; }).join('') + '</fieldset>' +
         '<div class="acts"><button class="btn sm" type="button" data-acc-ok>Aprobar</button><button class="btn sec sm" type="button" data-acc-no>No aprobar</button><span class="msg" role="status"></span></div></div>') + '</li>';
   }
-  function enlazar(li, x, host, vigente) {
+  function enlazar(li, x, host, vigente, base) {
     var rol = li.querySelector('[data-acc-rol]'), cc = li.querySelector('[data-acc-cc]'), msg = li.querySelector('.msg'), bs = li.querySelectorAll('.acts button');
     var ajustar = function () { li.querySelector('[data-acc-uno]').classList.toggle('hidden', !['UNIDAD', 'JEFE_UO'].includes(rol.value)); li.querySelector('[data-acc-varios]').classList.toggle('hidden', !sector(rol.value)); };
     var mandar = function (b, listo) {
@@ -88,7 +88,7 @@ var POIAcceso = (function () {
       return api('accesoSolicitudes', Object.assign({ numero: x.numero }, b)).then(function (j) {
         if (!vigente()) return;
         if (!j.ok) { msg.className = 'msg bad'; msg.textContent = j.error || 'No se confirmó el cambio.'; bs.forEach(function (e) { e.disabled = false; }); return; }
-        aviso = listo; S.data.alertasPoi = null; return pintar(host, vigente);
+        aviso = listo; S.data.alertasPoi = null; return pintar(host, base);
       }).catch(function () { if (vigente()) { msg.className = 'msg bad'; msg.textContent = 'No se confirmó el cambio. Actualiza antes de reintentar.'; bs.forEach(function (e) { e.disabled = false; }); } });
     };
     ajustar(); rol.onchange = ajustar;
@@ -116,7 +116,7 @@ var POIAcceso = (function () {
       var p = j.solicitudes.filter(function (x) { return x.estado === 'PENDIENTE'; }), a = j.solicitudes.filter(function (x) { return x.estado !== 'PENDIENTE'; });
       l.innerHTML = '<h3>Por atender (' + fmt(p.length) + ')</h3>' + (p.length ? '<ul class="acc-l">' + p.map(ficha).join('') + '</ul>' : '<p class="empty">No hay solicitudes pendientes.</p>') +
         (a.length ? '<details><summary>Atendidas (' + fmt(a.length) + ')</summary><ul class="acc-l">' + a.map(ficha).join('') + '</ul></details>' : '');
-      p.forEach(function (x) { enlazar(l.querySelector('[data-acc="' + x.numero + '"]'), x, host, ok); });
+      p.forEach(function (x) { enlazar(l.querySelector('[data-acc="' + x.numero + '"]'), x, host, ok, vigente); });
     }).catch(function () { if (ok()) l.innerHTML = '<p class="empty">Sin conexión. No se pudieron consultar las solicitudes.</p>'; });
   }
   return { conectar: conectar, revisa: revisa, pintar: pintar };
