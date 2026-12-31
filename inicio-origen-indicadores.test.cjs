@@ -24,9 +24,14 @@ test('Inicio no presenta la fecha SM2 y diferencia centros y metas completas',()
   assert.match(contexto.textContent,/Panel general · 36 centros de costo.*UP y UPO se cuentan dentro de la OPP/);
   assert.equal(d.querySelectorAll('#inicio-periodo option').length,12);
   assert.match(d.querySelector('.poi-inicio-pasos li').textContent,/20–25 de cada mes/);
-  const tarjeta=[...d.querySelectorAll('.poi-inicio-kpi')].find(el=>el.firstChild.textContent==='Metas con programación completa');
-  assert.equal(tarjeta.querySelector('strong').textContent,'30');
-  assert.match(tarjeta.querySelector('small').textContent,/Secuencias.*No equivale a fichas de seguimiento validadas/);
+  const tarjeta=[...d.querySelectorAll('.poi-inicio-kpi')].find(el=>el.firstChild.textContent==='SEC.FUN con programación completa');
+  assert.equal(tarjeta.querySelector('strong').textContent,'30 de 38');
+  assert.match(tarjeta.querySelector('small').textContent,/meta física.*No equivale a fichas de seguimiento validadas/);
+  const con=w.centrosPoi(panel);
+  assert.deepEqual([con.cargados,con.total,con.faltan.length,con.fuera.map(r=>r.cc).join()],[36,36,0,'PP']);
+  // Con presupuesto y sin carga sí figura como faltante.
+  const falta=w.centrosPoi([...panel,{cc:'NUEVO',cargadas:0,metas_ley:1}]);
+  assert.deepEqual([falta.cargados,falta.total,falta.faltan[0].cc],[36,37,'NUEVO']);
   w.S.sesion={rol:'UNIDAD',cc:'DFS'};w.S.cc='DFS';w.pintarInicioPoi();
   assert.match(d.querySelector('.poi-inicio-contexto').textContent,/Ámbito consultadoDFS/);
   assert.doesNotMatch(d.querySelector('.poi-inicio-contexto').textContent,/36 centros/);
