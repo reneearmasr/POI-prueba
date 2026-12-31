@@ -22,7 +22,7 @@ begin
     select ltrim(o.sec_func_2027, '0') sf, coalesce(nullif(q.rubro, ''), '0')::int rb, q.clasificador cl, q.id_rec, q.codigo_tarea ta, q.num, q.recurso nom, q.concepto, case when q.estado = 'ACTIVA' then q.total_a1 else 0 end prg,
            (select min(t.nombre) from poi_prueba.pm2_tarea t where t.id_ao = q.id_ao and t.codigo = q.codigo_tarea and t.estado = 'ACTIVA') tn
       from poi_prueba.pm3_recurso q join poi_prueba.ao o using (id_ao)
-     where o.periodo = per and o.sec_func_2027 ~ '^\d+$' and ((q.estado = 'ACTIVA' and q.total_a1 > 0) or exists (select 1 from it where it.id_rec = q.id_rec and it.m > 0))
+     where o.periodo = per and o.sec_func_2027 ~ '^\d+$' and not poi_prueba.sf_pend(o.id_ao) and ((q.estado = 'ACTIVA' and q.total_a1 > 0) or exists (select 1 from it where it.id_rec = q.id_rec and it.m > 0))
   ), n as (select sf, rb, cl, count(*) n from q group by 1, 2, 3
   ), lk as (select sf, rb, cl, ccp, array_agg(distinct id_rec order by id_rec) ids from it where ccp is not null and m > 0 group by 1, 2, 3, 4
   ), x as materialized (

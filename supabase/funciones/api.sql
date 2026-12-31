@@ -112,6 +112,8 @@ begin
       end if;
       -- El permiso del módulo incluye el acceso a su conjunto de datos y su descarga.
       if not v2 or coalesce(rol_poi,'') not in ('ADMIN','JEFE_OPP','JEFE_UPO') then r := r - 'plan'; end if;
+      r := r || jsonb_build_object('sf_pend', coalesce((select jsonb_agg(q.id_ao) from poi_prueba.sec_func_pend q join poi_prueba.ao a on a.id_ao = q.id_ao where coalesce(cc, '') = '' or a.centro_costo = cc), '[]'::jsonb),
+        'sf_confirma', case when v2 then coalesce(rol_poi, '') in ('ADMIN', 'SEC_UP') else s ->> 'r' = 'OPP' end);
       return r || jsonb_build_object('leido', now(), 'accesos_poi',
         jsonb_build_object('plan_gestion',v2 and coalesce(rol_poi,'') in ('ADMIN','JEFE_OPP','JEFE_UPO')));
     when 'guardarAO'        then return poi_prueba.guardar_ao(s, cc, p);
@@ -119,6 +121,7 @@ begin
     when 'crearMeta'        then return poi_prueba.crear_meta(s, cc, p);
     when 'crearActividad'   then return poi_prueba.crear_actividad(s, cc, p);
     when 'codigoAOI'        then return poi_prueba.codigo_aoi(s, cc, p);
+    when 'confirmarSecFunc' then return poi_prueba.confirmar_sec_func(s, case when v2 then rol_poi when s ->> 'r' = 'OPP' then 'ADMIN' end, cc, p);
     when 'enviarNMP'        then return poi_prueba.enviar_nmp(s, cc, p);
     when 'resolverNMP'      then return poi_prueba.resolver_nmp(s, p);
     when 'nmpAnexos'        then return poi_prueba.nmp_anexos(s, p);

@@ -15,11 +15,11 @@ begin
            jsonb_agg(jsonb_build_array(o.id_ao, coalesce(nullif(o.nombre_ao, ''), o.finalidad)) order by o.id_ao) aos,
            min('AEI.' || regexp_replace(o.cod_aei, '^AEI[. ]*', '')) aei,
            jsonb_agg(distinct coalesce(o.aoi_codigo, 'Sin AOI') || ' ' || coalesce(x.nombre, o.nombre_ao, '')) aois
-      from poi_prueba.ao o left join poi_prueba.aoi x on x.codigo = o.aoi_codigo and x.periodo = o.periodo where o.periodo = per and case when a = per then o.sec_func_2027 else o.sec_func_2026 end ~ '^\d+$' group by 1
+      from poi_prueba.ao o left join poi_prueba.aoi x on x.codigo = o.aoi_codigo and x.periodo = o.periodo where o.periodo = per and case when a = per then o.sec_func_2027 else o.sec_func_2026 end ~ '^\d+$' and not (a = per and poi_prueba.sf_pend(o.id_ao)) group by 1
   ), g as (  -- programado del portal, solo cuando el año del SIAF es el del POI
     select ltrim(o.sec_func_2027, '0') sf, coalesce(nullif(q.rubro, ''), '0')::int rb, q.clasificador cl, i, sum(coalesce(q.m_a1[i], 0)) v
       from poi_prueba.pm3_recurso q join poi_prueba.ao o using (id_ao) cross join generate_series(1, 12) i
-     where a = per and o.periodo = per and q.estado = 'ACTIVA' and o.sec_func_2027 ~ '^\d+$' group by 1, 2, 3, 4
+     where a = per and o.periodo = per and q.estado = 'ACTIVA' and o.sec_func_2027 ~ '^\d+$' and not poi_prueba.sf_pend(o.id_ao) group by 1, 2, 3, 4
   ), h as (select sf, rb, cl, array_agg(v order by i) prg from g group by 1, 2, 3 having sum(v) <> 0
   ), z as (
     select coalesce(x.sec_func, h.sf) sf, coalesce(x.rubro, h.rb) rb, coalesce(x.clasificador, h.cl) cl, x.uo uo0, x.aei aei0, x.producto pp, x.finalidad fin, x.generica gen, x.detalle det, x.tipo tipo, x.programa pg,

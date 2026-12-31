@@ -82,7 +82,7 @@ begin
       select ltrim(a.sec_func_2027,'0') sf,
         case when count(distinct nullif(a.centro_costo,''))=1 and bool_and(coalesce(a.centro_costo,'')<>'')
           then min(a.centro_costo) end cc
-      from poi_prueba.ao a where a.periodo=per and a.sec_func_2027 ~ '^[0-9]+$' group by 1
+      from poi_prueba.ao a where a.periodo=per and a.sec_func_2027 ~ '^[0-9]+$' and not poi_prueba.sf_pend(a.id_ao) group by 1
     ), siaf as materialized (
       select s.sec_func,s.rubro,s.clasificador,s.dev,m.cc
       from poi_prueba.siaf s left join mapa m on m.sf=s.sec_func
@@ -121,7 +121,7 @@ begin
       select ltrim(a.sec_func_2027,'0') sf,
         case when count(distinct nullif(a.centro_costo,''))=1 and bool_and(coalesce(a.centro_costo,'')<>'')
           then min(a.centro_costo) end cc
-      from poi_prueba.ao a where a.periodo=per and a.sec_func_2027 ~ '^[0-9]+$'
+      from poi_prueba.ao a where a.periodo=per and a.sec_func_2027 ~ '^[0-9]+$' and not poi_prueba.sf_pend(a.id_ao)
       group by 1
     ), program as (
       select ltrim(a.sec_func_2027,'0') sf,m.cc,

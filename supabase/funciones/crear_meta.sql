@@ -26,8 +26,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('poi_prueba.crear_meta'));
   select coalesce(max(substring(id_ao from '(\d+)$')::int), 0) + 1 into n from poi_prueba.ao where periodo = per;
   v_id := 'AO' || right(per::text, 2) || '-' || lpad(n::text, greatest(3, length(n::text)), '0');
-  select coalesce(max(substring(sec_func_2027 from '^N(\d+)$')::int), 0) + 1 into k from poi_prueba.ao where periodo = per;
-  v_sf := 'N' || lpad(k::text, greatest(3, length(k::text)), '0');
+  v_sf := poi_prueba.sec_func_sig(per);
 
   insert into poi_prueba.ao (id_ao, orden, cu_efp, sec_func_2027, organo, centro_costo, unidad_organica, cod_oei, oei, cod_aei, aei,
                       tipo, cod_producto, producto, programa, actividad_efp, funcion, div_fun, grp_fun,
@@ -38,6 +37,7 @@ begin
           base.funcion, base.div_fun, base.grp_fun, v_nom, v_um, base.departamento, base.provincia, base.distrito, per, v_aoi,
           false, true, v_um, false, now(), s ->> 'u');
 
+  insert into poi_prueba.sec_func_pend (id_ao) values (v_id);
   insert into poi_prueba.bitacora (usuario, accion, detalle) values (s ->> 'u', 'crearMeta', v_id || ' · ' || v_sf || ' · AOI ' || v_aoi || ' · ' || v_nom);
   perform poi_prueba.hist_evento(s ->> 'u', 'crearMeta', cc, per, 'Creó la meta nueva ' || v_sf || ' «' || v_nom || '» (sin techo) en la AOI ' || v_aoi);
   return jsonb_build_object('ok', true, 'id_ao', v_id, 'sec_func', v_sf);
