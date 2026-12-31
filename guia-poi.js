@@ -348,7 +348,7 @@ var GuiaPOI = (() => {
     if (n) o.push([n === 1 ? 'Tienes 1 nota observada' : 'Tienes ' + n + ' notas observadas', 'notaobs']);
     if (c) o.push([c === 1 ? 'Tienes 1 certificación observada' : 'Tienes ' + c + ' certificaciones observadas', 'certobs']);
     if (['ENVIADO', 'VALIDADO', 'CERRADO'].includes(reg)) o.push(['Tu registro está ' + reg.toLowerCase(), 'noeditar']);
-    else if (typeof estadoAo === 'function') { const i = aos.filter(a => { try { return !estadoAo(a).ok; } catch { return false; } }).length; if (i) o.push([i === 1 ? 'Tienes 1 actividad incompleta' : 'Tienes ' + i + ' actividades incompletas', 'incompleta']); }
+    else if (typeof estadoAo === 'function') { const i = (typeof aosVis === 'function' ? aosVis() : aos).filter(a => { try { return !estadoAo(a).ok; } catch { return false; } }).length; if (i) o.push([i === 1 ? 'Tienes 1 actividad incompleta' : 'Tienes ' + i + ' actividades incompletas', 'incompleta']); }
     if (pend) o.push([pend === 1 ? 'Tienes 1 sec_func por confirmar' : 'Tienes ' + pend + ' sec_func por confirmar', 'secfunc']);
     return o;
   }
