@@ -41,17 +41,33 @@ function inicioIndicadores(d, rol, cc, anio, mes) {
     ['Programación financiera · ' + INICIO_MESES[mes], mensual, 'PA3 del mes · no es ejecución', true],
     ['Actividades operativas cargadas', actividades, 'Fichas AOI · periodo consultado'],
     ['Nro. de SEC.FUN cargados', metas, 'Secuencias funcionales · periodo consultado'],
-    ['Metas con programación completa', completas, 'Secuencias con ficha, meta física y cuadre presupuestal/CMN conformes. No equivale a fichas de seguimiento validadas.'],
+    ['SEC.FUN con programación completa', completas, 'Con ficha, meta física y cuadre presupuestal/CMN conformes. No equivale a fichas de seguimiento validadas.', false, metas],
     [opp ? 'NMP por revisar' : 'NMP en revisión', nmp, 'Bandeja de modificaciones · estado actual'],
     [opp ? 'Certificaciones por atender' : 'Certificaciones enviadas', cert, 'Bandeja de certificaciones · estado actual']
   ];
+}
+// Centros de costo del panel: UP y UPO pertenecen a la OPP. Los que no tienen presupuesto ni carga no se consideran.
+function centrosPoi(filas) {
+  var m = {}, fuera = [], centro = function (r) { return r.cc === 'UP' || r.cc === 'UPO' ? 'OPP' : r.cc; };
+  (filas || []).forEach(function (r) {
+    if (!r.cc) return;
+    if (!(+r.cargadas > 0) && !(+r.metas_ley > 0)) { fuera.push(r); return; }
+    var cc = centro(r);
+    m[cc] = m[cc] || { cc: cc, uo: r.uo, cargado: false };
+    if (r.cc === cc) m[cc].uo = r.uo;
+    if (+r.cargadas > 0) m[cc].cargado = true;
+  });
+  var todos = Object.keys(m).map(function (k) { return m[k]; });
+  return { total: todos.length, cargados: todos.filter(function (c) { return c.cargado; }).length,
+    faltan: todos.filter(function (c) { return !c.cargado; }),
+    fuera: fuera.filter(function (r) { return !m[centro(r)]; }) };
 }
 function pintarIndicadoresInicio() {
   var cards = inicioIndicadores(S.data, S.sesion.rol, ['OPP','ADMIN'].includes(S.sesion.rol) ? S.cc : S.sesion.cc, S.inicioAnio, S.inicioMes);
   $('inicio-indicadores').innerHTML = cards.map(function (c) {
     var disponible = c[1] !== null;
     return '<div class="poi-inicio-kpi' + (c[3] ? ' principal' : '') + '"><span>' + esc(c[0]) +
-      '</span><strong>' + (disponible ? (c[3] ? 'S/ ' + fmtS(c[1]) : fmt(c[1])) : '—') +
+      '</span><strong>' + (disponible ? (c[3] ? 'S/ ' + fmtS(c[1]) : fmt(c[1]) + (c[4] ? ' de ' + fmt(c[4]) : '')) : '—') +
       '</strong><small>' + esc(disponible ? c[2] : 'Sin datos para este ámbito') + '</small></div>';
   }).join('');
 }
@@ -73,11 +89,9 @@ function pintarInicioPoi() {
   }
   var esPanel = ['OPP','ADMIN'].includes(S.sesion.rol) && !S.cc;
   var filasPanel = Array.isArray(d.panel) ? d.panel : [];
-  // Un centro de costo cuenta cuando ya tiene programación cargada; UP y UPO pertenecen a la OPP.
-  var unidades = new Set(filasPanel.filter(function (r) { return r.cc && +r.cargadas > 0; })
-    .map(function (r) { return r.cc === 'UP' || r.cc === 'UPO' ? 'OPP' : r.cc; }));
+  var centros = centrosPoi(filasPanel).cargados;
   var detalleAmbito = esPanel ? 'Panel general' : S.cc || S.sesion.cc || 'Centro de costo de la sesión';
-  if (esPanel && unidades.size) detalleAmbito += ' · ' + unidades.size + (unidades.size === 1 ? ' centro de costo' : ' centros de costo');
+  if (esPanel && centros) detalleAmbito += ' · ' + centros + (centros === 1 ? ' centro de costo' : ' centros de costo');
   var hayCorte = typeof POICorte !== 'undefined' && !!d.roles_v2;
   var pasos = [
     ['01','20–25 de cada mes','SM2','Reprogramación física',
@@ -98,7 +112,7 @@ function pintarInicioPoi() {
     '<div class="poi-inicio-cab"><div><h2 id="inicio-titulo">Inicio</h2>' +
     '<p>Lo pendiente de hoy y el resumen de tu ámbito.</p></div><span class="poi-inicio-chip">Copia de prueba</span></div>' +
     '<div class="poi-inicio-contexto"><div><span>Ámbito consultado</span><strong>' + esc(detalleAmbito) + '</strong>' +
-    (esPanel ? '<small>Centros de costo con programación cargada. UP y UPO se cuentan dentro de la OPP.</small>' : '') +
+    (esPanel ? '<small>Centros de costo con información cargada. UP y UPO se cuentan dentro de la OPP.</small>' : '') +
     '</div><div><label for="inicio-periodo">Mes</label>' +
     '<select class="inp" id="inicio-periodo">' + INICIO_MESES.map(function (m, i) {
       return '<option value="' + i + '"' + (i === S.inicioMes ? ' selected' : '') + '>' + m + ' ' + anio + '</option>';
