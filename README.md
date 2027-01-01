@@ -4,6 +4,7 @@ Copia de prueba del Portal POI Multianual. **No es el portal real**: usa datos d
 
 - `index.html`: el portal, ya conectado a la copia de prueba.
 - `seguimiento.js`: las pestañas Ejecución (SIAF), Seguimiento y Reportes, en revisión.
+- `bot-poi.js` y `bot-poi.css`: el bot guía con brazos que lleva a los centros de costo por su programación. Solo orienta: no llama a la API ni guarda o envía datos.
 - `supabase/`: código de las funciones de la base de pruebas (`poi_api_prueba` y las del esquema `poi_prueba`).
 - `config.js`: dirección de la base de datos y clave publicable (es pública por diseño).
 
