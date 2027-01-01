@@ -4,7 +4,7 @@
 'use strict';
 var BotPOI = (() => {
   const W = 92, H = 120, CLAVE = 'botPoi';
-  const MS = matchMedia('(prefers-reduced-motion: reduce)');
+  const MS = window.matchMedia?.('(prefers-reduced-motion: reduce)') || {matches: true}; // sin esa consulta, no se anima
   const el = (t, c, h) => { const x = document.createElement(t); if (c) x.className = c; if (h) x.innerHTML = h; return x; };
   const ve = x => !!x && x.getClientRects().length > 0;
   const uno = (s, r) => [...(r || document).querySelectorAll(s)].find(x => ve(x) && !caja?.contains(x)) || null;
