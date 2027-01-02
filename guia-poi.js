@@ -464,6 +464,7 @@ var GuiaPOI = (() => {
     }
     function cerrar() { apagar(); clearInterval(reloj); el?.remove(); el = null; id = ''; }
     function abrir(x) {
+      if (typeof BotPOI !== 'undefined' && BotPOI.activo()) return BotPOI.guiar(x); // lo acompaña el bot
       cerrar(); id = x; n = 0; ult = null; token = S.token; ir(ITEMS[x].ir);
       el = document.createElement('aside'); el.className = 'gp-pasos'; el.setAttribute('aria-label', 'Guía paso a paso'); document.body.append(el);
       el.onclick = ev => {
@@ -479,5 +480,5 @@ var GuiaPOI = (() => {
     }
     return {abrir, cerrar};
   })();
-  return {montar, buscar, ITEMS, GLOSARIO, TEMAS, lista, esDato, terminos, paraTi, cerrarPasos: Pasos.cerrar};
+  return {montar, buscar, ITEMS, GLOSARIO, TEMAS, lista, esDato, terminos, paraTi, ir, cerrarPasos: Pasos.cerrar};
 })();
