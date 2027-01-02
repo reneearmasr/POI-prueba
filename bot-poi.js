@@ -30,7 +30,7 @@ var BotPOI = (() => {
     if (!a) {
       if (todas.length) return {id: 'pend', x: uno('#regBox .reg'), t: 'Revisamos todo. Quedan <b>' + todas.length + '</b> por completar y aquí figura qué falta. Puedes volver a empezar cuando quieras.', v: ['Revisamos todo. Todavía quedan actividades por completar. Aquí figura qué falta.'], fin: true};
       const reg = S.data.registro?.estado || 'EN REGISTRO';
-      if (!unidad()) return {id: 'opp' + reg, x: uno('[data-rg="validar"]') || uno('#regBox .reg'), t: '<b>Las actividades de ' + esc(S.cc) + ' están completas.</b> ' + (reg === 'ENVIADO' ? 'El centro ya las envió. Revísalas y usa <b>Validar</b> u <b>Observar</b>; esa decisión es tuya.' : ['VALIDADO', 'CERRADO'].includes(reg) ? 'Su registro está ' + reg.toLowerCase() + '.' : 'Falta que el centro las envíe a la OPP.'), fin: true, feliz: true};
+      if (!unidad()) return {id: 'opp' + reg, x: uno('[data-rg="validar"]') || uno('#regBox .reg'), t: '<b>Las actividades de ' + esc(S.cc) + ' están completas.</b> ' + (reg === 'ENVIADO' ? 'El centro ya las envió. Revísalas y usa <b>Validar</b> u <b>Observar</b>; esa decisión es tuya.' : ['VALIDADO', 'CERRADO'].includes(reg) ? 'Su registro está ' + reg.toLowerCase() + '.' : 'Falta que el centro las envíe a la OPP.'), v: ['Las actividades de este centro están completas.', reg === 'ENVIADO' ? 'El centro ya las envió. Revísalas y usa Validar u Observar; esa decisión es tuya.' : reg === 'CERRADO' ? 'Su registro ya está cerrado.' : reg !== 'VALIDADO' && 'Falta que el centro las envíe a la OPP.'].filter(Boolean), fin: true, feliz: true};
       return {id: 'enviar', x: uno('[data-rg="enviar"]') || uno('#regBox .reg'), t: '<b>¡Todas tus actividades están completas!</b> Revísalas y, si estás conforme, presiona <b>Enviar a OPP para validación</b>. Ese paso lo das tú.', fin: true, feliz: true};
     }
     const e = estadoAo(a), luego = ['Dejar para después', () => { saltar[a.id_ao] = 1; }], fx = (S.data.aoi || []).find(x => x.codigo === a.aoi), box = $(fx ? 'aoi-' + a.aoi : 'ao-' + a.id_ao);
@@ -83,49 +83,49 @@ var BotPOI = (() => {
     if (box.classList.contains('hidden')) return {id: 'sm-ir', x: uno('nav button[data-t="sgm"]') || uno('#bMenuModulos'), t: 'Entra a <b>Seguimiento físico</b>. Está en el menú.', hacer: ['Llévame', () => irTab('sgm')]};
     if (!S.cc) return {id: 'sm-cc', x: uno('#selCc'), t: 'Elige aquí arriba el <b>centro de costo</b> cuyas fichas quieres revisar.'};
     const {err, l: fs, abierto, todas} = leerSeg(), mes = SM1.mes, nom = esc((POIFisico.meses[mes] || 'ese mes').toLowerCase());
-    if (err) return {id: 'sm-err', x: q('.sm1-aviso'), t: 'No se pudieron traer las fichas de ' + nom + '. Lee el mensaje; puedes <b>reintentar</b> o volver a la bandeja y elegir otro mes.'};
+    if (err) return {id: 'sm-err', x: q('.sm1-aviso'), t: 'No se pudieron traer las fichas de ' + nom + '. Lee el mensaje; puedes <b>reintentar</b> o volver a la bandeja y elegir otro mes.', v: ['No se pudieron traer las fichas. Lee el mensaje; puedes reintentar o volver a la bandeja y elegir otro mes.']};
     if (!fs) return {id: 'sm-esp', t: 'Estoy trayendo las fichas…'};
     const l = todas.filter(x => !saltar['sm' + x.aoi]), cuenta = e => fs.filter(x => e.includes(x.estado)).length, f = ve($('sm1Volver')) && fs.find(x => x.aoi === SM1.ficha);
     if (!f) {
       if (!fs.length) return {id: 'sm-vacio', t: 'Este centro no tiene actividades.', fin: true};
-      if (!abierto) return {id: 'sm-cerrado' + mes, x: q('#sm1Mes'), t: 'En <b>' + nom + '</b> no hay registro abierto para ' + (unidad() ? 'tu unidad' : esc(S.cc)) + ': solo puedes consultar. Si te toca otro mes, elígelo aquí.', fin: true};
-      if (!l.length && todas.length) return {id: 'sm-pend' + todas.length, x: q('.sm1-listado'), t: 'Revisamos todo. Dejaste <b>' + todas.length + '</b> para después. Puedes volver a empezar cuando quieras.', fin: true};
+      if (!abierto) return {id: 'sm-cerrado' + mes, x: q('#sm1Mes'), t: 'En <b>' + nom + '</b> no hay registro abierto para ' + (unidad() ? 'tu unidad' : esc(S.cc)) + ': solo puedes consultar. Si te toca otro mes, elígelo aquí.', v: ['Este mes no tiene registro abierto: solo puedes consultar. Si te toca otro mes, elígelo aquí.'], fin: true};
+      if (!l.length && todas.length) return {id: 'sm-pend' + todas.length, x: q('.sm1-listado'), t: 'Revisamos todo. Dejaste <b>' + todas.length + '</b> para después. Puedes volver a empezar cuando quieras.', v: ['Revisamos todo. Dejaste algunas fichas para después. Puedes volver a empezar cuando quieras.'], fin: true};
       if (!l.length) {
         const rev = cuenta(['REMITIDO', 'SUBSANADO']), sin = fs.length - rev - cuenta(['VALIDADO']);
-        if (unidad()) return {id: 'sm-listo' + rev + '|' + sin, x: q('.sm1-listado'), t: sin ? 'No hay fichas que puedas registrar ahora.' : '<b>¡Ya enviaste todas las fichas!</b> ' + (rev ? 'UPO tiene <b>' + rev + '</b> por revisar. Si observa alguna, volverá a aparecer aquí.' : 'UPO ya las validó todas.'), fin: true, feliz: !sin};
-        return {id: 'sm-rev0' + rev + '|' + sin, x: q('.sm1-listado'), t: (rev ? 'Las fichas por revisar las enviaste tú: debe revisarlas otra cuenta.' : 'No hay fichas por revisar en ' + esc(S.cc) + '.') + (sin ? ' Falta que el centro envíe <b>' + sin + '</b>.' : ''), fin: true};
+        if (unidad()) return {id: 'sm-listo' + rev + '|' + sin, x: q('.sm1-listado'), t: sin ? 'No hay fichas que puedas registrar ahora.' : '<b>¡Ya enviaste todas las fichas!</b> ' + (rev ? 'UPO tiene <b>' + rev + '</b> por revisar. Si observa alguna, volverá a aparecer aquí.' : 'UPO ya las validó todas.'), v: sin ? null : ['¡Ya enviaste todas las fichas!', rev ? 'La UPO tiene fichas por revisar. Si observa alguna, volverá a aparecer aquí.' : 'La UPO ya las validó todas.'], fin: true, feliz: !sin};
+        return {id: 'sm-rev0' + rev + '|' + sin, x: q('.sm1-listado'), t: (rev ? 'Las fichas por revisar las enviaste tú: debe revisarlas otra cuenta.' : 'No hay fichas por revisar en ' + esc(S.cc) + '.') + (sin ? ' Falta que el centro envíe <b>' + sin + '</b>.' : ''), v: [rev ? 'Las fichas por revisar las enviaste tú: debe revisarlas otra cuenta.' : 'No hay fichas por revisar en este centro.', sin && 'Falta que el centro envíe algunas.'].filter(Boolean), fin: true};
       }
       const a = l[0], b = [...box.querySelectorAll('[data-sm1-abrir]')].find(x => x.dataset.sm1Abrir === a.aoi), luego = ['Dejar para después', () => { saltar['sm' + a.aoi] = 1; }];
       if (!b) return {id: 'sm-filtro', x: q('#sm1Limpiar'), t: 'El filtro oculta las fichas que faltan. Presiona <b>Limpiar filtros</b> para verlas.'};
       return {id: 'sm-f' + a.aoi + a.estado, sub: a.t.nombre, luego, x: b, t: unidad() ? (devuelta(a) ? 'UPO <b>observó</b> esta ficha. Presiona su nombre para corregirla.' : (l.length > 1 ? 'Tienes <b>' + l.length + '</b> fichas de ' + nom + ' por enviar. Empecemos por esta' : 'Falta enviar esta ficha de ' + nom) + ': presiona su nombre.')
-        : 'Hay <b>' + l.length + '</b> por revisar. Presiona el nombre para abrir esta.', hacer: ['Ábrela por mí', () => b.click()]};
+        : 'Hay <b>' + l.length + '</b> por revisar. Presiona el nombre para abrir esta.', v: [!unidad() ? 'Hay fichas por revisar. Presiona el nombre para abrir esta.' : devuelta(a) ? 'La UPO observó esta ficha. Presiona su nombre para corregirla.' : l.length > 1 ? 'Tienes fichas por enviar. Empecemos por esta: presiona su nombre.' : 'Falta enviar esta ficha: presiona su nombre.'], hacer: ['Ábrela por mí', () => b.click()]};
     }
     const volver = () => $('sm1Volver').click(), dejar = ['Dejar para después', () => { volver(); if (!SM1.ficha) saltar['sm' + f.aoi] = 1; }], P = o => ({sub: f.t.nombre, ...o, id: 'sm' + f.aoi + o.id});
-    const msg = box.querySelector('#sm1Msg')?.textContent.trim() || '', mal = !!msg && !/^(Enviando|Guardando|Borrador guardado|Ficha )/.test(msg), lee = ' El portal dice: «' + esc(msg) + '»', km = mal ? msg : '';
+    const msg = box.querySelector('#sm1Msg')?.textContent.trim() || '', mal = !!msg && !/^(Enviando|Guardando|Borrador guardado|Ficha )/.test(msg), lee = ' El portal dice: «' + esc(msg) + '»', km = mal ? msg : '', leelo = mal && 'Lee el mensaje que aparece en pantalla.';
     if (f.editar) {
       const foco = document.activeElement, v = {}, E = o => P({luego: dejar, ...o}), k = 'v' + f.version + f.aoi; let vacio = null, error = null;
       box.querySelectorAll('[data-sm1-valor]').forEach(e => { const s = e.value.trim(), x = s ? POIMat.monto(s) : null; if (!s) vacio = vacio || e; else if (x === null) error = error || e; else v[e.dataset.sm1Valor] = x; });
       const falta = id => { const e = box.querySelector(id); return !!e && (e === foco || !e.value.trim()); };
-      if (devuelta(f) && f.observacion && !vis(k)) return E({id: 'obs', x: [...box.querySelectorAll('.sm1-aviso')].find(e => e.textContent.startsWith('Observación')), t: 'Esto es lo que UPO pide corregir. Léelo antes de cambiar los datos.', hacer: ['Ya lo leí', ya(k)]});
+      if (devuelta(f) && f.observacion && !vis(k)) return E({id: 'obs', x: [...box.querySelectorAll('.sm1-aviso')].find(e => e.textContent.startsWith('Observación')), t: 'Esto es lo que UPO pide corregir. Léelo antes de cambiar los datos.', v: ['Esto es lo que la UPO pide corregir. Léelo antes de cambiar los datos.'], hacer: ['Ya lo leí', ya(k)]});
       const e = foco?.matches?.('[data-sm1-valor]') && box.contains(foco) ? foco : error || vacio;
       if (e) return E({id: 'k' + e.dataset.sm1Valor + (e === error), x: e, t: e === error ? 'Aquí va un número: cero o positivo, con hasta dos decimales.' : 'Escribe <b>cuánto se ejecutó en el mes</b>. Si no hubo ejecución, pon <b>0</b>. Los niveles sin casilla se suman solos.'});
       if (POIFisico.ejecutar(f.t, v).ejecutado !== f.t.valores[mes]) {
         if (falta('#sm1Sustento')) return E({id: 'sus', x: q('#sm1Sustento'), t: 'Lo ejecutado no es igual a la meta. Explica <b>por qué hubo esa diferencia</b>.'});
         if (falta('#sm1Medidas')) return E({id: 'med', x: q('#sm1Medidas'), t: 'Ahora indica qué <b>medidas</b> tomarán para lograr la meta.'});
       }
-      if (!f.tiene_pdf && !box.querySelector('#sm1Pdf')?.files.length) return E({id: 'pdf', x: q('#sm1Pdf'), t: 'Adjunta la <b>evidencia en PDF</b>, de hasta 4 MB. Sin ese archivo no se puede enviar.'});
-      if (falta('#sm1Respuesta')) return E({id: 'res', x: q('#sm1Respuesta'), t: 'Corrige lo observado y aquí cuéntale a UPO <b>qué cambiaste</b>. Sin esta respuesta no se puede volver a enviar.'});
-      return E({id: 'env' + km, x: q('[data-sm1-op="remitir"]'), t: mal ? 'No se envió.' + lee : 'La ficha está completa. Revísala y presiona <b>Enviar a UPO</b>; después ya no podrás cambiarla, salvo que la observen. Si aún no estás conforme, usa <b>Guardar borrador</b>.'});
+      if (!f.tiene_pdf && !box.querySelector('#sm1Pdf')?.files.length) return E({id: 'pdf', x: q('#sm1Pdf'), t: 'Adjunta la <b>evidencia en PDF</b>, de hasta 4 MB. Sin ese archivo no se puede enviar.', v: ['Adjunta la evidencia en PDF, de hasta 4 megas. Sin ese archivo no se puede enviar.']});
+      if (falta('#sm1Respuesta')) return E({id: 'res', x: q('#sm1Respuesta'), t: 'Corrige lo observado y aquí cuéntale a UPO <b>qué cambiaste</b>. Sin esta respuesta no se puede volver a enviar.', v: ['Corrige lo observado y aquí cuéntale a la UPO qué cambiaste. Sin esta respuesta no se puede volver a enviar.']});
+      return E({id: 'env' + km, x: q('[data-sm1-op="remitir"]'), t: mal ? 'No se envió.' + lee : 'La ficha está completa. Revísala y presiona <b>Enviar a UPO</b>; después ya no podrás cambiarla, salvo que la observen. Si aún no estás conforme, usa <b>Guardar borrador</b>.', v: mal ? ['No se envió. Lee el mensaje que aparece en pantalla.'] : null});
     }
     if (f.validar) {
       const k = 'r' + f.version + f.aoi, R = o => P({luego: dejar, ...o});
       if (!vis(k + 1)) return R({id: 'r1', x: q('.sm1-matriz'), t: 'Compara lo <b>reportado</b> en cada nivel con su <b>meta</b>.', hacer: ['Siguiente', ya(k + 1)]});
-      if (!vis(k + 2)) return R({id: 'r2', x: q('#sm1PdfBajar') || q('#sm1Sustento'), t: 'Revisa el <b>sustento</b>, las medidas y la evidencia' + (f.tiene_pdf ? '. Aquí descargas el <b>PDF</b>' : '') + '.', hacer: ['Siguiente', ya(k + 2)]});
-      if (q('#sm1Obs')?.value.trim()) return R({id: 'r4' + km, x: q('[data-sm1-op="observar"]'), t: 'Escribiste una observación. Con <b>Observar</b> la ficha vuelve a la unidad para que la corrija.' + (mal ? lee : '')});
-      return R({id: 'r3' + km, x: q('[data-sm1-op="validar"]'), t: 'La decisión es tuya: si está conforme, presiona <b>Validar</b>. Si no, escribe la observación y presiona <b>Observar</b>.' + (mal ? lee : '')});
+      if (!vis(k + 2)) return R({id: 'r2', x: q('#sm1PdfBajar') || q('#sm1Sustento'), t: 'Revisa el <b>sustento</b>, las medidas y la evidencia' + (f.tiene_pdf ? '. Aquí descargas el <b>PDF</b>' : '') + '.', v: ['Revisa el sustento, las medidas y la evidencia.'], hacer: ['Siguiente', ya(k + 2)]});
+      if (q('#sm1Obs')?.value.trim()) return R({id: 'r4' + km, x: q('[data-sm1-op="observar"]'), t: 'Escribiste una observación. Con <b>Observar</b> la ficha vuelve a la unidad para que la corrija.' + (mal ? lee : ''), v: ['Escribiste una observación. Con Observar, la ficha vuelve a la unidad para que la corrija.', leelo].filter(Boolean)});
+      return R({id: 'r3' + km, x: q('[data-sm1-op="validar"]'), t: 'La decisión es tuya: si está conforme, presiona <b>Validar</b>. Si no, escribe la observación y presiona <b>Observar</b>.' + (mal ? lee : ''), v: ['La decisión es tuya: si está conforme, presiona Validar. Si no, escribe la observación y presiona Observar.', leelo].filter(Boolean)});
     }
     const otra = l.some(x => x.aoi !== f.aoi), est = {REMITIDO: 'está en revisión de UPO', SUBSANADO: 'está en revisión de UPO', VALIDADO: 'ya está validada', OBSERVADO: 'fue devuelta a la unidad', EN_CORRECCION: 'está en corrección de la unidad'}[f.estado] || 'todavía no se envía';
-    return P({id: 'fin' + f.estado + otra, x: q('#sm1Volver'), t: 'Esta ficha ' + est + '.' + (!abierto ? ' El mes está en solo consulta.' : '') + (otra ? ' Vuelve a la bandeja para seguir con la siguiente.' : todas.some(x => x.aoi !== f.aoi) ? ' En la bandeja siguen las que dejaste para después.' : ' No queda otra por atender.'), hacer: otra && ['Ir a la siguiente', volver], fin: !otra});
+    return P({id: 'fin' + f.estado + otra, x: q('#sm1Volver'), t: 'Esta ficha ' + est + '.' + (!abierto ? ' El mes está en solo consulta.' : '') + (otra ? ' Vuelve a la bandeja para seguir con la siguiente.' : todas.some(x => x.aoi !== f.aoi) ? ' En la bandeja siguen las que dejaste para después.' : ' No queda otra por atender.'), v: ['Esta ficha ' + est.replace('de UPO', 'de la UPO') + '.', !abierto && 'El mes está en solo consulta.', otra ? 'Vuelve a la bandeja para seguir con la siguiente.' : todas.some(x => x.aoi !== f.aoi) ? 'En la bandeja siguen las que dejaste para después.' : 'No queda otra por atender.'].filter(Boolean), hacer: otra && ['Ir a la siguiente', volver], fin: !otra});
   }
 
   // ---------- Perfiles: qué se le ofrece a cada uno. Solo ordena lo que el portal ya cargó; los permisos los pone el portal ----------
@@ -177,14 +177,26 @@ var BotPOI = (() => {
     } catch {}
   }
   const icono = () => '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z" fill="currentColor"/>' + (mudo ? '<path d="M13 8l4 4M17 8l-4 4"/>' : '<path d="M13 7.5q2 2.5 0 5M15.3 5.5q3.4 4.5 0 9"/>') + '</svg>';
-  // ---------- Voz (opcional): frases grabadas en bot-voz.js; sin ese archivo el botón no aparece. Si falta alguna frase, usa una voz instalada en la PC (localService); nada sale a internet ----------
+  // ---------- Voz (opcional): frases grabadas en bot-voz.js, que se baja recién al activar «Voz» (lo indica <meta name="bot-voz">); sin ese archivo el botón no aparece. Si falta alguna frase, usa una voz instalada en la PC (localService); nada sale a internet ----------
   let voz = false, dicho = null, suena = [], frase = [],  espera = 0; try { voz = guardaPrueba.getItem('botPoiVoz') === '1'; } catch {}
+  const hayVoz = () => typeof BOT_VOZ !== 'undefined' || !!document.querySelector('meta[name="bot-voz"]') && bajada !== 'no';
+  let bajada = '';
+  function bajar() {
+    if (bajada) return; bajada = 'va'; const s = document.createElement('script'); s.src = document.querySelector('meta[name="bot-voz"]').content;
+    s.onload = () => { bajada = 'si'; if (caja) { botones(); decir(); } }; s.onerror = () => { bajada = 'no'; if (caja) botones(); }; document.head.append(s);
+  }
   const locutor = () => {
     const l = (window.speechSynthesis?.getVoices() || []).filter(v => v.localService && /^es\b/i.test(v.lang));
     return ['es-PE', 'es-MX', 'es-US', 'es-419'].map(c => l.find(v => v.lang.replace('_', '-') === c)).find(Boolean) || l[0] || null;
   };
-  const callar = () => { clearTimeout(espera); window.speechSynthesis?.cancel(); dicho = null; suena.forEach(f => { try { f.stop(); } catch {} }); suena = []; };
-  const hablado = t => t.replace(/S\/\s*([\d,]+)(?:\.(\d\d))?/g, (_, e, c) => e.replace(/,/g, '') + ' soles' + (+c ? ' con ' + +c + ' céntimos' : '')).replace(/\+ (?=\p{L})/gu, 'más ').replace(/\bOPP\b/g, 'O P P').replace(/\bPA ?(\d)/g, 'P A $1').replace(/sec_func/g, 'secuencia funcional').replace(/\bSM(\d)/g, 'S M $1').replace(/\bTdR\b/g, 'términos de referencia').replace(/\bMiB\b/g, 'megas').replace(/\bAOI\b/g, 'A O I').replace(/[«»·]/g, ' ').replace(/\s+/g, ' ').trim();
+  // La boca sigue el volumen de la grabación; con la voz de la PC, que no deja medirlo, solo acompaña. Es un gesto pequeño que pide quien activa «Voz»: se mueve también con las animaciones reducidas
+  const BOCA = 'M40 42q6 4 12 0'; let habla = 0, oido = null, abre = 0;
+  const boca = a => { abre = a; const b = yo?.querySelector('.bp-bo'); if (!b) return; b.setAttribute('d', a < .08 ? BOCA : 'M40 ' + (42 - a * 2) + 'q6 ' + (-a * 3).toFixed(1) + ' 12 0q-1 ' + (a * 10).toFixed(1) + ' -6 ' + (a * 10).toFixed(1) + 't-6 ' + (-a * 10).toFixed(1) + 'z'); b.setAttribute('fill', a < .08 ? 'none' : '#7fe3ff'); };
+  function mover(sigue, nivel) {
+    clearInterval(habla); habla = setInterval(() => { if (caja && sigue()) return boca(abre + (nivel() - abre) * .6); clearInterval(habla); boca(0); }, 50);
+  }
+  const callar = () => { clearTimeout(espera); window.speechSynthesis?.cancel(); dicho = null; suena.forEach(f => { try { f.stop(); } catch {} }); suena = []; clearInterval(habla); boca(0); };
+  const hablado = t => t.replace(/S\/\s*([\d,]+)(?:\.(\d\d))?/g, (_, e, c) => e.replace(/,/g, '') + ' soles' + (+c ? ' con ' + +c + ' céntimos' : '')).replace(/\+ (?=\p{L})/gu, 'más ').replace(/\bOPP\b/g, 'O P P').replace(/\bPOI\b/g, 'poi').replace(/\bUPO\b/g, 'upo').replace(/\b(CMN|SGD|PDF)\b/g, x => [...x].join(' ')).replace(/\bPA ?(\d)/g, 'P A $1').replace(/sec_func/g, 'secuencia funcional').replace(/\bSM(\d)/g, 'S M $1').replace(/\bTdR\b/g, 'términos de referencia').replace(/\bMiB\b/g, 'megas').replace(/\bAOI\b/g, 'A O I').replace(/[«»·]/g, ' ').replace(/\s+/g, ' ').trim();
   const limpio = h => { const d = document.createElement('div'); d.innerHTML = h; return hablado(d.textContent); };
   const grabado = t => typeof BOT_VOZ !== 'undefined' && BOT_VOZ[t] || '';
   const PASO = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767], SUBE = [-1, -1, -1, -1, 2, 4, 6, 8];
@@ -198,20 +210,23 @@ var BotPOI = (() => {
     return buf;
   }
   function decir(l) {
-    callar(); if (l) frase = l; if (!voz || mudo || typeof BOT_VOZ === 'undefined' || document.hidden || navigator.userActivation?.hasBeenActive === false || !frase.length) return;
+    callar(); if (l) frase = l; if (!voz || mudo || !hayVoz() || document.hidden || navigator.userActivation?.hasBeenActive === false || !frase.length) return;
+    if (typeof BOT_VOZ === 'undefined') return bajar();
     if (frase.every(grabado)) try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume();
       let t = audio.currentTime + .4; // después de las notas
-      for (const x of frase) { const f = audio.createBufferSource(); f.buffer = abrirClip(grabado(x)); f.connect(audio.destination); f.start(t); t += f.buffer.duration + .12; suena.push(f); }
+      if (!oido) { oido = audio.createAnalyser(); oido.fftSize = 512; oido.connect(audio.destination); }
+      for (const x of frase) { const f = audio.createBufferSource(); f.buffer = abrirClip(grabado(x)); f.connect(oido); f.start(t); t += f.buffer.duration + .12; suena.push(f); }
+      const m = new Float32Array(oido.fftSize); mover(() => audio.currentTime < t, () => { oido.getFloatTimeDomainData(m); let e = 0; for (const x of m) e += x * x; return Math.min(1, Math.sqrt(e / m.length) * 5); });
       return;
     } catch { callar(); }
     const v = locutor(); if (!v) return;
-    espera = setTimeout(() => { dicho = new SpeechSynthesisUtterance(frase.join(' ')); dicho.voice = v; dicho.lang = v.lang; speechSynthesis.speak(dicho); }, 380);
+    espera = setTimeout(() => { dicho = new SpeechSynthesisUtterance(frase.join(' ')); dicho.voice = v; dicho.lang = v.lang; const d = dicho; d.onstart = () => mover(() => dicho === d, () => .35 + .35 * Math.sin(performance.now() / 55)); d.onend = d.onerror = () => { if (dicho === d) dicho = null; }; speechSynthesis.speak(d); }, 380);
   }
   const botones = () => {
     const b = globo.querySelector('[data-bp="son"]'), z = globo.querySelector('[data-bp="voz"]'); if (!b) return;
     b.innerHTML = icono(); b.title = rotulo(); b.setAttribute('aria-label', rotulo());
-    z.hidden = typeof BOT_VOZ === 'undefined'; // sin frases grabadas no se ofrece la voz
+    z.hidden = !hayVoz(); // sin frases grabadas no se ofrece la voz
     z.setAttribute('aria-pressed', String(voz && !mudo)); z.title = voz && !mudo ? 'Dejar de leer en voz alta' : 'Leer en voz alta';
   };
   try { speechSynthesis.addEventListener('voiceschanged', () => { if (caja) botones(); }); } catch {}
