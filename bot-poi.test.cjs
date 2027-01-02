@@ -1,8 +1,9 @@
-const {test}=require('node:test'), assert=require('node:assert/strict'), {JSDOM}=require('jsdom'), {readFileSync}=require('node:fs');
+const {test,afterEach}=require('node:test'), assert=require('node:assert/strict'), {JSDOM}=require('jsdom'), {readFileSync}=require('node:fs');
 const guia=readFileSync('guia-poi.js','utf8'), bot=readFileSync('bot-poi.js','utf8'), asis=readFileSync('asistente-poi.js','utf8');
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
+const abiertas=[]; afterEach(()=>{ for(const w of abiertas.splice(0)) try { w.close(); } catch {} }); // si una prueba falla, el reloj del bot no deja colgada la corrida
 async function abrir({rol='UNIDAD',cc='DFS',aos=[],editable=true,data={}}={}){
- const dom=new JSDOM('<div id="app"><select id="selCc"></select><nav><button data-t="prog">Programación</button><button data-bandeja-grupo="sNmp">Notas</button></nav><button id="bActN">x</button><div id="tProg" class="hidden"><div id="ao-A1"><div class="ao-h">Actividad</div></div><div id="regBox"><div class="reg"><button data-rg="enviar">Enviar</button></div></div></div><div id="tAsistente"></div></div>',{runScripts:'outside-only'}), w=dom.window;
+ const dom=new JSDOM('<div id="app"><select id="selCc"></select><nav><button data-t="prog">Programación</button><button data-bandeja-grupo="sNmp">Notas</button></nav><button id="bActN">x</button><div id="tProg" class="hidden"><div id="ao-A1"><div class="ao-h">Actividad</div></div><div id="regBox"><div class="reg"><button data-rg="enviar">Enviar</button></div></div></div><div id="tAsistente"></div></div>',{runScripts:'outside-only'}), w=dom.window; abiertas.push(w);
  w.matchMedia=()=>({matches:true}); w.requestAnimationFrame=()=>0; w.Element.prototype.scrollIntoView=()=>{}; w.Element.prototype.getClientRects=()=>[{}];
  w.eval(`window.$=id=>document.getElementById(id); window.esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   window.S={cc:${JSON.stringify(cc)},per:2027,token:'t',sesion:{rol:${JSON.stringify(rol)}},data:{sm1_disponible:true,...${JSON.stringify(data)}}}; window.aos=${JSON.stringify(aos)};
@@ -35,7 +36,7 @@ test('con el registro cerrado no ofrece completar',async()=>{
 });
 test('acompaña a todos los perfiles, a OPP sin centro elegido, y se va al cerrar sesión',async()=>{
  for(const rol of ['SEC_UP','SEC_UPO','ASIS_UP','ASIS_UPO','JEFE_UP','JEFE_UPO','JEFE_OPP','JEFE_UO','ROL_NUEVO']){
-  const x=await abrir({rol}); assert.match(x.texto(),/No veo pendientes para tu perfil en DFS/,rol);
+  const x=await abrir({rol,data:{alertasPoi:{alertas:[]}}}); assert.match(x.texto(),/No veo pendientes para tu perfil en DFS/,rol);
   assert.equal(x.d.querySelector('[data-bp="completar"]'),null); assert.equal(x.d.querySelector('[data-bp="atras"]'),null); assert.equal(x.w.calls.length,0); x.w.close();
  }
  let x=await abrir({rol:'ADMIN',cc:''}); assert.ok(x.d.querySelector('[data-bp="centro"]')); x.toca('centro'); assert.ok(x.d.querySelector('#selCc').classList.contains('bp-luz')); x.w.close();
