@@ -1,7 +1,7 @@
 /* Bot guía del POI: un acompañante con brazos que camina hasta el control y lo señala.
    Solo orienta: no llama a la API, no escribe datos y no envía ni aprueba nada.
-   Los textos de los temas salen de guia-poi.js; aquí están el recorrido «Completar mi programación»
-   y lo pendiente de cada perfil, que se lee de «Alertas de hoy» y del panel por centro ya cargados en el portal. */
+   Los textos de los temas salen de guia-poi.js; aquí están los recorridos «Completar mi programación»
+   y «Seguimiento físico», y lo pendiente de cada perfil, que se lee de «Alertas de hoy» y del panel por centro ya cargados en el portal. */
 'use strict';
 var BotPOI = (() => {
   const W = 92, H = 120, CLAVE = 'botPoi';
@@ -66,6 +66,66 @@ var BotPOI = (() => {
       return P({id: 'cuadre', x: uno('#pa3-' + a.id_ao + ' table.cq') || d, t: 'Lo programado no coincide con el techo: hay <b>S/ ' + fmtS(dif) + '</b> de diferencia. Los montos de {Y} no se cambian aquí; se ajustan con una <b>nota de modificación</b>.', v: ['Lo programado no coincide con el techo. Aquí ves la diferencia.', 'Los montos de {Y} no se cambian aquí; se ajustan con una nota de modificación.'], hacer: ['Ver cómo', () => guiar('nota')]});
     }
     return P({id: 'cmn', x: uno('nav button[data-t="cmn"]'), t: 'Lo programado no coincide con el <b>CMN</b> del SIGA. En esta pestaña ves la diferencia; coordínala con Abastecimiento.', hacer: ['Llévame', () => irTab('cmn')]});
+  }
+
+  // ---------- Recorrido «Seguimiento físico» (SM1 y SM4): la unidad registra y envía; UPO revisa. Lee SM1, que ya cargó seguimiento-fisico.js ----------
+  const revisa = () => admin() || S.sesion?.rol === 'SEC_UPO';
+  const puedeSeg = () => S.data.sm1_disponible === true && typeof SM1 !== 'undefined' && typeof POIFisico !== 'undefined' && (unidad() || revisa());
+  const devuelta = f => f.estado === 'OBSERVADO' || f.estado === 'EN_CORRECCION';
+  function leerSeg() {
+    const d = SM1.datos; if (!d || !S.cc || trayendo()) return {err: S.cc ? SM1.error : '', l: null};
+    const abierto = !d.gestionado || d.abierto === true, m = new Map((d.fichas || []).map(f => [f.aoi, f]));
+    const l = POIFisico.arboles(d.gestionado ? d.baseCorte || {} : S.data, String(YS[0])).map(t => { const f = m.get(t.id) || {}; return {...f, aoi: t.id, t, estado: f.estado || 'SIN_REGISTRO', editar: abierto && f.puede_editar === true, validar: abierto && f.puede_revisar === true}; });
+    return {err: '', l, abierto: abierto && d.abierto !== false, todas: unidad() ? l.filter(f => f.editar).sort((a, b) => devuelta(b) - devuelta(a)) : l.filter(f => f.validar)};
+  }
+  function seguimiento() {
+    const box = $('tSgm'), q = s => uno(s, box), vis = k => !!visto['sm' + k], ya = k => () => { visto['sm' + k] = 1; };
+    if (box.classList.contains('hidden')) return {id: 'sm-ir', x: uno('nav button[data-t="sgm"]') || uno('#bMenuModulos'), t: 'Entra a <b>Seguimiento físico</b>. Está en el menú.', hacer: ['Llévame', () => irTab('sgm')]};
+    if (!S.cc) return {id: 'sm-cc', x: uno('#selCc'), t: 'Elige aquí arriba el <b>centro de costo</b> cuyas fichas quieres revisar.'};
+    const {err, l: fs, abierto, todas} = leerSeg(), mes = SM1.mes, nom = esc((POIFisico.meses[mes] || 'ese mes').toLowerCase());
+    if (err) return {id: 'sm-err', x: q('.sm1-aviso'), t: 'No se pudieron traer las fichas de ' + nom + '. Lee el mensaje; puedes <b>reintentar</b> o volver a la bandeja y elegir otro mes.'};
+    if (!fs) return {id: 'sm-esp', t: 'Estoy trayendo las fichas…'};
+    const l = todas.filter(x => !saltar['sm' + x.aoi]), cuenta = e => fs.filter(x => e.includes(x.estado)).length, f = ve($('sm1Volver')) && fs.find(x => x.aoi === SM1.ficha);
+    if (!f) {
+      if (!fs.length) return {id: 'sm-vacio', t: 'Este centro no tiene actividades.', fin: true};
+      if (!abierto) return {id: 'sm-cerrado' + mes, x: q('#sm1Mes'), t: 'En <b>' + nom + '</b> no hay registro abierto para ' + (unidad() ? 'tu unidad' : esc(S.cc)) + ': solo puedes consultar. Si te toca otro mes, elígelo aquí.', fin: true};
+      if (!l.length && todas.length) return {id: 'sm-pend' + todas.length, x: q('.sm1-listado'), t: 'Revisamos todo. Dejaste <b>' + todas.length + '</b> para después. Puedes volver a empezar cuando quieras.', fin: true};
+      if (!l.length) {
+        const rev = cuenta(['REMITIDO', 'SUBSANADO']), sin = fs.length - rev - cuenta(['VALIDADO']);
+        if (unidad()) return {id: 'sm-listo' + rev + '|' + sin, x: q('.sm1-listado'), t: sin ? 'No hay fichas que puedas registrar ahora.' : '<b>¡Ya enviaste todas las fichas!</b> ' + (rev ? 'UPO tiene <b>' + rev + '</b> por revisar. Si observa alguna, volverá a aparecer aquí.' : 'UPO ya las validó todas.'), fin: true, feliz: !sin};
+        return {id: 'sm-rev0' + rev + '|' + sin, x: q('.sm1-listado'), t: (rev ? 'Las fichas por revisar las enviaste tú: debe revisarlas otra cuenta.' : 'No hay fichas por revisar en ' + esc(S.cc) + '.') + (sin ? ' Falta que el centro envíe <b>' + sin + '</b>.' : ''), fin: true};
+      }
+      const a = l[0], b = [...box.querySelectorAll('[data-sm1-abrir]')].find(x => x.dataset.sm1Abrir === a.aoi), luego = ['Dejar para después', () => { saltar['sm' + a.aoi] = 1; }];
+      if (!b) return {id: 'sm-filtro', x: q('#sm1Limpiar'), t: 'El filtro oculta las fichas que faltan. Presiona <b>Limpiar filtros</b> para verlas.'};
+      return {id: 'sm-f' + a.aoi + a.estado, sub: a.t.nombre, luego, x: b, t: unidad() ? (devuelta(a) ? 'UPO <b>observó</b> esta ficha. Presiona su nombre para corregirla.' : (l.length > 1 ? 'Tienes <b>' + l.length + '</b> fichas de ' + nom + ' por enviar. Empecemos por esta' : 'Falta enviar esta ficha de ' + nom) + ': presiona su nombre.')
+        : 'Hay <b>' + l.length + '</b> por revisar. Presiona el nombre para abrir esta.', hacer: ['Ábrela por mí', () => b.click()]};
+    }
+    const volver = () => $('sm1Volver').click(), dejar = ['Dejar para después', () => { volver(); if (!SM1.ficha) saltar['sm' + f.aoi] = 1; }], P = o => ({sub: f.t.nombre, ...o, id: 'sm' + f.aoi + o.id});
+    const msg = box.querySelector('#sm1Msg')?.textContent.trim() || '', mal = !!msg && !/^(Enviando|Guardando|Borrador guardado|Ficha )/.test(msg), lee = ' El portal dice: «' + esc(msg) + '»', km = mal ? msg : '';
+    if (f.editar) {
+      const foco = document.activeElement, v = {}, E = o => P({luego: dejar, ...o}), k = 'v' + f.version + f.aoi; let vacio = null, error = null;
+      box.querySelectorAll('[data-sm1-valor]').forEach(e => { const s = e.value.trim(), x = s ? POIMat.monto(s) : null; if (!s) vacio = vacio || e; else if (x === null) error = error || e; else v[e.dataset.sm1Valor] = x; });
+      const falta = id => { const e = box.querySelector(id); return !!e && (e === foco || !e.value.trim()); };
+      if (devuelta(f) && f.observacion && !vis(k)) return E({id: 'obs', x: [...box.querySelectorAll('.sm1-aviso')].find(e => e.textContent.startsWith('Observación')), t: 'Esto es lo que UPO pide corregir. Léelo antes de cambiar los datos.', hacer: ['Ya lo leí', ya(k)]});
+      const e = foco?.matches?.('[data-sm1-valor]') && box.contains(foco) ? foco : error || vacio;
+      if (e) return E({id: 'k' + e.dataset.sm1Valor + (e === error), x: e, t: e === error ? 'Aquí va un número: cero o positivo, con hasta dos decimales.' : 'Escribe <b>cuánto se ejecutó en el mes</b>. Si no hubo ejecución, pon <b>0</b>. Los niveles sin casilla se suman solos.'});
+      if (POIFisico.ejecutar(f.t, v).ejecutado !== f.t.valores[mes]) {
+        if (falta('#sm1Sustento')) return E({id: 'sus', x: q('#sm1Sustento'), t: 'Lo ejecutado no es igual a la meta. Explica <b>por qué hubo esa diferencia</b>.'});
+        if (falta('#sm1Medidas')) return E({id: 'med', x: q('#sm1Medidas'), t: 'Ahora indica qué <b>medidas</b> tomarán para lograr la meta.'});
+      }
+      if (!f.tiene_pdf && !box.querySelector('#sm1Pdf')?.files.length) return E({id: 'pdf', x: q('#sm1Pdf'), t: 'Adjunta la <b>evidencia en PDF</b>, de hasta 4 MB. Sin ese archivo no se puede enviar.'});
+      if (falta('#sm1Respuesta')) return E({id: 'res', x: q('#sm1Respuesta'), t: 'Corrige lo observado y aquí cuéntale a UPO <b>qué cambiaste</b>. Sin esta respuesta no se puede volver a enviar.'});
+      return E({id: 'env' + km, x: q('[data-sm1-op="remitir"]'), t: mal ? 'No se envió.' + lee : 'La ficha está completa. Revísala y presiona <b>Enviar a UPO</b>; después ya no podrás cambiarla, salvo que la observen. Si aún no estás conforme, usa <b>Guardar borrador</b>.'});
+    }
+    if (f.validar) {
+      const k = 'r' + f.version + f.aoi, R = o => P({luego: dejar, ...o});
+      if (!vis(k + 1)) return R({id: 'r1', x: q('.sm1-matriz'), t: 'Compara lo <b>reportado</b> en cada nivel con su <b>meta</b>.', hacer: ['Siguiente', ya(k + 1)]});
+      if (!vis(k + 2)) return R({id: 'r2', x: q('#sm1PdfBajar') || q('#sm1Sustento'), t: 'Revisa el <b>sustento</b>, las medidas y la evidencia' + (f.tiene_pdf ? '. Aquí descargas el <b>PDF</b>' : '') + '.', hacer: ['Siguiente', ya(k + 2)]});
+      if (q('#sm1Obs')?.value.trim()) return R({id: 'r4' + km, x: q('[data-sm1-op="observar"]'), t: 'Escribiste una observación. Con <b>Observar</b> la ficha vuelve a la unidad para que la corrija.' + (mal ? lee : '')});
+      return R({id: 'r3' + km, x: q('[data-sm1-op="validar"]'), t: 'La decisión es tuya: si está conforme, presiona <b>Validar</b>. Si no, escribe la observación y presiona <b>Observar</b>.' + (mal ? lee : '')});
+    }
+    const otra = l.some(x => x.aoi !== f.aoi), est = {REMITIDO: 'está en revisión de UPO', SUBSANADO: 'está en revisión de UPO', VALIDADO: 'ya está validada', OBSERVADO: 'fue devuelta a la unidad', EN_CORRECCION: 'está en corrección de la unidad'}[f.estado] || 'todavía no se envía';
+    return P({id: 'fin' + f.estado + otra, x: q('#sm1Volver'), t: 'Esta ficha ' + est + '.' + (!abierto ? ' El mes está en solo consulta.' : '') + (otra ? ' Vuelve a la bandeja para seguir con la siguiente.' : todas.some(x => x.aoi !== f.aoi) ? ' En la bandeja siguen las que dejaste para después.' : ' No queda otra por atender.'), hacer: otra && ['Ir a la siguiente', volver], fin: !otra});
   }
 
   // ---------- Perfiles: qué se le ofrece a cada uno. Solo ordena lo que el portal ya cargó; los permisos los pone el portal ----------
@@ -166,12 +226,12 @@ var BotPOI = (() => {
   const buscador = rap => '<label class="bp-l" for="bpQ">O dime qué necesitas</label><input id="bpQ" class="inp" type="search" maxlength="120" autocomplete="off" placeholder="Por ejemplo: pedir certificación"><div class="bp-r" id="bpR">' + rap + '</div>';
   function menuPerfil() {
     const p = perfil(), l = pendientes(), n = l && suma(l), u = l ? l.reduce((s, x) => s + x.f, 0) : 0, inc = S.cc && admin() && editable() && !trayendo() ? incompletas().length : 0;
-    const mods = (p.m || []).filter(t => document.querySelector('nav button[data-t="' + t + '"]:not(.hidden)')), tem = p.t.filter(id => GuiaPOI.lista().includes(id));
-    poner('menu|' + [S.sesion.rol, S.cc, n, u, inc, trayendo(), mods], cab('Hola, soy tu guía del POI') +
+    const mods = (p.m || []).filter(t => document.querySelector('nav button[data-t="' + t + '"]:not(.hidden)')), tem = p.t.filter(id => GuiaPOI.lista().includes(id) && !(id === 'rfis' && puedeSeg()));
+    poner('menu|' + [S.sesion.rol, S.cc, n, u, inc, trayendo(), mods, puedeSeg()], cab('Hola, soy tu guía del POI') +
       '<p>' + (trayendo() ? 'Estoy trayendo los datos de ' + (S.cc ? esc(S.cc) : 'todas las unidades') + '…' : !l ? 'Estoy revisando lo pendiente ' + donde() + '. Si demora, míralo en <b>Inicio</b>.' : n ? 'Hay <b>' + n + (n === 1 ? ' pendiente' : ' pendientes') + '</b> ' + donde() + (u ? ', ' + u + ' por atender primero' : '') + '.' : 'No veo pendientes para tu perfil ' + donde() + '.') + '</p>' +
       '<div class="bp-a">' + (n ? bt('pend', '¿Qué hay pendiente hoy?') : '') + (admin() ? bt('atras', 'Centros atrasados', 1) : '') + (admin() && !S.cc ? bt('centro', 'Elegir un centro', 1) : '') + (inc ? bt('completar', 'Completar ' + esc(S.cc) + ' (' + inc + ')', 1) : '') + '</div>' +
       (!admin() && elegir() ? '<p class="hint bp-c">Para ver otro centro, cámbialo arriba.</p>' : '') +
-      buscador(mods.map(t => '<button type="button" data-bp="mod:' + t + '">' + MODULO[t] + '</button>').concat(tem.map(id => '<button type="button" data-bp="tema:' + id + '">' + CORTO[id] + '</button>')).join('')), '', ['Hola, soy tu guía del POI.']);
+      buscador((puedeSeg() ? ['<button type="button" data-bp="seg">Revisar el seguimiento físico</button>'] : []).concat(mods.map(t => '<button type="button" data-bp="mod:' + t + '">' + MODULO[t] + '</button>').concat(tem.map(id => '<button type="button" data-bp="tema:' + id + '">' + CORTO[id] + '</button>'))).join('')), '', ['Hola, soy tu guía del POI.']);
     enlazaBusca();
   }
   function verPendientes() {
@@ -212,13 +272,13 @@ var BotPOI = (() => {
     meta = null; if (!unidad()) return menuPerfil();
     const inc = incompletas().length, ed = editable();
     const avisos = GuiaPOI.paraTi().filter(x => x[1] !== 'incompleta');
-    const fre = ['actividad', 'recurso', 'nota', 'certificar', 'avance'].filter(id => GuiaPOI.lista().includes(id) && (ed || id !== 'actividad'));
+    const fre = ['actividad', 'recurso', 'nota', 'certificar', 'avance'].filter(id => GuiaPOI.lista().includes(id) && (ed || id !== 'actividad') && !(id === 'avance' && puedeSeg()));
     const corto = {actividad: 'Crear una actividad', recurso: 'Agregar un recurso', nota: 'Hacer una nota de modificación', certificar: 'Pedir una certificación', avance: 'Registrar mi avance'};
-    poner('menu|' + inc + ed + avisos.length + S.cc, cab('Hola, soy tu guía del POI') +
+    poner('menu|' + inc + ed + avisos.length + S.cc + puedeSeg(), cab('Hola, soy tu guía del POI') +
       '<p>' + (inc ? 'Tienes <b>' + inc + (inc === 1 ? ' actividad incompleta' : ' actividades incompletas') + '</b>. ' + (ed ? 'Te llevo a lo que falta.' : '') : 'No veo actividades incompletas. ¿Qué necesitas hacer?') + '</p>' +
       (inc && ed ? '<div class="bp-a">' + bt('completar', 'Completar mi programación') + '</div>' : '') +
       avisos.map(x => '<button type="button" class="bp-av" data-bp="tema:' + x[1] + '">' + esc(x[0]) + '</button>').join('') +
-      buscador(fre.map(id => '<button type="button" data-bp="tema:' + id + '">' + corto[id] + '</button>').join('')), '', ['Hola, soy tu guía del POI.', inc ? 'Tienes actividades incompletas.' : 'No veo actividades incompletas. ¿Qué necesitas hacer?', inc && ed && 'Te llevo a lo que falta.']);
+      buscador((puedeSeg() ? '<button type="button" data-bp="seg">Registrar mi avance físico del mes</button>' : '') + fre.map(id => '<button type="button" data-bp="tema:' + id + '">' + corto[id] + '</button>').join('')), '', ['Hola, soy tu guía del POI.', inc ? 'Tienes actividades incompletas.' : 'No veo actividades incompletas. ¿Qué necesitas hacer?', inc && ed && 'Te llevo a lo que falta.']);
     enlazaBusca();
   }
   function enlazaBusca() {
@@ -242,10 +302,13 @@ var BotPOI = (() => {
   let ult = null;
   const cerca = l => { for (let p = ult; p && l.length > 1; p = p.parentElement) { const x = l.find(b => p.contains(b)); if (x) return x; } return l[0] || null; };
   let actual = null, cual = '', mas = false;
+  let tramo = '';
   function pintarRecorrido() {
-    const q = incompletas().length; if (hechas > q && q >= 0) elogio = '¡Muy bien, una menos! '; hechas = q;
-    const r = actual = recorrido(); meta = ve(r.x) ? r.x : null;
-    poner('r|' + r.id, cab(unidad() ? 'Completar mi programación' : 'Completar la programación de ' + esc(S.cc)) + (r.sub ? '<p class="bp-s">' + esc(r.sub) + '</p>' : '') + '<p>' + (r.feliz ? '' : elogio) + anio(r.t) + '</p><div class="bp-a">' +
+    const sm = modo === 'seg', e = sm && !$('tSgm').classList.contains('hidden') ? leerSeg() : null, q = !sm ? incompletas().length : e?.l && e.abierto ? e.todas.length : -1;
+    const tr = sm ? [S.cc, SM1.mes].join('|') : ''; if (tr !== tramo) { tramo = tr; hechas = -1; }
+    if (hechas > q && q >= 0) elogio = '¡Muy bien, una menos! '; if (q >= 0 || !sm || e?.l) hechas = q; // con el mes cerrado no se cuenta
+    const r = actual = sm ? seguimiento() : recorrido(); meta = ve(r.x) ? r.x : null;
+    poner('r|' + r.id, cab(sm ? 'Seguimiento físico' : unidad() ? 'Completar mi programación' : 'Completar la programación de ' + esc(S.cc)) + (r.sub ? '<p class="bp-s">' + esc(r.sub) + '</p>' : '') + '<p>' + (r.feliz ? '' : elogio) + anio(r.t) + '</p><div class="bp-a">' +
       (r.fin ? bt('menu', 'Listo') : (r.hacer ? bt('hacer', r.hacer[0]) : '') + (r.luego ? bt('luego', r.luego[0], 1) : '') + bt('menu', 'Salir', 1)) + '</div>', r.feliz ? 'fin' : elogio ? 'bien' : '', [elogio && !r.feliz && '¡Muy bien, una menos!', ...(r.v || [r.t]).map(anio)]);
     yo.classList.toggle('bp-feliz', !!r.feliz);
     elogio = '';
@@ -262,7 +325,10 @@ var BotPOI = (() => {
     }
     correr();
   }
-  function guiar(id) { guia = id; n = 0; meta = null; const it = GuiaPOI.ITEMS[id]; if (it.p) { GuiaPOI.ir(it.ir); modo = 'pasos'; } else modo = 'tema'; grande(); }
+  function guiar(id) {
+    if (puedeSeg() && (unidad() ? ['avance', 'fichaobs'] : ['rfis']).includes(id)) { modo = 'seg'; saltar = {}; visto = {}; hechas = -1; if ($('tSgm').classList.contains('hidden')) irTab('sgm'); return grande(); }
+    guia = id; n = 0; meta = null; const it = GuiaPOI.ITEMS[id]; if (it.p) { GuiaPOI.ir(it.ir); modo = 'pasos'; } else modo = 'tema'; grande();
+  }
 
   // ---------- Movimiento: dónde se para sin tapar lo que señala, y brazos que alcanzan el control ----------
   const cruce = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -354,6 +420,7 @@ botones(); sonar('paso'); decir(); return;
       }
       if (k === 'chico') { mini(true); chico.focus({preventScroll: true}); return; }
       if (k === 'menu') { modo = 'menu'; hechas = -1; } else if (k === 'completar') { modo = 'recorrido'; saltar = {}; visto = {}; hechas = -1; }
+      else if (k === 'seg') return guiar(unidad() ? 'avance' : 'rfis');
       else if (k.startsWith('tema:')) return guiar(k.slice(5));
       else if (k === 'pend' || k === 'atras' || k === 'centro') { modo = k; mas = false; }
       else if (k === 'mas') mas = !mas;
@@ -362,7 +429,7 @@ botones(); sonar('paso'); decir(); return;
       else if (k.startsWith('mod:')) { irTab(k.slice(4)); return; }
       else if (k.startsWith('p:') || k === 'irp') { if (k !== 'irp') cual = k.slice(2); modo = 'pend1'; const d = regla(cual)[5]; if (k === 'irp' || d !== 'prog' || S.cc || !elegir()) GuiaPOI.ir(d[0] === 's' && d !== 'seg' ? ['nmp', d] : [d]); }
       else if (k === 'ant') n--; else if (k === 'sig') { if (++n >= GuiaPOI.ITEMS[guia].p.length) { n = 0; modo = 'menu'; } }
-      else if (k === 'hacer') { actual.hacer[1](); if (modo !== 'recorrido') return; } else if (k === 'luego') actual.luego[1]();
+      else if (k === 'hacer') { actual.hacer[1](); if (modo !== 'recorrido' && modo !== 'seg') return; } else if (k === 'luego') actual.luego[1]();
       if (k === 'menu') clave = '';
       if (caja.classList.contains('bp-mini')) grande(); else latir();
     });
