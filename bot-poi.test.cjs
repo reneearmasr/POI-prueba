@@ -74,3 +74,45 @@ test('reemplaza a la guía paso a paso, se minimiza y oculta la voz si no hay gr
  x.toca('chico'); assert.ok(x.d.querySelector('.bp').classList.contains('bp-mini')); assert.equal(x.d.querySelector('.bp-luz'),null); assert.equal(x.w.guardaPrueba.d.botPoi,'mini');
  x.w.close();
 });
+// Recorrido «Seguimiento físico» sobre el módulo real (poimat.js y seguimiento-fisico.js) con fichas inventadas
+const M12=Array(12).fill(5);
+async function abrirSeg({rol='UNIDAD',ficha={},datos={},falla=false}={}){
+ const x=await abrir({rol,data:{aos:[{id_ao:'A1',aoi:'AOI-A',sec_func:'0001',nombre_ao:'Uno',pa_m:M12,pa_um:'DOCUMENTO',pa_acum:true,pa_repr:true}],aoi:[{codigo:'AOI-A',nombre:'Actividad uno',unidad_medida:'DOCUMENTO',pa_m:M12,pa_acum:true}],tareas:[{id_ao:'A1',codigo:'1',nombre:'Tarea',um:'DOCUMENTO',repr:true,y:{2027:M12},acum:true}],alertasPoi:{alertas:[]}}}), w=x.w, d=x.d;
+ const nav=d.createElement('button'); nav.dataset.t='sgm'; nav.textContent='Seguimiento físico'; d.querySelector('nav').append(nav);
+ const sec=d.createElement('div'); sec.id='tSgm'; sec.className='hidden'; sec.innerHTML='<section id="poiFisico"></section>'; d.querySelector('#app').append(sec);
+ w.f={aoi:'AOI-A',version:1,reportado:{},validado:{},puede_editar:rol==='UNIDAD',puede_revisar:rol!=='UNIDAD',...ficha}; w.extra=datos; w.falla=falla; w.confirm=()=>true;
+ w.eval(readFileSync('poimat.js','utf8')+';window.POIMat=POIMat;');
+ w.eval(`window.YS=[2027,2028,2029]; S.sesion.usuario='demo'; window.matHoy=()=>'2027-03-05'; window.fmt2=x=>String(x); window.cargarExcelJS=()=>{};
+  window.api=async(a,p)=>{calls.push([a,p]); if(falla) return {ok:false,error:'Sin conexión.'}; if(a==='sm1Datos') return p.historialFicha?{ok:true,historial:[]}:{ok:true,abierto:true,metas_contribucion:true,fichas:[f],...extra}; return {ok:false,error:'Rechazado.'};};`);
+ w.eval(readFileSync('seguimiento-fisico.js','utf8')+';window.POIFisico=POIFisico;window.SM1=SM1;window.pintarSeguimientoFisico=pintarSeguimientoFisico;');
+ w.irTab=t=>{w.tab=t; if(t==='sgm'){sec.classList.remove('hidden'); w.pintarSeguimientoFisico();}};
+ await espera(500); x.toca('seg'); await espera(600);
+ return {...x,guardados:()=>w.calls.filter(c=>c[0]==='sm1Guardar').length,luz:s=>{const e=d.querySelector(s); return !!e&&e.classList.contains('bp-luz');},pon:async(s,v)=>{const e=d.querySelector(s); e.value=v; await espera(500);}};
+}
+test('seguimiento físico: lleva a la unidad campo por campo y no envía por ella',async()=>{
+ const x=await abrirSeg(); assert.equal(x.w.tab,'sgm'); assert.match(x.texto(),/Falta enviar esta ficha de marzo/); assert.ok(x.luz('[data-sm1-abrir]'));
+ x.toca('hacer'); await espera(500); assert.match(x.texto(),/cuánto se ejecutó en el mes/); assert.ok(x.luz('[data-sm1-valor]'));
+ await x.pon('[data-sm1-valor]','abc'); assert.match(x.texto(),/Aquí va un número/);
+ await x.pon('[data-sm1-valor]','3'); assert.match(x.texto(),/por qué hubo esa diferencia/);
+ await x.pon('#sm1Sustento','Hubo menos pedidos'); assert.match(x.texto(),/medidas/);
+ await x.pon('#sm1Medidas','Se refuerza el equipo'); assert.match(x.texto(),/evidencia en PDF/);
+ await x.pon('[data-sm1-valor]','5'); await x.pon('#sm1Sustento',''); assert.match(x.texto(),/evidencia en PDF/); // igual a la meta: no pide sustento
+ assert.equal(x.guardados(),0); x.w.close();
+});
+test('seguimiento físico: la ficha observada pide leer, responder y enviar; un rechazo se avisa',async()=>{
+ const x=await abrirSeg({ficha:{estado:'OBSERVADO',observacion:'Precisa el dato',tiene_pdf:true,sustento:'s',medidas:'m',reportado:{3:{}}}}); assert.match(x.texto(),/observó/);
+ x.toca('hacer'); await espera(500); assert.match(x.texto(),/UPO pide corregir/); x.toca('hacer'); await espera(500);
+ await x.pon('[data-sm1-valor]','5'); assert.match(x.texto(),/qué cambiaste/); await x.pon('#sm1Respuesta','Se corrigió'); assert.ok(x.luz('[data-sm1-op="remitir"]')); assert.equal(x.guardados(),0);
+ x.d.querySelector('[data-sm1-op="remitir"]').click(); await espera(600); assert.equal(x.guardados(),1); assert.match(x.texto(),/No se envió. El portal dice: «Rechazado\.»/); x.w.close();
+});
+test('seguimiento físico: mes cerrado y error de conexión no piden registrar',async()=>{
+ let x=await abrirSeg({datos:{gestionado:true,abierto:false,habilitadoUnidad:false,baseCorte:{}}}); assert.match(x.texto(),/no tiene actividades|no hay registro abierto/); x.w.close();
+ x=await abrirSeg({datos:{abierto:false},ficha:{puede_editar:false}}); assert.match(x.texto(),/En marzo no hay registro abierto para tu unidad/); assert.ok(x.luz('#sm1Mes')); x.w.close();
+ x=await abrirSeg({falla:true}); assert.match(x.texto(),/No se pudieron traer las fichas/); x.w.close();
+});
+test('seguimiento físico: UPO revisa y decide; los demás perfiles no lo ven',async()=>{
+ const x=await abrirSeg({rol:'SEC_UPO',ficha:{estado:'REMITIDO',tiene_pdf:true,sustento:'s',reportado:{3:{}}}}); assert.match(x.texto(),/Hay 1 por revisar/);
+ x.toca('hacer'); await espera(500); assert.match(x.texto(),/Compara lo reportado/); x.toca('hacer'); await espera(500); assert.ok(x.luz('#sm1PdfBajar')); x.toca('hacer'); await espera(500);
+ assert.match(x.texto(),/La decisión es tuya/); assert.ok(x.luz('[data-sm1-op="validar"]')); await x.pon('#sm1Obs','Falta detalle'); assert.ok(x.luz('[data-sm1-op="observar"]')); assert.equal(x.guardados(),0); x.w.close();
+ await assert.rejects(abrirSeg({rol:'JEFE_UPO'})); // sin el botón
+});
