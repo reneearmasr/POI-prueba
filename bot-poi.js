@@ -1,6 +1,7 @@
 /* Bot guía del POI: un acompañante con brazos que camina hasta el control y lo señala.
    Solo orienta: no llama a la API, no escribe datos y no envía ni aprueba nada.
-   Los textos de los temas salen de guia-poi.js; aquí solo está el recorrido «Completar mi programación». */
+   Los textos de los temas salen de guia-poi.js; aquí están el recorrido «Completar mi programación»
+   y lo pendiente de cada perfil, que se lee de «Alertas de hoy» y del panel por centro ya cargados en el portal. */
 'use strict';
 var BotPOI = (() => {
   const W = 92, H = 120, CLAVE = 'botPoi';
@@ -28,6 +29,8 @@ var BotPOI = (() => {
     const todas = incompletas(), l = todas.filter(a => !saltar[a.id_ao]), a = l[0];
     if (!a) {
       if (todas.length) return {id: 'pend', x: uno('#regBox .reg'), t: 'Revisamos todo. Quedan <b>' + todas.length + '</b> por completar y aquí figura qué falta. Puedes volver a empezar cuando quieras.', v: ['Revisamos todo. Todavía quedan actividades por completar. Aquí figura qué falta.'], fin: true};
+      const reg = S.data.registro?.estado || 'EN REGISTRO';
+      if (!unidad()) return {id: 'opp' + reg, x: uno('[data-rg="validar"]') || uno('#regBox .reg'), t: '<b>Las actividades de ' + esc(S.cc) + ' están completas.</b> ' + (reg === 'ENVIADO' ? 'El centro ya las envió. Revísalas y usa <b>Validar</b> u <b>Observar</b>; esa decisión es tuya.' : ['VALIDADO', 'CERRADO'].includes(reg) ? 'Su registro está ' + reg.toLowerCase() + '.' : 'Falta que el centro las envíe a la OPP.'), fin: true, feliz: true};
       return {id: 'enviar', x: uno('[data-rg="enviar"]') || uno('#regBox .reg'), t: '<b>¡Todas tus actividades están completas!</b> Revísalas y, si estás conforme, presiona <b>Enviar a OPP para validación</b>. Ese paso lo das tú.', fin: true, feliz: true};
     }
     const e = estadoAo(a), luego = ['Dejar para después', () => { saltar[a.id_ao] = 1; }], fx = (S.data.aoi || []).find(x => x.codigo === a.aoi), box = $(fx ? 'aoi-' + a.aoi : 'ao-' + a.id_ao);
@@ -63,6 +66,40 @@ var BotPOI = (() => {
       return P({id: 'cuadre', x: uno('#pa3-' + a.id_ao + ' table.cq') || d, t: 'Lo programado no coincide con el techo: hay <b>S/ ' + fmtS(dif) + '</b> de diferencia. Los montos de {Y} no se cambian aquí; se ajustan con una <b>nota de modificación</b>.', v: ['Lo programado no coincide con el techo. Aquí ves la diferencia.', 'Los montos de {Y} no se cambian aquí; se ajustan con una nota de modificación.'], hacer: ['Ver cómo', () => guiar('nota')]});
     }
     return P({id: 'cmn', x: uno('nav button[data-t="cmn"]'), t: 'Lo programado no coincide con el <b>CMN</b> del SIGA. En esta pestaña ves la diferencia; coordínala con Abastecimiento.', hacer: ['Llévame', () => irTab('cmn')]});
+  }
+
+  // ---------- Perfiles: qué se le ofrece a cada uno. Solo ordena lo que el portal ya cargó; los permisos los pone el portal ----------
+  const LISTAS = {UP: ['nmp_revisar', 'cert_revisar', 'sf_conf', 'acceso', 'cert_pim', 'siaf_viejo'], UPO: ['acceso', 'sin_aoi', 'sin_meta', 'sin_ficha'], UNI: ['nmp_obs', 'cert_obs', 'alta_obs', 'sin_ficha', 'sin_meta', 'pa3_dif', 'cmn_dif']};
+  const PERFILES = {
+    ADMIN: {v: ['reg_enviado', 'acceso', 'nmp_revisar', 'cert_revisar', 'cert_derivar', 'alta_revisar', 'sf_conf', 'sin_aoi', 'siaf_viejo'], t: ['rprog', 'rnota', 'rcert', 'racceso']},
+    SEC_UP: {v: LISTAS.UP, t: ['rnota', 'rcert', 'rsf', 'racceso', 'rprevia']}, ASIS_UP: {v: LISTAS.UP.slice(0, 3), t: ['rprevia', 'historial']}, JEFE_UP: {v: LISTAS.UP, t: ['racceso', 'historial'], m: ['ger', 'rep']},
+    SEC_UPO: {v: LISTAS.UPO, t: ['rfis', 'rsm2', 'racceso', 'rprevia'], m: ['sgm']}, ASIS_UPO: {v: LISTAS.UPO.slice(1), t: ['rprevia', 'historial'], m: ['sgm']}, JEFE_UPO: {v: LISTAS.UPO, t: ['racceso', 'historial'], m: ['ger', 'sgm']},
+    JEFE_OPP: {v: ['nmp_revisar', 'cert_revisar', 'sin_aoi', 'sf_conf', 'pa3_dif', 'cmn_dif'], t: ['historial'], m: ['ger', 'rep']},
+    JEFE_UO: {v: LISTAS.UNI, t: ['incompleta', 'folio', 'historial'], m: ['ger']}
+  };
+  const CORTO = {rprog: 'Validar u observar un registro', rnota: 'Atender una nota', rcert: 'Atender una certificación', racceso: 'Dar acceso a una persona', rsf: 'Confirmar un sec_func', rprevia: 'Revisión previa', rfis: 'Validar una ficha de avance', rsm2: 'Revisar una reprogramación', historial: 'Ver quién cambió un dato', incompleta: 'Por qué figura incompleta', folio: 'Ver una reprogramación'};
+  const MODULO = {ger: 'Ir a Reporte Gerencial', rep: 'Ir a Reportes y descargas', sgm: 'Ir a Seguimiento físico'};
+  const unidad = () => esUnidadPoi(), admin = () => esAdminPoi();
+  const perfil = () => PERFILES[admin() ? 'ADMIN' : S.sesion?.rol] || PERFILES.JEFE_UO;
+  const trayendo = () => !!S.data.roles_v2 && !!S.data.sesion && (S.data.sesion.cc || '') !== (S.cc || ''); // se eligió otro centro y sus datos aún no llegan
+  const donde = () => S.cc ? 'en ' + esc(S.cc) : 'en todas las unidades';
+  const elegir = () => typeof puedeElegirPoi === 'function' && puedeElegirPoi();
+  const regla = k => k === 'reg_enviado' ? ['prg', 'Programaciones por validar', 'El centro ya la envió a la OPP.', 'OPP', '', 'prog'] : typeof POIAlertas !== 'undefined' && POIAlertas.reglas[k];
+  const panel = () => admin() && !S.cc && Array.isArray(S.data.panel) ? S.data.panel : null;
+  // Las mismas «Alertas de hoy» de Inicio, solo las que tocan a este perfil. null = todavía no llegan
+  function pendientes() {
+    const j = S.data.alertasPoi; if (!j || trayendo()) return null;
+    const l = (j.alertas || []).concat((panel() || []).filter(x => x.registro === 'ENVIADO').map(x => ({k: 'reg_enviado', cc: x.cc})));
+    return perfil().v.map(k => ({k, r: regla(k), l: l.filter(x => x.k === k)})).filter(x => x.r && x.l.length).map(x => ({...x, f: x.l.filter(y => y.f).length})).sort((a, b) => (b.f > 0) - (a.f > 0));
+  }
+  const suma = l => l.reduce((s, x) => s + x.l.length, 0);
+  const porCentro = l => { const m = {}; l.forEach(x => { if (x.cc) m[x.cc] = (m[x.cc] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); };
+  // Centros con presupuesto que aún no envían su programación a la OPP; primero los que tienen más por completar
+  function atrasados() {
+    return (panel() || []).filter(x => +x.metas_ley > 0 && !['ENVIADO', 'VALIDADO', 'CERRADO'].includes(x.registro)).map(x => {
+      const n = Math.max(0, x.metas_ley - x.completas), q = [['ficha', 'ficha'], ['fisica', 'meta física'], ['cuadre', 'cuadre con el techo'], ['cmn', 'cuadre con el CMN']].filter(c => +x['falta_' + c[0]] > 0).map(c => c[1] + ' (' + +x['falta_' + c[0]] + ')');
+      return {cc: x.cc, n: +x.cargadas > 0 ? n : 1e6 + n, t: (x.registro === 'OBSERVADO' ? 'Observada. ' : '') + (!(+x.cargadas > 0) ? 'Sin información cargada.' : n ? n + ' de ' + +x.metas_ley + (n === 1 ? ' meta por completar' : ' metas por completar') + (q.length ? ': ' + q.join(', ') : '') + '.' : 'Está completa; solo falta enviarla.')};
+    }).sort((a, b) => b.n - a.n || (a.cc < b.cc ? -1 : 1));
   }
 
   // ---------- Sonidos: notas cortas hechas por el navegador, sin archivos ----------
@@ -114,7 +151,8 @@ var BotPOI = (() => {
   const botones = () => {
     const b = globo.querySelector('[data-bp="son"]'), z = globo.querySelector('[data-bp="voz"]'); if (!b) return;
     b.innerHTML = icono(); b.title = rotulo(); b.setAttribute('aria-label', rotulo());
-    z.hidden = typeof BOT_VOZ === 'undefined'; // sin frases grabadas no se ofrece la voz z.setAttribute('aria-pressed', String(voz && !mudo)); z.title = voz && !mudo ? 'Dejar de leer en voz alta' : 'Leer en voz alta';
+    z.hidden = typeof BOT_VOZ === 'undefined'; // sin frases grabadas no se ofrece la voz
+    z.setAttribute('aria-pressed', String(voz && !mudo)); z.title = voz && !mudo ? 'Dejar de leer en voz alta' : 'Leer en voz alta';
   };
   try { speechSynthesis.addEventListener('voiceschanged', () => { if (caja) botones(); }); } catch {}
   const rotulo = () => mudo ? 'Activar los sonidos' : 'Silenciar los sonidos';
@@ -123,8 +161,55 @@ var BotPOI = (() => {
   const bt = (k, t, sec) => '<button type="button" class="btn sm' + (sec ? ' sec' : '') + '" data-bp="' + k + '">' + t + '</button>';
   const cab = t => '<div class="bp-h"><b>' + t + '</b><button type="button" data-bp="voz" hidden>Voz</button><button type="button" data-bp="son" aria-label="' + rotulo() + '" title="' + rotulo() + '">' + icono() + '</button><button type="button" data-bp="chico" aria-label="Minimizar el guía" title="Minimizar">–</button></div>';
   function poner(k, html, son, l) { if (clave === k) return; const habla = !(clave.startsWith('menu') && k.startsWith('menu')); sonar(son || (k.startsWith('menu') ? (clave ? '' : 'hola') : 'paso')); clave = k; globo.innerHTML = html; botones(); if (habla) decir(l.filter(Boolean).map(limpio)); globo.classList.remove('bp-nuevo'); void globo.offsetWidth; globo.classList.add('bp-nuevo'); lugar = null; }
+  const fila = (k, t, d, num, f) => '<button type="button" class="bp-li' + (f ? ' f' : '') + '" data-bp="' + esc(k) + '">' + (num ? '<b>' + num + '</b>' : '') + '<span>' + t + (d ? '<small>' + d + '</small>' : '') + '</span></button>';
+  const espere = t => poner('espera' + t, cab(t) + '<p>Estoy trayendo los datos…</p><div class="bp-a">' + bt('menu', 'Volver', 1) + '</div>', '', []);
+  const buscador = rap => '<label class="bp-l" for="bpQ">O dime qué necesitas</label><input id="bpQ" class="inp" type="search" maxlength="120" autocomplete="off" placeholder="Por ejemplo: pedir certificación"><div class="bp-r" id="bpR">' + rap + '</div>';
+  function menuPerfil() {
+    const p = perfil(), l = pendientes(), n = l && suma(l), u = l ? l.reduce((s, x) => s + x.f, 0) : 0, inc = S.cc && admin() && editable() && !trayendo() ? incompletas().length : 0;
+    const mods = (p.m || []).filter(t => document.querySelector('nav button[data-t="' + t + '"]:not(.hidden)')), tem = p.t.filter(id => GuiaPOI.lista().includes(id));
+    poner('menu|' + [S.sesion.rol, S.cc, n, u, inc, trayendo(), mods], cab('Hola, soy tu guía del POI') +
+      '<p>' + (trayendo() ? 'Estoy trayendo los datos de ' + (S.cc ? esc(S.cc) : 'todas las unidades') + '…' : !l ? 'Estoy revisando lo pendiente ' + donde() + '. Si demora, míralo en <b>Inicio</b>.' : n ? 'Hay <b>' + n + (n === 1 ? ' pendiente' : ' pendientes') + '</b> ' + donde() + (u ? ', ' + u + ' por atender primero' : '') + '.' : 'No veo pendientes para tu perfil ' + donde() + '.') + '</p>' +
+      '<div class="bp-a">' + (n ? bt('pend', '¿Qué hay pendiente hoy?') : '') + (admin() ? bt('atras', 'Centros atrasados', 1) : '') + (admin() && !S.cc ? bt('centro', 'Elegir un centro', 1) : '') + (inc ? bt('completar', 'Completar ' + esc(S.cc) + ' (' + inc + ')', 1) : '') + '</div>' +
+      (!admin() && elegir() ? '<p class="hint bp-c">Para ver otro centro, cámbialo arriba.</p>' : '') +
+      buscador(mods.map(t => '<button type="button" data-bp="mod:' + t + '">' + MODULO[t] + '</button>').concat(tem.map(id => '<button type="button" data-bp="tema:' + id + '">' + CORTO[id] + '</button>')).join('')), '', ['Hola, soy tu guía del POI.']);
+    enlazaBusca();
+  }
+  function verPendientes() {
+    meta = null; const l = pendientes(); if (!l) return espere('Pendientes de hoy');
+    poner('pend|' + S.cc + JSON.stringify(l.map(x => [x.k, x.l.length, x.f])), cab('Pendientes de hoy') + '<p>' + (l.length ? 'Esto es lo pendiente ' + donde() + '. Elige uno y te llevo.' : 'No queda nada pendiente ' + donde() + '.') + '</p>' +
+      l.map(x => fila('p:' + x.k, esc(x.r[1]), 'Atiende: ' + esc(x.r[3]) + (x.f ? ' · ' + x.f + ' por atender primero' : ''), x.l.length, x.f)).join('') +
+      '<p class="hint bp-c">Salen de «Alertas de hoy», en Inicio. Las fichas de avance y las reprogramaciones por revisar se ven en la Bandeja.</p><div class="bp-a">' + bt('menu', 'Volver', 1) + '</div>', l.length ? '' : 'bien', []);
+  }
+  const DIAS = d => d + (d === 1 ? ' día' : ' días');
+  function verPendiente() {
+    const l = pendientes(), r = regla(cual); if (!l) return espere(esc(r[1]));
+    const x = l.find(y => y.k === cual), volver = '<div class="bp-a">' + bt('pend', 'Ver los demás', 1) + bt('menu', 'Volver', 1) + '</div>';
+    if (!x) { meta = null; return poner('p0|' + cual + S.cc, cab(esc(r[1])) + '<p>Ya no queda ninguno ' + donde() + '. ¡Muy bien!</p>' + volver, 'bien', []); }
+    const ban = r[5][0] === 's' && r[5] !== 'seg', cs = porCentro(x.l), d = Math.max(0, ...x.l.map(y => +y.d || 0)), abre = !ban && r[5] === 'prog' && !S.cc && elegir() ? cs.filter(c => (S.data.centros || []).includes(c[0])) : [];
+    if (ban) meta = uno('[data-bandeja-grupo="' + r[5] + '"]');
+    else if (r[5] === 'prog' && S.cc) { const a = (S.data.aos || []).find(q => x.l.some(y => y.id === q.id_ao || y.id === q.sec_func)), b = a && ($('aoi-' + a.aoi) || $('ao-' + a.id_ao)); meta = cual === 'sf_conf' && uno('.sf-p') || (ve(b) ? b.querySelector('.aoi-h,.ao-h') || b : null); }
+    else meta = null;
+    poner('p|' + [cual, S.cc, x.l.length, d, !!meta], cab(esc(r[1])) + '<p>' + esc(r[2]) + ' <b>Atiende: ' + esc(r[3]) + '.</b></p>' + (d ? '<p>El más antiguo espera hace <b>' + DIAS(d) + '</b>.</p>' : '') +
+      (abre.length ? '<p class="hint">Elige el centro que quieres abrir:</p><div class="bp-r bp-c">' + abre.map(c => '<button type="button" data-bp="cc:' + esc(c[0]) + '">' + esc(c[0]) + ' (' + c[1] + ')</button>').join('') + '</div>' : cs.length && !S.cc ? '<p class="hint">' + cs.slice(0, 8).map(c => esc(c[0]) + ' (' + c[1] + ')').join(', ') + (cs.length > 8 ? ' y ' + (cs.length - 8) + ' más' : '') + '</p>' : '') +
+      (meta || abre.length ? '' : '<div class="bp-a bp-c">' + bt('irp', 'Llévame') + '</div>') + volver, '', []);
+  }
+  function verAtrasados() {
+    meta = null; if (trayendo()) return espere('Centros atrasados');
+    if (S.cc) return poner('a1', cab('Centros atrasados') + '<p>Para compararlos necesito ver todas las unidades. Ahora estás en <b>' + esc(S.cc) + '</b>.</p><div class="bp-a">' + bt('todas', 'Ver todas las unidades') + bt('menu', 'Volver', 1) + '</div>', '', []);
+    const l = atrasados(), v = mas ? l : l.slice(0, 6);
+    poner('a|' + mas + JSON.stringify(l), cab('Centros atrasados') + '<p>' + (l.length ? '<b>' + l.length + (l.length === 1 ? ' centro no ha' : ' centros no han') + ' enviado</b> su programación a la OPP. Elige uno para abrirlo.' : 'Todos los centros con presupuesto ya enviaron su programación.') + '</p>' +
+      v.map(x => fila('cc:' + x.cc, '<b>' + esc(x.cc) + '</b>', esc(x.t))).join('') + '<div class="bp-a bp-c">' + (l.length > 6 ? bt('mas', mas ? 'Ver menos' : 'Ver los ' + l.length) : '') + bt('menu', 'Volver', 1) + '</div>', l.length ? '' : 'bien', []);
+  }
+  function verCentro() {
+    if (S.cc) { modo = 'menu'; return menu(); }
+    meta = uno('#selCc'); poner('centro', cab('Elegir un centro') + '<p>Aquí arriba eliges el <b>centro de costo</b>. Al elegirlo verás sus actividades y te diré qué le falta.</p><div class="bp-a">' + bt('menu', 'Volver', 1) + '</div>', '', []);
+  }
+  function abrirCentro(cc) { // igual que elegirlo en la cabecera
+    if (typeof certSucia === 'function' && certSucia() && !confirm('Tienes una solicitud de certificación con cambios sin guardar. Si cambias de centro, se perderán. ¿Continuar?')) return false;
+    elegirCentroPoi(cc); return true;
+  }
   function menu() {
-    meta = null;
+    meta = null; if (!unidad()) return menuPerfil();
     const inc = incompletas().length, ed = editable();
     const avisos = GuiaPOI.paraTi().filter(x => x[1] !== 'incompleta');
     const fre = ['actividad', 'recurso', 'nota', 'certificar', 'avance'].filter(id => GuiaPOI.lista().includes(id) && (ed || id !== 'actividad'));
@@ -133,12 +218,14 @@ var BotPOI = (() => {
       '<p>' + (inc ? 'Tienes <b>' + inc + (inc === 1 ? ' actividad incompleta' : ' actividades incompletas') + '</b>. ' + (ed ? 'Te llevo a lo que falta.' : '') : 'No veo actividades incompletas. ¿Qué necesitas hacer?') + '</p>' +
       (inc && ed ? '<div class="bp-a">' + bt('completar', 'Completar mi programación') + '</div>' : '') +
       avisos.map(x => '<button type="button" class="bp-av" data-bp="tema:' + x[1] + '">' + esc(x[0]) + '</button>').join('') +
-      '<label class="bp-l" for="bpQ">O dime qué necesitas</label><input id="bpQ" class="inp" type="search" maxlength="120" autocomplete="off" placeholder="Por ejemplo: pedir certificación">' +
-      '<div class="bp-r" id="bpR">' + fre.map(id => '<button type="button" data-bp="tema:' + id + '">' + corto[id] + '</button>').join('') + '</div>', '', ['Hola, soy tu guía del POI.', inc ? 'Tienes actividades incompletas.' : 'No veo actividades incompletas. ¿Qué necesitas hacer?', inc && ed && 'Te llevo a lo que falta.']);
+      buscador(fre.map(id => '<button type="button" data-bp="tema:' + id + '">' + corto[id] + '</button>').join('')), '', ['Hola, soy tu guía del POI.', inc ? 'Tienes actividades incompletas.' : 'No veo actividades incompletas. ¿Qué necesitas hacer?', inc && ed && 'Te llevo a lo que falta.']);
+    enlazaBusca();
+  }
+  function enlazaBusca() {
     const q = globo.querySelector('#bpQ'), r = globo.querySelector('#bpR'), base = r.innerHTML;
     if (q && !q.oninput) q.oninput = () => {
       const l = q.value.trim() ? GuiaPOI.buscar(q.value).slice(0, 4) : null;
-      r.innerHTML = !l ? base : l.length ? l.map(id => '<button type="button" data-bp="tema:' + id + '">' + esc(anio(GuiaPOI.ITEMS[id].q)) + '</button>').join('') : '<p class="hint">No encontré eso. Prueba con otras palabras o consulta con tu sectorista.</p>';
+      r.innerHTML = !l ? base : l.length ? l.map(id => '<button type="button" data-bp="tema:' + id + '">' + esc(anio(GuiaPOI.ITEMS[id].q)) + '</button>').join('') : '<p class="hint">No encontré eso. Prueba con otras palabras' + (unidad() ? ' o consulta con tu sectorista' : '') + '.</p>';
       lugar = null; correr();
     };
   }
@@ -154,11 +241,11 @@ var BotPOI = (() => {
   }
   let ult = null;
   const cerca = l => { for (let p = ult; p && l.length > 1; p = p.parentElement) { const x = l.find(b => p.contains(b)); if (x) return x; } return l[0] || null; };
-  let actual = null;
+  let actual = null, cual = '', mas = false;
   function pintarRecorrido() {
     const q = incompletas().length; if (hechas > q && q >= 0) elogio = '¡Muy bien, una menos! '; hechas = q;
     const r = actual = recorrido(); meta = ve(r.x) ? r.x : null;
-    poner('r|' + r.id, cab('Completar mi programación') + (r.sub ? '<p class="bp-s">' + esc(r.sub) + '</p>' : '') + '<p>' + (r.feliz ? '' : elogio) + anio(r.t) + '</p><div class="bp-a">' +
+    poner('r|' + r.id, cab(unidad() ? 'Completar mi programación' : 'Completar la programación de ' + esc(S.cc)) + (r.sub ? '<p class="bp-s">' + esc(r.sub) + '</p>' : '') + '<p>' + (r.feliz ? '' : elogio) + anio(r.t) + '</p><div class="bp-a">' +
       (r.fin ? bt('menu', 'Listo') : (r.hacer ? bt('hacer', r.hacer[0]) : '') + (r.luego ? bt('luego', r.luego[0], 1) : '') + bt('menu', 'Salir', 1)) + '</div>', r.feliz ? 'fin' : elogio ? 'bien' : '', [elogio && !r.feliz && '¡Muy bien, una menos!', ...(r.v || [r.t]).map(anio)]);
     yo.classList.toggle('bp-feliz', !!r.feliz);
     elogio = '';
@@ -167,7 +254,8 @@ var BotPOI = (() => {
   function latir() {
     if (!caja) return;
     yo.classList.remove('bp-feliz');
-    if (modo === 'menu') menu(); else if (modo === 'tema') tema(); else if (modo === 'pasos') pasosTema(); else pintarRecorrido();
+    if (modo === 'recorrido' && !S.cc) modo = 'menu';
+    const ver = {menu, pend: verPendientes, pend1: verPendiente, atras: verAtrasados, centro: verCentro}[modo]; if (ver) ver(); else if (modo === 'tema') tema(); else if (modo === 'pasos') pasosTema(); else pintarRecorrido();
     if (meta !== antes) {
       antes?.classList.remove('bp-luz'); antes = meta; lugar = null;
       if (meta) { meta.classList.add('bp-luz'); const r = meta.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 40) meta.scrollIntoView({block: r.height > innerHeight * .6 ? 'start' : 'center', behavior: MS.matches ? 'auto' : 'smooth'}); }
@@ -267,6 +355,12 @@ botones(); sonar('paso'); decir(); return;
       if (k === 'chico') { mini(true); chico.focus({preventScroll: true}); return; }
       if (k === 'menu') { modo = 'menu'; hechas = -1; } else if (k === 'completar') { modo = 'recorrido'; saltar = {}; visto = {}; hechas = -1; }
       else if (k.startsWith('tema:')) return guiar(k.slice(5));
+      else if (k === 'pend' || k === 'atras' || k === 'centro') { modo = k; mas = false; }
+      else if (k === 'mas') mas = !mas;
+      else if (k === 'todas') { if (!abrirCentro('')) return; }
+      else if (k.startsWith('cc:')) { if (!abrirCentro(k.slice(3))) return; irTab('prog'); modo = modo === 'pend1' && cual !== 'reg_enviado' ? 'pend1' : 'menu'; }
+      else if (k.startsWith('mod:')) { irTab(k.slice(4)); return; }
+      else if (k.startsWith('p:') || k === 'irp') { if (k !== 'irp') cual = k.slice(2); modo = 'pend1'; const d = regla(cual)[5]; if (k === 'irp' || d !== 'prog' || S.cc || !elegir()) GuiaPOI.ir(d[0] === 's' && d !== 'seg' ? ['nmp', d] : [d]); }
       else if (k === 'ant') n--; else if (k === 'sig') { if (++n >= GuiaPOI.ITEMS[guia].p.length) { n = 0; modo = 'menu'; } }
       else if (k === 'hacer') { actual.hacer[1](); if (modo !== 'recorrido') return; } else if (k === 'luego') actual.luego[1]();
       if (k === 'menu') clave = '';
@@ -276,7 +370,7 @@ botones(); sonar('paso'); decir(); return;
     modo = 'menu'; pos = {x: document.documentElement.clientWidth + 20, y: innerHeight - H - 12}; if (m === 'mini') mini(true); else grande();
   }
   function desmontar() { if (caja) callar(); antes?.classList.remove('bp-luz'); caja?.remove(); caja = null; antes = meta = null; clave = ''; }
-  const puede = () => !!(S.token && S.data && S.cc && !$('app').classList.contains('hidden') && typeof GuiaPOI !== 'undefined' && (esUnidadPoi() || esAdminPoi()));
+  const puede = () => !!(S.token && S.data && S.sesion && (S.cc || esAdminPoi()) && !$('app').classList.contains('hidden') && typeof GuiaPOI !== 'undefined');
   document.addEventListener('click', ev => { if (caja && !caja.contains(ev.target)) { ult = ev.target; setTimeout(latir, 60); } }, true);
   document.addEventListener('scroll', () => { if (caja) correr(); }, true);
   addEventListener('resize', () => { lugar = null; if (caja) correr(); });
